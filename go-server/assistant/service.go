@@ -255,6 +255,19 @@ func (s *Service) StartRunStream(ctx context.Context, userID, sessionID, content
 	return s.startRun(ctx, userID, sessionID, content, onDelta)
 }
 
+func (s *Service) reply(ctx context.Context, history []Message, onDelta func(string) error) (string, error) {
+	if stream, ok := s.replier.(StreamingReplier); ok && onDelta != nil {
+		return stream.ReplyStream(ctx, history, onDelta)
+	}
+	answer, err := s.replier.Reply(ctx, history)
+	if err == nil && onDelta != nil {
+		if deltaErr := onDelta(answer); deltaErr != nil {
+			return "", deltaErr
+		}
+	}
+	return answer, err
+}
+
 func (s *Service) startRun(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
 	sess, err := s.Get(ctx, userID, sessionID)
 	if err != nil {
@@ -288,7 +301,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 		if len(history) > 20 {
 			history = history[len(history)-20:]
 		}
-		answer, err := s.replier.Reply(ctx, history)
+		answer, err := s.reply(ctx, history, onDelta)
 		if err != nil {
 			_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
 			return nil, ErrUpstream

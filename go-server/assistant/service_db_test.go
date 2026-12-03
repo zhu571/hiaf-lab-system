@@ -109,3 +109,51 @@ func TestDBServiceSessionLifecycle(t *testing.T) {
 		t.Fatalf("archived list = %v, %v", list, err)
 	}
 }
+
+type fakeStreamReplier struct{}
+
+func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {
+	return "streamed answer", nil
+}
+
+func (fakeStreamReplier) ReplyStream(_ context.Context, _ []Message, onDelta func(string) error) (string, error) {
+	if err := onDelta("streamed "); err != nil {
+		return "", err
+	}
+	if err := onDelta("answer"); err != nil {
+		return "", err
+	}
+	return "streamed answer", nil
+}
+
+func TestDBServiceStartRunStreamPersists(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeStreamReplier{})
+	ctx := context.Background()
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "流式"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	var deltas []string
+	result, err := svc.StartRunStream(ctx, dbTestUserID, sess.ID, "问题", func(delta string) error {
+		deltas = append(deltas, delta)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("StartRunStream: %v", err)
+	}
+	if len(deltas) != 2 || deltas[0] != "streamed " || deltas[1] != "answer" {
+		t.Fatalf("deltas = %#v", deltas)
+	}
+	if result.Run.Status != "done" || len(result.Messages) != 2 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if result.Messages[1].Content != "streamed answer" {
+		t.Fatalf("assistant content = %q", result.Messages[1].Content)
+	}
+	msgs, err := svc.Messages(ctx, dbTestUserID, sess.ID)
+	if err != nil || len(msgs) != 2 || msgs[1].Content != "streamed answer" {
+		t.Fatalf("persisted messages = %v, %v", msgs, err)
+	}
+}
