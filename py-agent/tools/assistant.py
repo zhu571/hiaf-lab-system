@@ -45,12 +45,7 @@ class AssistantReplier:
 
     def reply(self, messages):
         """messages: [{role: user|assistant, content: str}]，返回 {answer, model}。"""
-        safe_messages = []
-        for message in messages:
-            role = message.get("role")
-            content = str(message.get("content", ""))
-            ensure_safe(content)
-            safe_messages.append({"role": role, "content": content[:4000]})
+        safe_messages = self._safe_messages(messages)
         query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
         result = self.agent.run(
             query,
@@ -64,6 +59,42 @@ class AssistantReplier:
         if not answer:
             raise ValueError("empty assistant reply")
         return {"answer": answer[:8000], "model": MODEL}
+
+    def reply_stream(self, messages):
+        """流式版本：逐块 yield 文本；结束时校验非空并限制总长度。"""
+        safe_messages = self._safe_messages(messages)
+        query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
+        stream = self.agent.run(
+            query,
+            tools=[],
+            use_skills=False,
+            max_retry=2,
+            stream=True,
+            metadata={"extra_body": {"thinking": {"type": "disabled"}}},
+        )
+        total = 0
+        for chunk in stream:
+            text = str(chunk)
+            if not text:
+                continue
+            remaining = 8000 - total
+            if remaining <= 0:
+                break
+            text = text[:remaining]
+            total += len(text)
+            yield text
+        if total == 0:
+            raise ValueError("empty assistant reply")
+
+    @staticmethod
+    def _safe_messages(messages):
+        safe_messages = []
+        for message in messages:
+            role = message.get("role")
+            content = str(message.get("content", ""))
+            ensure_safe(content)
+            safe_messages.append({"role": role, "content": content[:4000]})
+        return safe_messages
 
 
 def validate_assistant_reply(data):

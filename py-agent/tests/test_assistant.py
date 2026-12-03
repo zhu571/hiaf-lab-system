@@ -36,5 +36,34 @@ class ValidateAssistantReplyTest(unittest.TestCase):
             validate_assistant_reply({"messages": [{"role": "user", "content": "x" * 4001}]})
 
 
+class AssistantReplyStreamTest(unittest.TestCase):
+    def test_streams_chunks_in_order(self):
+        from tools.assistant import AssistantReplier
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                self.kwargs = kwargs
+                yield "你"
+                yield "好"
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        chunks = list(replier.reply_stream([{"role": "user", "content": "hi"}]))
+        self.assertEqual("".join(chunks), "你好")
+        self.assertTrue(replier.agent.kwargs.get("stream"))
+
+    def test_empty_stream_raises(self):
+        from tools.assistant import AssistantReplier
+
+        class EmptyAgent:
+            def run(self, *args, **kwargs):
+                yield ""
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = EmptyAgent()
+        with self.assertRaises(ValueError):
+            list(replier.reply_stream([{"role": "user", "content": "hi"}]))
+
+
 if __name__ == "__main__":
     unittest.main()
