@@ -255,7 +255,7 @@ func main() {
 		instrumentsHandler.StartFlowRecovery(context.Background())
 	}
 	sensorsHandler := sensors.NewHandler(sensorsSvc)
-	electricalSvc, err := electrical.NewServiceFromEnv()
+	electricalSvc, err := electrical.NewServiceFromEnv(db)
 	if err != nil {
 		slog.Error("failed to create electrical monitor service", "error", err)
 		os.Exit(1)

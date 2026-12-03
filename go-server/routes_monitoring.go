@@ -26,5 +26,6 @@ func registerMonitoringRoutes(r chi.Router, db *sql.DB, sensorsHandler *sensors.
 		r.Get("/latest", electricalHandler.Latest)
 		r.Get("/history", electricalHandler.History)
 		r.Post("/single-shot", electricalHandler.SingleShot)
+		r.Post("/sources/{source}/enabled", electricalHandler.SetSourceEnabled)
 	})
 }
