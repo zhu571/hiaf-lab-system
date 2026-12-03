@@ -17,7 +17,6 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/zhu571/hiaf-lab-system/go-server/alert"
 	"github.com/zhu571/hiaf-lab-system/go-server/assembly"
-	"github.com/zhu571/hiaf-lab-system/go-server/attachments"
 	"github.com/zhu571/hiaf-lab-system/go-server/auth"
 	"github.com/zhu571/hiaf-lab-system/go-server/common"
 	"github.com/zhu571/hiaf-lab-system/go-server/experiences"
@@ -29,7 +28,6 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/projects"
 	"github.com/zhu571/hiaf-lab-system/go-server/rfmatch"
 	"github.com/zhu571/hiaf-lab-system/go-server/runs"
-	"github.com/zhu571/hiaf-lab-system/go-server/scans"
 	"github.com/zhu571/hiaf-lab-system/go-server/steptemplates"
 	"github.com/zhu571/hiaf-lab-system/go-server/testdata"
 	"github.com/zhu571/hiaf-lab-system/go-server/translations"
@@ -134,27 +132,9 @@ func main() {
 	rfMatchingRepo := rfmatch.NewRepository(db)
 	rfMatchingSvc := rfmatch.NewService(rfMatchingRepo, rfmatch.ProjectAccessAdapter{Repo: projectsRepo})
 	rfMatchingHandler := rfmatch.NewHandler(rfMatchingSvc)
-	scansRepo := scans.NewRepository(db)
-	scansSvc := scans.NewService(scansRepo, scans.ProjectAccessAdapter{Repo: projectsRepo})
-	scansSvc.SetStorage(scans.NewStorage(cfg.App.ScanStorageDir))
-	scansSvc.SetDefaultMachine(cfg.App.ScanMachine)
-	scansHandler := scans.NewHandler(scansSvc)
-	attachmentsRepo := attachments.NewRepository(db)
-	// R3：实体权限检查改 main 构造期注入桥接（各模块既有读路径 + 项目 ACL），
-	// 不再走无认证的回环 HTTP permission-check（无模块实现且 fail-open）。
-	attachmentsSvc := attachments.NewService(attachmentsRepo,
-		attachmentPermissionBridge{
-			db:       db,
-			logs:     logsSvc,
-			issues:   issuesSvc,
-			assembly: assemblySvc,
-			runs:     runsSvc,
-			testdata: testDataSvc,
-			rfmatch:  rfMatchingSvc,
-			projects: projectsRepo,
-		},
-		cfg.App.AttachmentDir)
-	attachmentsHandler := attachments.NewHandler(attachmentsSvc)
+	storage := buildStorage(cfg, db, projectsRepo, logsSvc, issuesSvc, assemblySvc, runsSvc, testDataSvc, rfMatchingSvc)
+	scansHandler := storage.scansHandler
+	attachmentsHandler := storage.attachmentsHandler
 	agentSvc.SetExecutor(candidateExecutor{issues: issuesSvc, experiences: experiencesSvc})
 	// trace 端点（C8）的三个只读注入：日报当前值（logs）、审计行（audit）、
 	// 执行产物反查（issues/experiences）——agent 模块不跨模块读表。
