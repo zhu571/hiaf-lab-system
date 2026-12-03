@@ -14,12 +14,12 @@
 - 项目成员 ACL
 - 每日 run 配额与用量查询
 - 搜索、重命名、归档/恢复、Markdown 导出
+- SSE 进度流与 token 级流式（py-agent `stream=True`）
+- 会话摘要生成与持久化
 
 未实现（后续）：
 
-- SSE 流式输出
-- tool call 循环与审批中断
-- 会话摘要 / 长期记忆
+- tool call 循环与审批中断（需先定工具清单/审批人/超时）
 - 附件、引用、分享链接
 - 管理员跨用户审计视图（审计链已有请求级记录）
 
@@ -56,6 +56,8 @@
 | GET | `/sessions/{id}/messages` | 消息列表 |
 | POST | `/sessions/{id}/messages` | 只追加 user 消息（兼容旧前端） |
 | POST | `/sessions/{id}/runs` | 提问并生成回复；返回 run + 本次消息 |
+| POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/delta/result/done/error` |
+| POST | `/sessions/{id}/summary` | 生成并保存摘要 |
 | GET | `/sessions/{id}/export` | Markdown 附件 |
 
 ## 4. 权限
@@ -88,6 +90,7 @@ py-agent 侧 `tools/assistant.py`：
 - 无工具、无技能、非 thinking 的 LightAgent；
 - 所有输入过 `ensure_safe`；
 - 超时 120s；
+- `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
 
 ## 6. 配额
@@ -103,14 +106,16 @@ py-agent 侧 `tools/assistant.py`：
 - 会话列表支持搜索、显示已归档、共享/归档标记。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
-- 支持重命名、归档/恢复、导出、错误提示（带 request_id）。
+- 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
+- 提问走 `/runs/stream`，逐字渲染助手回复。
 
 ## 8. 测试
 
-- `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射。
-- `py-agent/tests/test_assistant.py`：消息校验器。
+- `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析。
+- `py-agent/tests/test_assistant.py`：消息校验器、流式块顺序/空流。
+- 前端：assistant API SSE 解析、AssistantView 页面测试。
 - CI 迁移 up/down 覆盖 052/053。
-- 未覆盖：真实 LightAgent 调用、SSE、工具循环（需部署环境/API key）。
+- 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）。
 
 ## 9. 运维
 
