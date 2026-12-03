@@ -26,6 +26,7 @@ type serviceAPI interface {
 	StartRun(ctx context.Context, userID, sessionID, content string) (*RunResult, error)
 	Usage(ctx context.Context, userID string) (Usage, error)
 	Export(ctx context.Context, userID, id string) (string, error)
+	Summarize(ctx context.Context, userID, id string) (*Session, error)
 }
 
 type Handler struct {
@@ -232,6 +233,16 @@ func streamError(err error) (string, string) {
 	default:
 		return "internal_error", "服务器内部错误"
 	}
+}
+
+func (h *Handler) Summarize(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserClaims(r.Context()).UserID
+	sess, err := h.svc.Summarize(r.Context(), userID, chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, sess)
 }
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {

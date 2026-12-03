@@ -249,6 +249,14 @@ func (r *Repository) IncrementRunUsage(ctx context.Context, userID string) error
 	return err
 }
 
+func (r *Repository) UpdateSummary(ctx context.Context, id, summary, uptoMessageID string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE assistant_sessions
+		 SET summary = $2, summary_upto = NULLIF($3, '')::uuid, updated_at = now()
+		 WHERE id = $1::uuid`, id, summary, uptoMessageID)
+	return err
+}
+
 func projectID(p *string) string {
 	if p == nil {
 		return ""
