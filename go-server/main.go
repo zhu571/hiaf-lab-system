@@ -11,26 +11,15 @@ import (
 	"path"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/zhu571/hiaf-lab-system/go-server/alert"
-	"github.com/zhu571/hiaf-lab-system/go-server/assembly"
-	"github.com/zhu571/hiaf-lab-system/go-server/auth"
-	"github.com/zhu571/hiaf-lab-system/go-server/common"
 	"github.com/zhu571/hiaf-lab-system/go-server/experiences"
 	"github.com/zhu571/hiaf-lab-system/go-server/internal/config"
 	"github.com/zhu571/hiaf-lab-system/go-server/issues"
-	"github.com/zhu571/hiaf-lab-system/go-server/logs"
 	mw "github.com/zhu571/hiaf-lab-system/go-server/middleware"
 	"github.com/zhu571/hiaf-lab-system/go-server/notify"
-	"github.com/zhu571/hiaf-lab-system/go-server/projects"
-	"github.com/zhu571/hiaf-lab-system/go-server/rfmatch"
-	"github.com/zhu571/hiaf-lab-system/go-server/runs"
-	"github.com/zhu571/hiaf-lab-system/go-server/steptemplates"
-	"github.com/zhu571/hiaf-lab-system/go-server/testdata"
-	"github.com/zhu571/hiaf-lab-system/go-server/translations"
 )
 
 //go:embed static
@@ -62,36 +51,16 @@ func main() {
 		return err
 	})
 
-	authRepo := auth.NewRepository(db)
-	mw.TokenVersionValidator = func(userID string, version int) bool {
-		user, err := authRepo.GetByID(userID)
-		if err != nil || user == nil {
-			return false
-		}
-		// disabled 用户的 access token 立即失效，即使 token_version 仍然匹配。
-		return user.TokenVersion == version && !user.Disabled
-	}
-	authSvc := auth.NewService(authRepo, []byte(jwtSecret))
-	authHandler := auth.NewHandler(authSvc)
-	authHandler.SetAlertReporter(alertSvc)
-	projectsRepo := projects.NewRepository(db)
-	issuesRepo := issues.NewRepository(db)
-	logsRepo := logs.NewRepository(db)
-	projectsSvc := projects.NewService(projectsRepo, issuesRepo, logsRepo)
-	projectsHandler := projects.NewHandler(projectsSvc)
-	logsSvc := logs.NewService(logsRepo, "Asia/Shanghai", logs.ProjectAccessAdapter{DB: db, Repo: projectsRepo})
-	translationSvc := translations.NewService(translations.NewRepository(db))
-	translationSvc.SetAuditWriter(func(ctx context.Context, action string, detail map[string]any) error {
-		return mw.WriteSystemAudit(ctx, db, action, detail)
-	})
-	translationSvc.SetSourceReader(translationSourceReader{repo: logsRepo})
-	translationSvc.AutoConfigure()
-	logsSvc.SetTranslations(translationSvc)
-	if err := logsSvc.AutoConfigure(); err != nil {
-		slog.Warn("logs ai-parse autoconfigure failed", "error", err)
-	}
-	logsSvc.SetRateLimiter(common.NewRateLimitStore(db, "logs_ai_parse", 10, time.Minute))
-	logsHandler := logs.NewHandler(logsSvc)
+	records := buildRecords(db, jwtSecret, alertSvc)
+	authSvc := records.authSvc
+	authHandler := records.authHandler
+	projectsRepo := records.projectsRepo
+	projectsHandler := records.projectsHandler
+	issuesRepo := records.issuesRepo
+	logsRepo := records.logsRepo
+	logsSvc := records.logsSvc
+	logsHandler := records.logsHandler
+	translationSvc := records.translation
 	core := buildCore(cfg, db)
 	auditSvc := core.auditSvc
 	auditHandler := core.auditHandler
@@ -109,29 +78,17 @@ func main() {
 	experiencesSvc.SetIssueSource(experienceIssueBridge{repo: issuesRepo})
 	experiencesSvc.SetExtractor(experiences.NewHTTPExtractClient())
 	experiencesHandler := experiences.NewHandler(experiencesSvc)
-	runsRepo := runs.NewRepository(db)
-	runsSvc := runs.NewService(runsRepo, runs.ProjectAccessAdapter{Repo: projectsRepo})
-	runsHandler := runs.NewHandler(runsSvc)
-	assemblyRepo := assembly.NewRepository(db)
-	assemblySvc := assembly.NewService(assemblyRepo, assembly.ProjectAccessAdapter{Repo: projectsRepo})
-	assemblyHandler := assembly.NewHandler(assemblySvc)
-	templatesRepo := steptemplates.NewRepository(db)
-	templatesSvc := steptemplates.NewService(templatesRepo, db)
-	templatesSvc.AutoConfigure()
-	templatesSvc.SetRateLimiter(common.NewRateLimitStore(db, "steptemplates", 10, time.Minute))
-	templatesHandler := steptemplates.NewHandler(templatesSvc)
-	assemblySvc.ConfigureTemplates(templateReaderBridge{repo: templatesRepo})
-	runsSvc.ConfigureTemplates(runTemplateReaderBridge{repo: templatesRepo})
-	runsSvc.ConfigureReports(runReportReaderBridge{repo: logsRepo})
-	testDataRepo := testdata.NewRepository(db)
-	selfBase := cfg.App.SelfBaseURL
-	testDataSvc := testdata.NewService(testDataRepo, testdata.ProjectAccessAdapter{Repo: projectsRepo},
-		testdata.NewHTTPRunValidator(selfBase))
-	testDataHandler := testdata.NewHandler(testDataSvc)
-	testDataCurveHandler := testdata.NewCurveHandler(testDataSvc)
-	rfMatchingRepo := rfmatch.NewRepository(db)
-	rfMatchingSvc := rfmatch.NewService(rfMatchingRepo, rfmatch.ProjectAccessAdapter{Repo: projectsRepo})
-	rfMatchingHandler := rfmatch.NewHandler(rfMatchingSvc)
+	lab := buildLab(cfg, db, projectsRepo, logsRepo)
+	runsHandler := lab.runsHandler
+	assemblyHandler := lab.assemblyHandler
+	templatesHandler := lab.templatesHandler
+	testDataHandler := lab.testDataHandler
+	testDataCurveHandler := lab.testDataCurveHandler
+	rfMatchingHandler := lab.rfMatchingHandler
+	runsSvc := lab.runsSvc
+	assemblySvc := lab.assemblySvc
+	testDataSvc := lab.testDataSvc
+	rfMatchingSvc := lab.rfMatchingSvc
 	storage := buildStorage(cfg, db, projectsRepo, logsSvc, issuesSvc, assemblySvc, runsSvc, testDataSvc, rfMatchingSvc)
 	scansHandler := storage.scansHandler
 	attachmentsHandler := storage.attachmentsHandler
