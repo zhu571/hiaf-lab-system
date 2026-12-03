@@ -11,7 +11,7 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 
 from tools.ask import AskEngine
@@ -385,6 +385,32 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
             timeout=AssistantReplier.TOTAL_TIMEOUT,
         )
 
+    async def assistant_reply_stream(request: Request):
+        supplied = request.headers.get("authorization", "").removeprefix("Bearer ")
+        if not token or not secrets.compare_digest(supplied, token):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        if assistant is None:
+            return JSONResponse({"error": "assistant_reply_failed"}, status_code=502)
+        try:
+            data = await request.json()
+            validated = validate_assistant_reply(data)
+        except (ValueError, json.JSONDecodeError):
+            return JSONResponse({"error": "bad_request"}, status_code=400)
+
+        def gen():
+            try:
+                for chunk in assistant.reply_stream(validated):
+                    yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
+                yield "event: done\ndata: {}\n\n"
+            except Exception:
+                yield 'event: error\ndata: {"message":"assistant_reply_failed"}\n\n'
+
+        return StreamingResponse(
+            gen(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     app = Starlette(routes=[
         Route("/health", health),
         Route("/v1/interpret", make_endpoint(validate_request, do_interpret, "interpretation_failed"), methods=["POST"]),
@@ -398,6 +424,7 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
         Route("/v1/experience-extract", make_endpoint(validate_experience_extract, do_experience_extract, "experience_extract_failed"), methods=["POST"]),
         Route("/v1/translate", make_endpoint(validate_translation_request, do_translation, "translation_failed"), methods=["POST"]),
         Route("/v1/assistant-reply", make_endpoint(validate_assistant_reply, do_assistant_reply, "assistant_reply_failed"), methods=["POST"]),
+        Route("/v1/assistant-reply/stream", assistant_reply_stream, methods=["POST"]),
     ])
     app.add_middleware(RequestIDMiddleware)
     return app
