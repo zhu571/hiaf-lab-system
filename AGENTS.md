@@ -72,6 +72,7 @@ HIAF 低温气体靶实验室的多人协作日志管理平台。系统已完成
 | `docs/codex-plan.md` | 了解 Codex 对架构和实施顺序的补充建议 |
 | `docs/multi-user-agent-upgrade.md` | 规划多人 Agent、会话/工具/配额升级前必读（含 GitHub 同类项目调研） |
 | `docs/assistant-sessions.md` | assistant 会话层已实现范围、API、权限、配额与测试 |
+| `docs/remaining-ops-runbook.md` | AR-05/AR-06b/backfill 的生产操作步骤、验收与回滚 |
 | `docs/architecture-review.md` | 做架构演进、性能/安全加固、跨模块改造前必读（缺陷编号 AR-xx 可引用） |
 | `docs/architecture-remediation-plan.md` | 修 AR-01～AR-12 前必读：每项的方案、迁移、测试、回滚与批次 |
 | `docs/scan-archive-design-v0.4.md` | GC 扫描数据自动存档设计（项目级 scans、watcher、单副本存储、前端）；计划位置见 remediation-plan §16 |
