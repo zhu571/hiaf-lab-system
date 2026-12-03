@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"embed"
-	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -26,9 +25,7 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/auth"
 	"github.com/zhu571/hiaf-lab-system/go-server/automation"
 	"github.com/zhu571/hiaf-lab-system/go-server/common"
-	"github.com/zhu571/hiaf-lab-system/go-server/electrical"
 	"github.com/zhu571/hiaf-lab-system/go-server/experiences"
-	"github.com/zhu571/hiaf-lab-system/go-server/instruments"
 	"github.com/zhu571/hiaf-lab-system/go-server/internal/config"
 	"github.com/zhu571/hiaf-lab-system/go-server/issues"
 	"github.com/zhu571/hiaf-lab-system/go-server/logs"
@@ -38,7 +35,6 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/rfmatch"
 	"github.com/zhu571/hiaf-lab-system/go-server/runs"
 	"github.com/zhu571/hiaf-lab-system/go-server/scans"
-	"github.com/zhu571/hiaf-lab-system/go-server/sensors"
 	"github.com/zhu571/hiaf-lab-system/go-server/steptemplates"
 	"github.com/zhu571/hiaf-lab-system/go-server/system"
 	"github.com/zhu571/hiaf-lab-system/go-server/testdata"
@@ -196,71 +192,12 @@ func main() {
 		_, err := alertSvc.Report(context.Background(), "warning", "agent", title, detail)
 		return err
 	})
-	sensorsSvc, err := sensors.NewService()
-	if err != nil {
-		slog.Error("failed to create sensors service", "error", err)
-		os.Exit(1)
-	}
-	instrumentsSvc, err := instruments.NewService()
-	if err != nil {
-		slog.Error("failed to create instruments service", "error", err)
-		os.Exit(1)
-	}
-	e5063aAddr := cfg.Instruments.E5063AAddr
-	hiokiAddr := cfg.Instruments.HiokiIM3536Addr
-	e5063aWorker := instruments.NewInstrumentWorker(instruments.WorkerConfig{
-		InstrumentID: "e5063a",
-		Addr:         e5063aAddr,
-		Terminator:   "\n",
-		Reporter:     alertSvc,
-	})
-	hiokiWorker := instruments.NewInstrumentWorker(instruments.WorkerConfig{
-		InstrumentID: "hioki_im3536",
-		Addr:         hiokiAddr,
-		Terminator:   "\r\n",
-		Reporter:     alertSvc,
-	})
-	workers := map[string]*instruments.InstrumentWorker{
-		"e5063a":       e5063aWorker,
-		"hioki_im3536": hiokiWorker,
-	}
-	if addr := cfg.Instruments.Keysight33210AAddr; addr != "" {
-		workers["keysight_33210a"] = instruments.NewInstrumentWorker(instruments.WorkerConfig{
-			InstrumentID: "keysight_33210a", Addr: addr, Terminator: "\n", Reporter: alertSvc,
-		})
-	}
-	for id, worker := range workers {
-		if err := worker.Start(); err != nil {
-			slog.Warn("instrument worker unavailable", "instrument_id", id, "error", err)
-		}
-	}
-	instrumentsHandler := instruments.NewHandler(instrumentsSvc, db, workers)
-	instrumentsHandler.SetAlertReporter(alertSvc)
-	instrumentsHandler.SetFlowAuthorizer(func(_ context.Context, actorID, actingUserID, _ string) error {
-		for _, userID := range []string{actorID, actingUserID} {
-			user, err := authSvc.GetUser(userID)
-			if err != nil || user == nil || user.Disabled || (user.Role != auth.RoleMaintainer && user.Role != auth.RoleAdmin) {
-				return errors.New("instrument flow permission revoked")
-			}
-		}
-		return nil
-	})
-	// M6 灰度止血开关（设计 §15）：INSTRUMENT_FLOW_ENABLED 默认关闭，
-	// 关闭时不注册 flow 写端点、不启动 FlowRecovery；GET 进度与急停不受影响。
-	flowEnabled := instruments.FlowEnabled()
-	if !flowEnabled {
-		slog.Info("instrument flows disabled (set INSTRUMENT_FLOW_ENABLED to enable)")
-	}
-	if flowEnabled {
-		instrumentsHandler.StartFlowRecovery(context.Background())
-	}
-	sensorsHandler := sensors.NewHandler(sensorsSvc)
-	electricalSvc, err := electrical.NewServiceFromEnv(db)
-	if err != nil {
-		slog.Error("failed to create electrical monitor service", "error", err)
-		os.Exit(1)
-	}
-	electricalHandler := electrical.NewHandler(electricalSvc)
+	mon := buildMonitoring(cfg, db, alertSvc, authSvc)
+	sensorsHandler := mon.sensorsHandler
+	instrumentsHandler := mon.instrumentsHandler
+	flowEnabled := mon.flowEnabled
+	electricalSvc := mon.electricalSvc
+	electricalHandler := mon.electricalHandler
 
 	repoRoot := cfg.App.RepoRoot
 	systemSvc := system.NewService(repoRoot)
