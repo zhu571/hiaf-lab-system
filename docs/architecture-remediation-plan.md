@@ -683,9 +683,11 @@ def _client(self):
 > 实施状态（2026-12-03）：路由注册已按域拆到 `routes_*.go`；`background.go`（调度/清理/对账）、
 > `server.go`（HTTP 启停）、`frontend.go`（embed 挂载）、`bootstrap.go`（JWT/ServiceToken/DB 初始化）、
 > `routes_core.go`（health/metrics/auth/admin）已迁出。已补 `routes_test.go` 路由 golden（注册全部路由组并
-> 断言关键路径/总数）。构造区已切出 `wiring_monitoring.go`（sensors/instruments/electrical）与
-> `wiring_core.go`（audit/agent/assistant/automation/ask）。`main.go` 约 900 → 278 行。
-> 剩余：完整 `buildDeps()`/`wiring.go` 尚未落地（其余构造区跨模块依赖仍较密，需单独设计）。
+> 断言关键路径/总数）。构造区已切出 `wiring_monitoring.go`（sensors/instruments/electrical）、
+> `wiring_core.go`（audit/agent/assistant/automation/ask）、`wiring_tasks.go`（system/todos/weekly）、
+> `wiring_storage.go`（scans/attachments）、`wiring_lab.go`（runs/assembly/templates/test-data/rf-matching）、
+> `wiring_records.go`（auth/projects/logs/translations）。`main.go` 约 900 → **190 行**，达到 <200 行目标。
+> 剩余：可选的 `buildDeps()` 结构体化（让构造依赖更显式），非阻塞。
 
 ---
 
