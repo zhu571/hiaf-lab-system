@@ -15,15 +15,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/zhu571/hiaf-lab-system/go-server/agent"
 	"github.com/zhu571/hiaf-lab-system/go-server/alert"
-	"github.com/zhu571/hiaf-lab-system/go-server/ask"
 	"github.com/zhu571/hiaf-lab-system/go-server/assembly"
-	"github.com/zhu571/hiaf-lab-system/go-server/assistant"
 	"github.com/zhu571/hiaf-lab-system/go-server/attachments"
-	"github.com/zhu571/hiaf-lab-system/go-server/audit"
 	"github.com/zhu571/hiaf-lab-system/go-server/auth"
-	"github.com/zhu571/hiaf-lab-system/go-server/automation"
 	"github.com/zhu571/hiaf-lab-system/go-server/common"
 	"github.com/zhu571/hiaf-lab-system/go-server/experiences"
 	"github.com/zhu571/hiaf-lab-system/go-server/internal/config"
@@ -102,34 +97,15 @@ func main() {
 	}
 	logsSvc.SetRateLimiter(common.NewRateLimitStore(db, "logs_ai_parse", 10, time.Minute))
 	logsHandler := logs.NewHandler(logsSvc)
-	auditSvc := audit.NewService(db)
-	auditHandler := audit.NewHandler(auditSvc)
-	agentRepo := agent.NewRepository(db)
-	agentSvc := agent.NewService(agentRepo)
-	// /metrics 的 lab_agent_queue_depth 数据源：经 provider 注入，middleware 不跨模块直读表。
-	mw.SetAgentQueueProvider(func() float64 {
-		n, err := agentSvc.QueueDepth(context.Background())
-		if err != nil {
-			slog.Warn("agent queue depth query failed", "error", err)
-			return 0
-		}
-		return float64(n)
-	})
-	agentHandler := agent.NewHandler(agentSvc)
-	assistantRepo := assistant.NewRepository(db)
-	assistantSvc := assistant.NewService(assistantRepo)
-	assistantSvc.SetReplier(assistant.NewHTTPReplier())
-	assistantSvc.SetProjectAccessChecker(assistantProjectAccess{db: db})
-	assistantHandler := assistant.NewHandler(assistantSvc)
-	automationRepo := automation.NewRepository(db)
-	automationSvc := automation.NewService(automationRepo)
-	automationHandler := automation.NewHandler(automationSvc)
-	askRepo := ask.NewRepository(db)
-	askSvc := ask.NewService(askRepo, db)
-	askSvc.AutoConfigure()
-	askSvc.SetRateLimiter(common.NewRateLimitStore(db, "ask", 10, time.Minute))
-	askSvc.StartupCheck(context.Background())
-	askHandler := ask.NewHandler(askSvc)
+	core := buildCore(cfg, db)
+	auditSvc := core.auditSvc
+	auditHandler := core.auditHandler
+	agentSvc := core.agentSvc
+	agentHandler := core.agentHandler
+	assistantHandler := core.assistantHandler
+	automationHandler := core.automationHandler
+	askSvc := core.askSvc
+	askHandler := core.askHandler
 	issuesSvc := issues.NewService(issuesRepo, issues.ProjectAccessAdapter{DB: db, Repo: projectsRepo}, agentSvc)
 	issuesHandler := issues.NewHandler(issuesSvc)
 	experiencesRepo := experiences.NewRepository(db)
