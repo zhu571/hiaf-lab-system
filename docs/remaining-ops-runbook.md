@@ -1,0 +1,123 @@
+# 剩余生产操作 Runbook
+
+> 代码侧已完成、等待生产窗口的三项：AR-05 切 `lab_app`、AR-06b 宿主更新演练、存量扫描 backfill。
+> 本文只写操作步骤与验收/回滚，不改默认部署。
+
+## 1. AR-05：切换应用账号到 `lab_app`
+
+### 前置
+
+- 已备份：`bash deploy/scripts/backup.sh`
+- 数据库迁移已到最新（54）
+- 维护窗口内暂停写入
+
+### 步骤
+
+```bash
+cd /opt/hiaf-lab-system
+docker compose -f deploy/docker-compose.yml up -d postgres
+bash deploy/scripts/init_db_roles.sh          # 生成 deploy/secrets/db_app_password.txt
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.lab-app.yml up -d server
+```
+
+### 验收
+
+- `/health` 200
+- 登录、日志新增/编辑、审计列表、附件上传/下载、scans 列表、ask 查询
+- 审计链校验：`GET /api/v1/audit/verify`
+- 日志无 `permission denied`、无 `role "lab_app" does not exist`
+- `psql` 以 lab_app 连接后：
+  - `INSERT/SELECT` 业务表成功
+  - `CREATE TABLE` 失败
+  - `UPDATE audit_log` / `DELETE` / `TRUNCATE` 失败
+
+### 回滚
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d server   # DB_USER 回到 lab
+```
+
+`lab_app` 角色和密码文件保留，不影响回滚。
+
+## 2. AR-06b：宿主侧更新执行器演练
+
+### 前置
+
+- 只在一台非关键节点先演练，或维护窗口
+- 已安装 `deploy/systemd/lab-update.path`、`lab-update-dispatch.service`、`lab-update-dispatch.sh`
+- `lab-update` 二进制可执行，`UPDATE_ENGINE=host`
+
+### 步骤
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now lab-update.path
+
+# 触发一次更新请求（由 server 生成 request JSON 时同路径）
+ls -l /opt/hiaf-lab-system/.hermes/update-requests/
+
+# 观察
+journalctl -u lab-update-dispatch -f
+ls -l /opt/hiaf-lab-system/.hermes/update-requests/processed/
+cat /opt/hiaf-lab-system/.hermes/updates/lab-update-*.done 2>/dev/null || true
+ls -l /opt/hiaf-lab-system/.hermes/updates/
+```
+
+### 验收
+
+- request 被消费并移入 `processed/`
+- `done` 文件写入，`exit_code=0`
+- server `/health` 200，新版本号正确
+- 取消路径：写 `.cancel` 后 request 归档但不执行
+
+### 回滚
+
+```bash
+sudo systemctl disable --now lab-update.path
+export UPDATE_ENGINE=go
+docker compose -f deploy/docker-compose.yml up -d server
+```
+
+## 3. 存量扫描 backfill（369 对）
+
+### 前置
+
+- NAS 已挂载，`SCAN_WATCH_DIR` 指向导出目录
+- `SCAN_PROJECT_ID`、`SERVICE_TOKEN_FILE` 已配置
+- 先跑 dry-run，禁止直接全量
+
+### 步骤
+
+```bash
+sudo -u labscan /usr/bin/python3 /opt/lab-scan-ingest/scan_ingest.py --backfill --dry-run \
+  > /opt/lab-backups/scan-backfill-manifest-$(date +%F).json
+
+# 核对：count、has_png、format、already_ingested
+jq '{count, missing_png: [.files[] | select(.has_png|not)] | length}' \
+  /opt/lab-backups/scan-backfill-manifest-$(date +%F).json
+
+# 确认后执行；state 断点续跑
+sudo -u labscan /usr/bin/python3 /opt/lab-scan-ingest/scan_ingest.py --backfill
+```
+
+### 验收
+
+- manifest count 与 NAS 实际 txt 数一致
+- 预期 369 对中有 png 的比例符合导出规范；orphan 单独记录
+- 重复执行不会重复入库（`already_ingested=true`）
+- 抽样 `GET /api/v1/scans/{id}` 与文件下载
+
+### 回滚
+
+- 不删库：作废错误 scan（`status=voided`），保留审计
+- 需要重跑：删除对应 state 条目或调整 `SCAN_STATE_FILE`，服务端按 hash 去重
+
+## 4. assistant tool call / 审批中断
+
+当前状态：未实现。原因：
+
+- LightAgent 0.9.4 支持工具循环与 `tool_guardrails`，但没有内置“暂停-人工审批-恢复”协议；
+- 需要先确定工具清单（只读检索/写候选）、审批人、超时与审计字段；
+- 现有写动作已由 agent 候选审批链路覆盖，assistant 仍保持“无工具、无写动作”。
+
+决策前不接工具，避免绕过候选审批和审计边界。
