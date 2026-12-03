@@ -1,0 +1,168 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import AssistantView from '@/views/AssistantView.vue'
+import { createTestI18n } from '@/test-utils/setup'
+import { useAuthStore } from '@/stores/auth'
+import type { AssistantMessage, AssistantRunResult, AssistantSession } from '@/api/assistant'
+
+vi.mock('@/api/assistant', () => ({
+  listAssistantSessions: vi.fn(),
+  createAssistantSession: vi.fn(),
+  updateAssistantSession: vi.fn(),
+  archiveAssistantSession: vi.fn(),
+  listAssistantMessages: vi.fn(),
+  getAssistantUsage: vi.fn(),
+  startAssistantRunStream: vi.fn(),
+  summarizeAssistantSession: vi.fn(),
+  exportAssistantSession: vi.fn()
+}))
+
+vi.mock('@/api/projects', () => ({
+  listProjects: vi.fn().mockResolvedValue([])
+}))
+
+import {
+  listAssistantSessions,
+  listAssistantMessages,
+  getAssistantUsage,
+  startAssistantRunStream
+} from '@/api/assistant'
+
+function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
+  return {
+    id: 'sess_01',
+    user_id: 'user_01',
+    title: '真空异常排查',
+    status: 'active',
+    summary: '',
+    created_at: '2026-12-01T10:00:00+08:00',
+    updated_at: '2026-12-01T10:00:00+08:00',
+    ...overrides
+  }
+}
+
+function makeMessage(overrides: Partial<AssistantMessage> = {}): AssistantMessage {
+  return {
+    id: 'msg_01',
+    session_id: 'sess_01',
+    role: 'user',
+    content: '泵的真空度上不去',
+    created_at: '2026-12-01T10:00:00+08:00',
+    ...overrides
+  }
+}
+
+async function mountView() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore(pinia).user = {
+    id: 'user_01',
+    username: 'haofan',
+    display_name: '郝帆',
+    role: 'member',
+    must_change_password: false,
+    created_at: '2026-01-01T00:00:00+08:00',
+    disabled: false,
+    language: 'zh'
+  }
+  const wrapper = mount(AssistantView, {
+    global: {
+      plugins: [createTestI18n(), pinia],
+      stubs: { teleport: true, ElSelect: true, ElOption: true }
+    }
+  })
+  await flushPromises()
+  return wrapper
+}
+
+beforeEach(() => {
+  vi.mocked(listAssistantSessions).mockReset()
+  vi.mocked(listAssistantMessages).mockReset()
+  vi.mocked(getAssistantUsage).mockReset()
+  vi.mocked(startAssistantRunStream).mockReset()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('AssistantView', () => {
+  it('挂载后加载会话、消息与用量', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [makeMessage()] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 3,
+      input_tokens: 10,
+      output_tokens: 20,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    expect(listAssistantSessions).toHaveBeenCalled()
+    expect(wrapper.text()).toContain('真空异常排查')
+    expect(wrapper.text()).toContain('泵的真空度上不去')
+    expect(wrapper.text()).toContain('3')
+    expect(wrapper.text()).toContain('100')
+  })
+
+  it('发送消息：SSE result 追加消息并清空输入', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const reply: AssistantRunResult = {
+      run: {
+        id: 'run_01',
+        session_id: 'sess_01',
+        user_id: 'user_01',
+        status: 'done',
+        model: 'py-agent',
+        prompt_version: 'v1',
+        input_tokens: 0,
+        output_tokens: 0,
+        started_at: '2026-12-01T10:00:00+08:00'
+      },
+      messages: [
+        makeMessage({ id: 'msg_02', content: '先检查前级泵' }),
+        makeMessage({ id: 'msg_03', role: 'assistant', content: '建议检查前级泵与密封' })
+      ]
+    }
+    vi.mocked(startAssistantRunStream).mockImplementation(async (_id, _content, handlers) => {
+      handlers.onResult(reply)
+    })
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('怎么排查')
+    const sendBtn = wrapper.findAll('button').find((b) => b.text().includes('发送'))!
+    await sendBtn.trigger('click')
+    await flushPromises()
+    expect(startAssistantRunStream).toHaveBeenCalledWith('sess_01', '怎么排查', expect.any(Object))
+    expect(wrapper.text()).toContain('建议检查前级泵与密封')
+    expect((textarea.element as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('展示已保存摘要', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({
+      items: [makeSession({ summary: '已定位为前级泵密封问题' })]
+    })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('已定位为前级泵密封问题')
+  })
+})
