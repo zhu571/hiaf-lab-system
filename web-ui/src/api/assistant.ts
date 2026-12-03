@@ -87,6 +87,10 @@ export function getAssistantUsage() {
   return request<AssistantUsage>({ url: '/assistant/usage' })
 }
 
+export function summarizeAssistantSession(id: string) {
+  return request<AssistantSession>({ url: `/assistant/sessions/${id}/summary`, method: 'POST', data: {} })
+}
+
 export async function exportAssistantSession(id: string) {
   const response = await api.get(`/assistant/sessions/${id}/export`, { responseType: 'text' })
   return String(response.data)

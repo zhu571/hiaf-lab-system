@@ -66,6 +66,9 @@
             <el-button size="small" :loading="renaming" @click="renameActive">
               {{ t('assistant.rename') }}
             </el-button>
+            <el-button size="small" :loading="summarizing" @click="summarizeActive">
+              {{ t('assistant.summarize') }}
+            </el-button>
             <el-button size="small" :loading="exporting" @click="exportActive">
               {{ t('assistant.export') }}
             </el-button>
@@ -82,6 +85,9 @@
             </el-button>
           </div>
         </header>
+        <p v-if="activeSession.summary" class="assistant-summary">
+          {{ t('assistant.summaryLabel') }}：{{ activeSession.summary }}
+        </p>
         <div v-if="loadingMessages" v-loading="true" class="assistant-messages-loading" />
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
         <div v-else class="assistant-messages">
@@ -128,6 +134,7 @@ import {
   listAssistantSessions,
   getAssistantUsage,
   startAssistantRunStream,
+  summarizeAssistantSession,
   updateAssistantSession,
   type AssistantMessage,
   type AssistantSession,
@@ -156,6 +163,7 @@ const archiving = ref(false)
 const restoring = ref(false)
 const renaming = ref(false)
 const exporting = ref(false)
+const summarizing = ref(false)
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
 
@@ -278,6 +286,20 @@ async function archiveActive() {
     showApiError(err, t('assistant.archiveFailed'))
   } finally {
     archiving.value = false
+  }
+}
+
+async function summarizeActive() {
+  if (!activeSession.value) return
+  summarizing.value = true
+  try {
+    const updated = await summarizeAssistantSession(activeSession.value.id)
+    const idx = sessions.value.findIndex((s) => s.id === updated.id)
+    if (idx >= 0) sessions.value[idx] = updated
+  } catch (err) {
+    showApiError(err, t('assistant.summarizeFailed'))
+  } finally {
+    summarizing.value = false
   }
 }
 
@@ -405,6 +427,14 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+.assistant-summary {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body-sm);
+  color: var(--text-2);
 }
 .assistant-loading,
 .assistant-messages-loading {
