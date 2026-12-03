@@ -39,15 +39,19 @@ describe('startAssistantRunStream', () => {
     const fetchMock = vi.fn().mockResolvedValue(
       sseResponse([
         'event: start\ndata: {"status":"running"}\n\n',
+        'data: {"delta":"你"}\n\n',
+        'data: {"delta":"好"}\n\n',
         `event: result\ndata: ${JSON.stringify(RESULT)}\n\n`,
         'event: done\ndata: {}\n\n'
       ])
     )
     vi.stubGlobal('fetch', fetchMock)
     const onStart = vi.fn()
+    const onDelta = vi.fn()
     const onResult = vi.fn()
-    await startAssistantRunStream('s1', 'hi', { onStart, onResult })
+    await startAssistantRunStream('s1', 'hi', { onStart, onDelta, onResult })
     expect(onStart).toHaveBeenCalledOnce()
+    expect(onDelta.mock.calls.map((c) => c[0])).toEqual(['你', '好'])
     expect(onResult).toHaveBeenCalledWith(RESULT)
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/assistant/sessions/s1/runs/stream',

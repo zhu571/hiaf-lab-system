@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -15,6 +16,12 @@ import (
 // Replier 是 assistant 的 LLM 窄接口；真实实现调 py-agent，测试可注入 fake。
 type Replier interface {
 	Reply(ctx context.Context, messages []Message) (string, error)
+}
+
+// StreamingReplier 可选：支持逐块回调的实现。
+type StreamingReplier interface {
+	Replier
+	ReplyStream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error)
 }
 
 type httpReplier struct {
@@ -41,6 +48,88 @@ func NewHTTPReplier() Replier {
 		url:    base + "/v1/assistant-reply",
 		token:  token,
 	}
+}
+
+func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error) {
+	payload := struct {
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}{}
+	for _, m := range messages {
+		if m.Role != "user" && m.Role != "assistant" {
+			continue
+		}
+		payload.Messages = append(payload.Messages, struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		}{Role: m.Role, Content: m.Content})
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url+"/stream", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	if r.token != "" {
+		req.Header.Set("Authorization", "Bearer "+r.token)
+	}
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("assistant stream request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("assistant stream status %d", resp.StatusCode)
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	event := ""
+	var out strings.Builder
+	for scanner.Scan() {
+		line := scanner.Text()
+		switch {
+		case strings.HasPrefix(line, "event: "):
+			event = strings.TrimSpace(strings.TrimPrefix(line, "event: "))
+		case strings.HasPrefix(line, "data: "):
+			data := strings.TrimPrefix(line, "data: ")
+			if event == "error" {
+				return "", fmt.Errorf("assistant stream error")
+			}
+			if event == "done" {
+				continue
+			}
+			var chunk struct {
+				Delta string `json:"delta"`
+			}
+			if err := json.Unmarshal([]byte(data), &chunk); err != nil {
+				continue
+			}
+			if chunk.Delta == "" {
+				continue
+			}
+			out.WriteString(chunk.Delta)
+			if onDelta != nil {
+				if err := onDelta(chunk.Delta); err != nil {
+					return "", err
+				}
+			}
+		case line == "":
+			event = ""
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("read assistant stream: %w", err)
+	}
+	if out.Len() == 0 {
+		return "", fmt.Errorf("empty assistant reply")
+	}
+	return out.String(), nil
 }
 
 func (r *httpReplier) Reply(ctx context.Context, messages []Message) (string, error) {
