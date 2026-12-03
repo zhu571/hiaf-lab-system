@@ -67,6 +67,10 @@ func (f *fakeService) Export(_ context.Context, _, id string) (string, error) {
 	return "# exported " + id, nil
 }
 
+func (f *fakeService) Summarize(_ context.Context, _, id string) (*Session, error) {
+	return &Session{ID: id, Title: "t", Summary: "summary"}, nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}

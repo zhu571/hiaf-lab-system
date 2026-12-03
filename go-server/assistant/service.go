@@ -176,6 +176,41 @@ func (s *Service) Usage(ctx context.Context, userID string) (Usage, error) {
 	return usage, nil
 }
 
+// Summarize 用现有 LLM 端点生成会话摘要并持久化。
+func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, error) {
+	sess, err := s.Get(ctx, userID, id)
+	if err != nil {
+		return nil, err
+	}
+	if s.replier == nil {
+		return nil, ErrUpstream
+	}
+	msgs, err := s.repo.ListMessagesBySession(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(msgs) == 0 {
+		return nil, ErrInvalid
+	}
+	if len(msgs) > 40 {
+		msgs = msgs[len(msgs)-40:]
+	}
+	var transcript strings.Builder
+	for _, m := range msgs {
+		fmt.Fprintf(&transcript, "%s: %s\n", m.Role, m.Content)
+	}
+	prompt := "请用不超过 200 字总结以下对话，保留关键结论、数据要点和待办事项：\n\n" + transcript.String()
+	summary, err := s.replier.Reply(ctx, []Message{{Role: "user", Content: prompt}})
+	if err != nil {
+		return nil, ErrUpstream
+	}
+	if err := s.repo.UpdateSummary(ctx, id, summary, msgs[len(msgs)-1].ID); err != nil {
+		return nil, err
+	}
+	sess.Summary = summary
+	return sess, nil
+}
+
 // Export 生成 Markdown 会话记录（只读）。
 func (s *Service) Export(ctx context.Context, userID, id string) (string, error) {
 	sess, err := s.Get(ctx, userID, id)
