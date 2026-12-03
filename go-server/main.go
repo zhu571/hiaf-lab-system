@@ -31,11 +31,8 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/runs"
 	"github.com/zhu571/hiaf-lab-system/go-server/scans"
 	"github.com/zhu571/hiaf-lab-system/go-server/steptemplates"
-	"github.com/zhu571/hiaf-lab-system/go-server/system"
 	"github.com/zhu571/hiaf-lab-system/go-server/testdata"
-	"github.com/zhu571/hiaf-lab-system/go-server/todos"
 	"github.com/zhu571/hiaf-lab-system/go-server/translations"
-	"github.com/zhu571/hiaf-lab-system/go-server/weekly"
 )
 
 //go:embed static
@@ -175,41 +172,13 @@ func main() {
 	electricalSvc := mon.electricalSvc
 	electricalHandler := mon.electricalHandler
 
-	repoRoot := cfg.App.RepoRoot
-	systemSvc := system.NewService(repoRoot)
-	systemHandler := system.NewHandler(systemSvc)
-
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		slog.Error("failed to load Asia/Shanghai timezone", "error", err)
-		os.Exit(1)
-	}
-	todosRepo := todos.NewRepository(db)
-	todosSvc := todos.NewService(
-		todosRepo,
-		issuesRepo,
-		todos.NewSnapshot(db),
-		todos.NewDBPermChecker(db),
-		todos.NewAuditWriter(db),
-		todos.NewHTTPLLMPlanner(),
-		todos.NewHTTPReportFetcher(selfBase),
-		todos.NewNtfyCLIClient(todos.NewExecNtfyRunner()),
-		todos.NewNtfyPublisher(),
-		loc, time.Now,
-	)
-	todosHandler := todos.NewHandler(todosSvc)
-
-	// 周报模块（AI-1）：跨模块只读（daily_reports/issues）与落库（experiences）
-	// 全部经 main_bridges.go 窄接口注入，weekly 不直读任何业务表。
-	weeklySvc := weekly.NewService(
-		weeklyReportReaderBridge{repo: logsRepo},
-		weeklyIssueStatsBridge{repo: issuesRepo},
-		weeklyExperienceBridge{repo: experiencesRepo},
-		weekly.NewHTTPLLMClient(),
-		weeklyNotifier{},
-		loc, time.Now,
-	)
-	weeklyHandler := weekly.NewHandler(weeklySvc)
+	tasks := buildTasks(cfg, db, logsRepo, issuesRepo, experiencesRepo)
+	systemHandler := tasks.systemHandler
+	loc := tasks.loc
+	todosSvc := tasks.todosSvc
+	todosHandler := tasks.todosHandler
+	weeklySvc := tasks.weeklySvc
+	weeklyHandler := tasks.weeklyHandler
 
 	r := chi.NewRouter()
 	// 来源门必须先于 chi RealIP：RealIP 会改写 r.RemoteAddr，先取数才能拿到真实 TCP 对端。
