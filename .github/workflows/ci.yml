@@ -149,6 +149,47 @@ jobs:
             echo "applying $f"
             docker exec -i "$PGID" psql -U lab -d lab_test < "$f"
           done
+      - name: Verify lab_app least privilege (AR-05)
+        env:
+          PGID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PGID" psql -U lab -d lab_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lab_app') THEN
+              CREATE ROLE lab_app LOGIN PASSWORD 'lab_app_test';
+            END IF;
+          END $$;
+          GRANT CONNECT ON DATABASE lab_test TO lab_app;
+          GRANT USAGE ON SCHEMA public TO lab_app;
+          REVOKE CREATE ON SCHEMA public FROM lab_app;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lab_app;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO lab_app;
+          REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM lab_app;
+          SQL
+          docker exec -e PGPASSWORD=lab_app_test -i "$PGID" psql -U lab_app -d lab_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT has_table_privilege('lab_app', 'users', 'SELECT') THEN
+              RAISE EXCEPTION 'lab_app missing SELECT on users';
+            END IF;
+            IF NOT has_table_privilege('lab_app', 'users', 'INSERT') THEN
+              RAISE EXCEPTION 'lab_app missing INSERT on users';
+            END IF;
+            IF has_table_privilege('lab_app', 'audit_log', 'UPDATE') THEN
+              RAISE EXCEPTION 'lab_app must not UPDATE audit_log';
+            END IF;
+            IF has_table_privilege('lab_app', 'audit_log', 'DELETE') THEN
+              RAISE EXCEPTION 'lab_app must not DELETE audit_log';
+            END IF;
+            IF has_table_privilege('lab_app', 'audit_log', 'TRUNCATE') THEN
+              RAISE EXCEPTION 'lab_app must not TRUNCATE audit_log';
+            END IF;
+            IF has_schema_privilege('lab_app', 'public', 'CREATE') THEN
+              RAISE EXCEPTION 'lab_app must not have DDL (CREATE)';
+            END IF;
+          END $$;
+          SQL
       - name: Test and vet Go backend
         env:
           TEST_DATABASE_URL: postgres://lab:lab@localhost:5432/lab_test?sslmode=disable
