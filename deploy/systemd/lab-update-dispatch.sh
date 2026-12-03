@@ -5,6 +5,7 @@ set -uo pipefail
 
 REQ_DIR="${UPDATE_REQUEST_DIR:-/opt/hiaf-lab-system/.hermes/update-requests}"
 PROCESSED="$REQ_DIR/processed"
+UPDATE_BIN="${LAB_UPDATE_BIN:-/usr/local/bin/lab-update}"
 mkdir -p "$PROCESSED"
 
 shopt -s nullglob
@@ -17,7 +18,7 @@ for req in "$REQ_DIR"/*.json; do
     rm -f "$req.cancel"
     continue
   fi
-  /usr/local/bin/lab-update --request "$req"
+  "$UPDATE_BIN" --request "$req"
   rc=$?
   mv -f "$req" "$PROCESSED/$sid.json" 2>/dev/null || rm -f "$req"
   rm -f "$req.cancel"

@@ -209,6 +209,8 @@ jobs:
           go vet ./... ./testdata/
       # 依赖安全扫描（Go，报告模式）：govulncheck 扫描 go.mod 依赖树中的已知 CVE，
       # 失败仅输出 warning 不阻塞 job——门禁由人工看日志决策（10h 优化 B）。
+      - name: Test host update dispatcher (AR-06b)
+        run: bash deploy/systemd/tests/test-dispatch.sh
       - name: Go dependency security scan (report only)
         run: |
           if [ ! -f go-server/go.mod ]; then
