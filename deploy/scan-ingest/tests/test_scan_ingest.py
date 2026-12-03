@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import sys
@@ -28,6 +30,47 @@ def make_config(tmp: Path, **overrides):
 class FakeResponse:
     status_code = 201
     text = ""
+
+
+class BackfillTest(unittest.TestCase):
+    def test_dry_run_manifest_pairs_png_and_orphans(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "gc261125-101500-qpig.txt").write_text("ref\tpA\n", encoding="utf-8")
+            (tmp_path / "gc261125-101500-qpig.png").write_bytes(b"png")
+            (tmp_path / "gc261125-102000-orphan.txt").write_text("ref\tpB\n", encoding="utf-8")
+            watcher = si.Watcher(make_config(tmp_path, dry_run=True))
+            watcher.post_ingest = lambda *args, **kwargs: (_ for _ in ()).throw(
+                AssertionError("dry run must not post")
+            )
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(watcher.backfill(True), 0)
+            manifest = json.loads(out.getvalue())
+            self.assertEqual(manifest["count"], 2)
+            by_name = {item["filename"]: item for item in manifest["files"]}
+            self.assertTrue(by_name["gc261125-101500-qpig.txt"]["has_png"])
+            self.assertFalse(by_name["gc261125-102000-orphan.txt"]["has_png"])
+            self.assertFalse(by_name["gc261125-101500-qpig.txt"]["already_ingested"])
+
+    def test_backfill_processes_orphan_and_pair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "gc261125-101500-qpig.txt").write_text("ref\tpA\n", encoding="utf-8")
+            (tmp_path / "gc261125-101500-qpig.png").write_bytes(b"png")
+            (tmp_path / "gc261125-102000-orphan.txt").write_text("ref\tpB\n", encoding="utf-8")
+            watcher = si.Watcher(make_config(tmp_path, dry_run=True))
+            calls = []
+            watcher.ingest_file = lambda txt, png, ingest_source="watcher": calls.append(
+                (txt.name, png.name if png else None, ingest_source)
+            ) or True
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(watcher.backfill(False), 0)
+            self.assertEqual(len(calls), 2)
+            self.assertTrue(all(call[2] == "backfill" for call in calls))
+            self.assertEqual(calls[0][1], "gc261125-101500-qpig.png")
+            self.assertIsNone(calls[1][1])
 
 
 class ParseNameTest(unittest.TestCase):
