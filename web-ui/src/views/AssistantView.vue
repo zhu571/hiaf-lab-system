@@ -257,16 +257,35 @@ async function sendMessage() {
   const content = draft.value.trim()
   if (!content || !activeId.value) return
   sending.value = true
+  const streamingId = '__streaming__'
+  let streaming: AssistantMessage | null = null
   try {
     await startAssistantRunStream(activeId.value, content, {
+      onDelta: (delta) => {
+        if (!streaming) {
+          streaming = {
+            id: streamingId,
+            session_id: activeId.value,
+            role: 'assistant',
+            content: '',
+            created_at: new Date().toISOString()
+          }
+          messages.value.push(streaming)
+        }
+        streaming.content += delta
+      },
       onResult: (result) => {
-        messages.value.push(...result.messages)
+        messages.value = result.messages
         draft.value = ''
         void loadUsage()
       },
-      onError: (message) => showApiError(new Error(message), t('assistant.sendFailed'))
+      onError: (message) => {
+        messages.value = messages.value.filter((m) => m.id !== streamingId)
+        showApiError(new Error(message), t('assistant.sendFailed'))
+      }
     })
   } catch (err) {
+    messages.value = messages.value.filter((m) => m.id !== streamingId)
     showApiError(err, t('assistant.sendFailed'))
   } finally {
     sending.value = false

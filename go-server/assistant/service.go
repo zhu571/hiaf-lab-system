@@ -247,6 +247,15 @@ func (s *Service) AddMessage(ctx context.Context, userID, id, content string) (*
 // StartRun 记录一次用户提问并返回一条明确的占位 assistant 回复。
 // 真实 LLM/tool 循环接入后替换本方法内部实现，API 形状保持不变。
 func (s *Service) StartRun(ctx context.Context, userID, sessionID, content string) (*RunResult, error) {
+	return s.startRun(ctx, userID, sessionID, content, nil)
+}
+
+// StartRunStream 与 StartRun 相同，但把增量文本回调给调用方。
+func (s *Service) StartRunStream(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
+	return s.startRun(ctx, userID, sessionID, content, onDelta)
+}
+
+func (s *Service) startRun(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
 	sess, err := s.Get(ctx, userID, sessionID)
 	if err != nil {
 		return nil, err

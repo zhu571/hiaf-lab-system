@@ -24,6 +24,7 @@ type serviceAPI interface {
 	Messages(ctx context.Context, userID, id string) ([]Message, error)
 	AddMessage(ctx context.Context, userID, id, content string) (*Message, error)
 	StartRun(ctx context.Context, userID, sessionID, content string) (*RunResult, error)
+	StartRunStream(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error)
 	Usage(ctx context.Context, userID string) (Usage, error)
 	Export(ctx context.Context, userID, id string) (string, error)
 	Summarize(ctx context.Context, userID, id string) (*Session, error)
@@ -182,10 +183,18 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 		err    error
 	}
 	done := make(chan outcome, 1)
+	deltas := make(chan string, 32)
+	streamCtx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	defer cancel()
 	go func() {
-		// 客户端断开不应取消已开始的 run；LLM 客户端自带 120s 超时。
-		ctx := context.WithoutCancel(r.Context())
-		result, err := h.svc.StartRun(ctx, userID, chi.URLParam(r, "id"), req.Content)
+		result, err := h.svc.StartRunStream(streamCtx, userID, chi.URLParam(r, "id"), req.Content, func(delta string) error {
+			select {
+			case deltas <- delta:
+				return nil
+			case <-streamCtx.Done():
+				return streamCtx.Err()
+			}
+		})
 		done <- outcome{result: result, err: err}
 	}()
 
@@ -196,6 +205,11 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
+		case delta := <-deltas:
+			fmt.Fprint(w, "event: delta\ndata: ")
+			_ = enc.Encode(map[string]string{"delta": delta})
+			fmt.Fprint(w, "\n")
+			flusher.Flush()
 		case <-ticker.C:
 			fmt.Fprint(w, ": heartbeat\n\n")
 			flusher.Flush()

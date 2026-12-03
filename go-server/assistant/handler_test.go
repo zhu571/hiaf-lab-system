@@ -59,6 +59,16 @@ func (f *fakeService) StartRun(_ context.Context, userID, sessionID, _ string) (
 	}
 	return &RunResult{Run: Run{ID: "r1", SessionID: sessionID, UserID: userID, Status: "done"}}, nil
 }
+func (f *fakeService) StartRunStream(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
+	if f.startErr != nil {
+		return nil, f.startErr
+	}
+	if err := onDelta("hello"); err != nil {
+		return nil, err
+	}
+	return f.StartRun(ctx, userID, sessionID, content)
+}
+
 func (f *fakeService) Usage(_ context.Context, userID string) (Usage, error) {
 	return Usage{Date: "2026-11-26", Runs: 1, RunLimit: 100}, nil
 }
@@ -123,7 +133,7 @@ func TestHandlerStartRunStreamEmitsResult(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.StartRunStream(w, req)
 	body := w.Body.String()
-	for _, want := range []string{"event: start", "event: result", "event: done"} {
+	for _, want := range []string{"event: start", "event: delta", "event: result", "event: done"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("stream missing %q:\n%s", want, body)
 		}

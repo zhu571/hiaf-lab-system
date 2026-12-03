@@ -98,6 +98,7 @@ export async function exportAssistantSession(id: string) {
 
 export type AssistantStreamHandlers = {
   onStart?: () => void
+  onDelta?: (delta: string) => void
   onResult: (result: AssistantRunResult) => void
   onError?: (message: string) => void
 }
@@ -146,6 +147,14 @@ export async function startAssistantRunStream(
         .join('\n')
       const event = eventLine?.slice(7) || 'message'
       if (event === 'start') handlers.onStart?.()
+      if ((event === 'delta' || event === 'message') && dataLine) {
+        try {
+          const delta = JSON.parse(dataLine)?.delta
+          if (typeof delta === 'string' && delta) handlers.onDelta?.(delta)
+        } catch {
+          // ignore malformed delta
+        }
+      }
       if (event === 'result' && dataLine) handlers.onResult(JSON.parse(dataLine) as AssistantRunResult)
       if (event === 'error') {
         let message = 'AI 服务暂时不可用'
