@@ -11,6 +11,9 @@ Group=docker
 Environment=UPDATE_REQUEST_DIR=/opt/hiaf-lab-system/.hermes/update-requests
 Environment=UPDATE_LOG_DIR=/opt/hiaf-lab-system/.hermes/updates
 Environment=UPDATE_REQUEST_KEY_FILE=/etc/lab-update/request.key
+Environment=GIT_SSH_COMMAND=/usr/local/bin/git-ssh-lab-update
+Environment=DOCKER_CONFIG=/etc/lab-update/docker
+Environment=GIT_CONFIG_GLOBAL=/etc/lab-update/gitconfig
 ExecStart=/usr/local/bin/lab-update-dispatch
 TimeoutStartSec=1800
 Nice=5

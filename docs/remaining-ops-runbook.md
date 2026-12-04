@@ -49,6 +49,16 @@ docker compose -f deploy/docker-compose.yml up -d server   # DB_USER 回到 lab
 
 ## 2. AR-06b：宿主侧更新执行器演练
 
+> **2026-12-04 实机状态**：`lab-update` 用户/二进制、dispatcher、systemd 单元、HMAC key 已安装；
+> 通过 `systemd start lab-update-dispatch.service` 执行 dry-run 请求成功（rc=0，done 文件已写）。
+> `lab-update.path` 尚未 enable，`UPDATE_ENGINE` 仍为默认 `go`，生产更新路径未改变。
+>
+> 实机额外修复：`/opt/hiaf-lab-system` 是 `/home/gascell/...` 符号链接且 home 为 700，需要
+> `setfacl -m u:lab-update:x /home/gascell`；unit 需 `DOCKER_CONFIG`、`GIT_CONFIG_GLOBAL`、
+> `GIT_SSH_COMMAND` 三个环境变量；`lab-update.lock` 需组写；详见 `deploy/systemd/README.md` §6。
+>
+> 非阻塞警告：`prometheus` 不在更新器硬编码服务列表，健康检查可能漏掉它。
+
 ### 前置
 
 - 只在一台非关键节点先演练，或维护窗口

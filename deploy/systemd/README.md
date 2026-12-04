@@ -85,3 +85,58 @@ sudo systemctl disable --now lab-update.path
 - `.cancel` 只在步骤边界生效，不会强杀正在回滚的进程。
 - `request.key` 为空时不做 HMAC 校验；生产应配置并保持 server/runner 一致。
 - 若 server 与宿主路径不同，需同时修改 systemd `Environment=` 与 compose 挂载。
+
+## 6. 2026-12-04 实机安装补充
+
+在 `/opt/hiaf-lab-system -> /home/gascell/hiaf-lab-system`、仓库属主 `gascell` 的主机上，
+`lab-update` 专用用户需要额外处理：
+
+```bash
+# 1) 允许 lab-update 穿过 700 的 /home/gascell
+setfacl -m u:lab-update:x /home/gascell
+
+# 2) 请求/日志目录组可写（lab-update 加入 gascell 组）
+chown -R gascell:gascell /opt/hiaf-lab-system/.hermes/update-requests
+chmod 775 /opt/hiaf-lab-system/.hermes/update-requests /opt/hiaf-lab-system/.hermes/update-requests/processed
+chmod 664 /opt/hiaf-lab-system/.hermes/updates/lab-update.lock
+
+# 3) key 归 lab-update，unit 以 lab-update 运行
+chown -R lab-update:lab-update /etc/lab-update
+chmod 700 /etc/lab-update
+chmod 600 /etc/lab-update/request.key /etc/lab-update/id_ed25519
+
+# 4) git 凭据包装器（unit 已配置 GIT_SSH_COMMAND）
+cat > /usr/local/bin/git-ssh-lab-update <<'EOF'
+#!/bin/sh
+exec ssh -i /etc/lab-update/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "$@"
+EOF
+chmod 755 /usr/local/bin/git-ssh-lab-update
+
+# 5) 避免读 runner-home 下不可读的 docker/git 配置
+install -d -o lab-update -g lab-update /etc/lab-update/docker
+cat > /etc/lab-update/gitconfig <<'EOF'
+[safe]
+	directory = /home/gascell/hiaf-lab-system
+	directory = /opt/hiaf-lab-system
+EOF
+```
+
+systemd unit 需包含：
+
+```ini
+Environment=GIT_SSH_COMMAND=/usr/local/bin/git-ssh-lab-update
+Environment=DOCKER_CONFIG=/etc/lab-update/docker
+Environment=GIT_CONFIG_GLOBAL=/etc/lab-update/gitconfig
+```
+
+实机验证（dry-run 请求）：
+
+```bash
+systemctl start lab-update-dispatch.service
+journalctl -u lab-update-dispatch.service -n 30 --no-pager
+ls -l /opt/hiaf-lab-system/.hermes/update-requests/processed
+cat /opt/hiaf-lab-system/.hermes/updates/lab-update-<session>.done
+```
+
+已知非阻塞警告：`prometheus` 不在更新器硬编码服务列表，需同步
+`healthCheckServices/fullServiceList`。
