@@ -34,6 +34,9 @@ if [ ! -f "$APP_PASSWORD_FILE" ]; then
   openssl rand -hex 24 > "$APP_PASSWORD_FILE"
   echo "已生成应用账号密码：$APP_PASSWORD_FILE"
 fi
+# 容器内 server 以 uid 1000 运行，bind mount 的 secret 必须可读；600 会报
+# "secret not found"。与 deploy/secrets 下其他 secret 保持 644。
+chmod 644 "$APP_PASSWORD_FILE"
 APP_PASSWORD="$(tr -d '[:space:]' < "$APP_PASSWORD_FILE")"
 [ -n "$APP_PASSWORD" ] || { echo "失败：$APP_PASSWORD_FILE 为空" >&2; exit 1; }
 
