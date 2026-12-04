@@ -108,11 +108,18 @@ chmod 600 /etc/lab-update/request.key /etc/lab-update/id_ed25519
 # 4) git 凭据包装器（unit 已配置 GIT_SSH_COMMAND）
 cat > /usr/local/bin/git-ssh-lab-update <<'EOF'
 #!/bin/sh
-exec ssh -i /etc/lab-update/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "$@"
+exec ssh -i /etc/lab-update/id_ed25519 -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile=/etc/lab-update/known_hosts \
+  -o StrictHostKeyChecking=accept-new "$@"
 EOF
 chmod 755 /usr/local/bin/git-ssh-lab-update
+ssh-keyscan -H github.com > /etc/lab-update/known_hosts
+chown lab-update:lab-update /etc/lab-update/known_hosts
 
-# 5) 避免读 runner-home 下不可读的 docker/git 配置
+# 5) git fetch 需要写 .git/objects；仓库属主是 gascell 时给 lab-update ACL
+setfacl -R -m u:lab-update:rwX /opt/hiaf-lab-system/.git
+
+# 6) 避免读 runner-home 下不可读的 docker/git 配置
 install -d -o lab-update -g lab-update /etc/lab-update/docker
 cat > /etc/lab-update/gitconfig <<'EOF'
 [safe]
