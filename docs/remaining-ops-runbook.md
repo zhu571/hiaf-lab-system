@@ -20,13 +20,14 @@ bash deploy/scripts/init_db_roles.sh          # 生成 deploy/secrets/db_app_pas
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.lab-app.yml up -d server
 ```
 
-> **2026-12-04 实测阻塞**：`lab_app` 无 DDL，server 启动后审计分区维护报
-> `permission denied for schema public`，无法创建下月 `audit_log` 分区。切 `lab_app`
-> 前必须先解决分区维护：要么预建未来 12 个月分区并停用应用内维护，要么拆出独立
-> 维护角色/定时任务。未解决前不要切，保持 `DB_USER=lab`。
->
+> **2026-12-04 实测阻塞（已解决）**：`lab_app` 无 DDL，应用内审计分区维护报
+> `permission denied for schema public`。现改为：`lab_app` 下 server 跳过应用内维护，
+> 由宿主 `lab-audit-partitions.timer` 以 `lab` 预建未来 13 个月分区；timer 每日 03:30。
 > 同日实测第二个问题：`init_db_roles.sh` 生成的密码文件默认 600 root，容器内 uid 1000
 > 读不到，server 报 `secret not found`；脚本已改为 `chmod 644`。
+>
+> **2026-12-04 已切**：`DB_USER=lab_app`，server healthy，日志
+> `audit partition maintenance delegated to host timer`，当前/未来分区已预建。
 
 ### 验收
 

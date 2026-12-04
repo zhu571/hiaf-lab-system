@@ -21,7 +21,7 @@ base="$(date -u +%Y-%m-01)"
 for i in $(seq 0 "$MONTHS"); do
   start="$(date -u -d "$base +$i month" +%Y-%m-%d)"
   end="$(date -u -d "$start +1 month" +%Y-%m-%d)"
-  name="audit_log_${start//-/}"
+  name="audit_log_$(date -u -d "$start" +%Y%m)"
   psql_exec -c "CREATE TABLE IF NOT EXISTS ${name} PARTITION OF audit_log FOR VALUES FROM ('${start}') TO ('${end}');" >/dev/null
   echo "ensured ${name} [${start}, ${end})"
 done
