@@ -74,7 +74,7 @@ class AssistantReplier:
         )
         total = 0
         for chunk in stream:
-            text = str(chunk)
+            text = _chunk_text(chunk)
             if not text:
                 continue
             remaining = 8000 - total
@@ -95,6 +95,26 @@ class AssistantReplier:
             ensure_safe(content)
             safe_messages.append({"role": role, "content": content[:4000]})
         return safe_messages
+
+
+def _chunk_text(chunk):
+    """从 LiteLLM ChatCompletionChunk / dict / str 中取增量文本。"""
+    if isinstance(chunk, str):
+        return chunk
+    if isinstance(chunk, dict):
+        choices = chunk.get("choices") or []
+        if not choices:
+            return ""
+        delta = (choices[0] or {}).get("delta") or {}
+        content = delta.get("content") if isinstance(delta, dict) else None
+        return content or ""
+    choices = getattr(chunk, "choices", None) or []
+    if choices:
+        delta = getattr(choices[0], "delta", None)
+        content = getattr(delta, "content", None) if delta is not None else None
+        if content:
+            return content
+    return ""
 
 
 def validate_assistant_reply(data):

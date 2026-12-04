@@ -64,6 +64,23 @@ class AssistantReplyStreamTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(replier.reply_stream([{"role": "user", "content": "hi"}]))
 
+    def test_extracts_litellm_chunk_content(self):
+        from tools.assistant import _chunk_text
+
+        class Delta:
+            content = "OK"
+
+        class Choice:
+            delta = Delta()
+
+        class Chunk:
+            choices = [Choice()]
+
+        self.assertEqual(_chunk_text(Chunk()), "OK")
+        self.assertEqual(_chunk_text({"choices": [{"delta": {"content": "好"}}]}), "好")
+        self.assertEqual(_chunk_text("plain"), "plain")
+        self.assertEqual(_chunk_text(object()), "")
+
 
 if __name__ == "__main__":
     unittest.main()
