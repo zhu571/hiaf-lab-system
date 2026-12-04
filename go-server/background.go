@@ -68,7 +68,12 @@ func startBackgroundTasks(d backgroundDeps) {
 	// ask_history 快照保留任务（P2-3）：立即执行一次 + 每 24h，90 天前快照置 NULL。
 	go d.ask.StartRetentionTask(d.ctx)
 	// 审计月分区维护（AR-02）：启动补齐 + 每日检查，防止跨月后审计 INSERT 无分区。
-	go d.audit.StartPartitionMaintenance(d.ctx)
+	// lab_app 无 DDL 权限，切 AR-05 后由宿主 lab-audit-partitions.timer 负责。
+	if d.cfg.DB.User == "lab_app" {
+		slog.Info("audit partition maintenance delegated to host timer (DB_USER=lab_app)")
+	} else {
+		go d.audit.StartPartitionMaintenance(d.ctx)
+	}
 	// 共享限流计数清理（AR-01）：启动立即 + 每日清过期窗口。
 	go common.StartRateLimitCleanup(d.ctx, d.db)
 	// 调度认领记录清理（AR-01）：保留 30 天。
