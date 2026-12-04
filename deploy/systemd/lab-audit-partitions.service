@@ -1,0 +1,10 @@
+[Unit]
+Description=HIAF lab audit_log monthly partitions
+Documentation=file:/opt/hiaf-lab-system/docs/remaining-ops-runbook.md
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hiaf-lab-system/deploy/scripts/audit_partitions.sh
+Nice=10
