@@ -101,6 +101,18 @@ docker compose -f deploy/docker-compose.yml up -d server
 
 ## 3. 存量扫描 backfill（369 对）
 
+> **2026-12-09 已完成**：GC 源实际在本机 Windows `H:` → `\\10.51.12.202\data\DJ\GC\test`，
+> 共 **424** 个 `gc*.txt` + 424 个同名 `.txt.png`；NFS `10.51.12.231` 的 `raid5/daq_data`
+> 不含 GC 数据。主机无该 SMB 共享凭据，本次用 Windows 侧只读复制到 staging 后 backfill：
+> 424 条全部 `success`，0 缺失 PNG，DB `scans=424`，`lab-uploads/scans` 约 18M；重复 dry-run
+> 显示 424 条 `already_ingested`。staging 与临时 NAS 挂载已清理，manifest/state 保留在
+> `/home/gascell/gc-*.json`。
+>
+> 另外修复：LabVIEW PNG 实际命名为 `<name>.txt.png`，原脚本只找 `<name>.png`；PR #329 已修正。
+>
+> 持续 watcher 仍需把 `\\10.51.12.202\data\DJ\GC\test` 以只读方式挂到主机
+> （需要 SMB 凭据），或由 Windows 侧同步到主机只读目录。
+
 ### 前置
 
 - NAS 已挂载，`SCAN_WATCH_DIR` 指向导出目录
