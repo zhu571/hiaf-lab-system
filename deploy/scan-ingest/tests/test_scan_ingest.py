@@ -37,7 +37,7 @@ class BackfillTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "gc261125-101500-qpig.txt").write_text("ref\tpA\n", encoding="utf-8")
-            (tmp_path / "gc261125-101500-qpig.png").write_bytes(b"png")
+            (tmp_path / "gc261125-101500-qpig.txt.png").write_bytes(b"png")
             (tmp_path / "gc261125-102000-orphan.txt").write_text("ref\tpB\n", encoding="utf-8")
             watcher = si.Watcher(make_config(tmp_path, dry_run=True))
             watcher.post_ingest = lambda *args, **kwargs: (_ for _ in ()).throw(
@@ -57,7 +57,7 @@ class BackfillTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "gc261125-101500-qpig.txt").write_text("ref\tpA\n", encoding="utf-8")
-            (tmp_path / "gc261125-101500-qpig.png").write_bytes(b"png")
+            (tmp_path / "gc261125-101500-qpig.txt.png").write_bytes(b"png")
             (tmp_path / "gc261125-102000-orphan.txt").write_text("ref\tpB\n", encoding="utf-8")
             watcher = si.Watcher(make_config(tmp_path, dry_run=True))
             calls = []
@@ -69,7 +69,7 @@ class BackfillTest(unittest.TestCase):
                 self.assertEqual(watcher.backfill(False), 0)
             self.assertEqual(len(calls), 2)
             self.assertTrue(all(call[2] == "backfill" for call in calls))
-            self.assertEqual(calls[0][1], "gc261125-101500-qpig.png")
+            self.assertEqual(calls[0][1], "gc261125-101500-qpig.txt.png")
             self.assertIsNone(calls[1][1])
 
 

@@ -75,6 +75,14 @@ class Config:
         )
 
 
+def png_for(txt_path):
+    """实机 LabVIEW 输出为 <name>.txt + <name>.txt.png；兼容 <name>.png。"""
+    for candidate in (txt_path.with_suffix(".png"), txt_path.with_name(txt_path.name + ".png")):
+        if candidate.exists():
+            return candidate
+    return None
+
+
 def parse_name(filename):
     """返回 (scan_at, source_tag, scan_at_source) 或 (None, '', 'mtime')。"""
     match = NAME_RE.match(filename)
@@ -284,7 +292,7 @@ class Watcher:
             if now - stat.st_mtime < self.cfg.stable_age:
                 pending += 1
                 continue
-            png_path = txt_path.with_suffix(".png")
+            png_path = png_for(txt_path)
             if png_path.exists():
                 try:
                     png_stat = png_path.stat()
@@ -320,8 +328,7 @@ class Watcher:
         files = sorted(self.cfg.watch_dir.glob("gc*.txt"), key=lambda p: p.stat().st_mtime)
         manifest = []
         for txt_path in files:
-            png_path = txt_path.with_suffix(".png")
-            png_path = png_path if png_path.exists() else None
+            png_path = png_for(txt_path)
             entry = self.state.get(txt_path.name)
             stat = txt_path.stat()
             skip = (entry.get("status") == "success" and entry.get("size") == stat.st_size
