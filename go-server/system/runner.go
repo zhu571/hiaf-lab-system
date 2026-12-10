@@ -27,17 +27,18 @@ type SessionRunner interface {
 
 // RunnerSpawnConfig 是 dockerRunner 派发 runner 容器的全部参数。
 type RunnerSpawnConfig struct {
-	SessionID   string
-	RepoRoot    string
-	ComposeFile string // 相对仓库，如 deploy/docker-compose.yml
-	ProjectName string
-	LogFile     string
-	DoneFile    string
-	LogDir      string // 会话日志共享目录（挂载用）
-	RunnerImage string // 为空由 Spawn 从运行中的 lab-server 容器解析
-	NtfyURL     string
-	BackupDir   string
-	GitHome     string // runner 内 git HOME（只读挂载 .gitconfig/.ssh）
+	SessionID    string
+	RepoRoot     string
+	ComposeFile  string   // 相对仓库，如 deploy/docker-compose.yml
+	ComposeFiles []string // 可选多文件，按顺序传给 docker compose -f
+	ProjectName  string
+	LogFile      string
+	DoneFile     string
+	LogDir       string // 会话日志共享目录（挂载用）
+	RunnerImage  string // 为空由 Spawn 从运行中的 lab-server 容器解析
+	NtfyURL      string
+	BackupDir    string
+	GitHome      string // runner 内 git HOME（只读挂载 .gitconfig/.ssh）
 	// ScriptPath shell 引擎脚本路径（R15：UPDATE_SCRIPT_PATH；空 = <repo>/.hermes/update.sh）。
 	ScriptPath string
 	// Branch 更新分支（R12：UPDATE_BRANCH，透传给 runner 内 lab-update）。
@@ -71,6 +72,7 @@ func (s *Service) spawnConfig() RunnerSpawnConfig {
 	return RunnerSpawnConfig{
 		RepoRoot:      s.repoRoot,
 		ComposeFile:   s.composeFile,
+		ComposeFiles:  append([]string(nil), s.composeFiles...),
 		ProjectName:   s.projectName,
 		LogDir:        s.logDir,
 		RunnerImage:   s.runnerImage,

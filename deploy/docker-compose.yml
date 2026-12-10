@@ -223,6 +223,7 @@ services:
       # 在 .env 设 REPO_ROOT 即整体生效，server/runner 同路径挂载）。
       REPO_ROOT: ${REPO_ROOT:-/opt/hiaf-lab-system}
       UPDATE_ENGINE: ${UPDATE_ENGINE:-go}
+      UPDATE_COMPOSE_FILES: ${UPDATE_COMPOSE_FILES:-}
       UPDATE_FLAGS: ${UPDATE_FLAGS:-}
       # R12：更新分支（pull/回滚/behind 统一来源，与 update.sh 的 UPDATE_BRANCH 一致）
       UPDATE_BRANCH: ${UPDATE_BRANCH:-main}

@@ -13,15 +13,16 @@ import (
 
 // HostRequest 是 server 写给宿主侧 systemd 更新单元的请求文件（AR-06b）。
 type HostRequest struct {
-	SessionID   string   `json:"session_id"`
-	RepoRoot    string   `json:"repo_root"`
-	ComposeFile string   `json:"compose_file"`
-	ProjectName string   `json:"project_name"`
-	Branch      string   `json:"branch"`
-	Flags       []string `json:"flags"`
-	RequestedAt string   `json:"requested_at"`
-	Nonce       string   `json:"nonce"`
-	Signature   string   `json:"signature,omitempty"`
+	SessionID    string   `json:"session_id"`
+	RepoRoot     string   `json:"repo_root"`
+	ComposeFile  string   `json:"compose_file"`
+	ComposeFiles []string `json:"compose_files,omitempty"`
+	ProjectName  string   `json:"project_name"`
+	Branch       string   `json:"branch"`
+	Flags        []string `json:"flags"`
+	RequestedAt  string   `json:"requested_at"`
+	Nonce        string   `json:"nonce"`
+	Signature    string   `json:"signature,omitempty"`
 }
 
 // LoadHostRequest 读取并（配置了 key 时）校验宿主侧更新请求。
@@ -52,7 +53,7 @@ func LoadHostRequest(path, keyFile string) (*HostRequest, error) {
 // SignHostRequest 对稳定字段做 HMAC，宿主侧 runner 用同一 key 验签后再执行。
 func SignHostRequest(key []byte, req HostRequest) string {
 	canonical := strings.Join([]string{
-		req.SessionID, req.RepoRoot, req.ComposeFile, req.ProjectName,
+		req.SessionID, req.RepoRoot, req.ComposeFile, strings.Join(req.ComposeFiles, ","), req.ProjectName,
 		req.Branch, strings.Join(req.Flags, ","), req.RequestedAt, req.Nonce,
 	}, "\n")
 	mac := hmac.New(sha256.New, key)
@@ -73,6 +74,7 @@ func ApplyHostRequest(cfg *UpdateConfig, path string) error {
 	}
 	cfg.RepoRoot = req.RepoRoot
 	cfg.ComposeFile = req.ComposeFile
+	cfg.ComposeFiles = append([]string(nil), req.ComposeFiles...)
 	cfg.ProjectName = req.ProjectName
 	cfg.Branch = req.Branch
 	cfg.SessionID = req.SessionID

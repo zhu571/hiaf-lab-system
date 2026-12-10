@@ -27,14 +27,15 @@ func (r *hostRunner) Spawn(ctx context.Context, sess *UpdateSession) (RunnerID, 
 		return "", fmt.Errorf("create request dir: %w", err)
 	}
 	req := HostRequest{
-		SessionID:   sess.ID,
-		RepoRoot:    r.cfg.RepoRoot,
-		ComposeFile: r.cfg.ComposeFile,
-		ProjectName: r.cfg.ProjectName,
-		Branch:      r.cfg.Branch,
-		Flags:       append([]string(nil), r.cfg.Flags...),
-		RequestedAt: time.Now().Format(time.RFC3339),
-		Nonce:       fmt.Sprintf("%d-%d", time.Now().UnixNano(), os.Getpid()),
+		SessionID:    sess.ID,
+		RepoRoot:     r.cfg.RepoRoot,
+		ComposeFile:  r.cfg.ComposeFile,
+		ComposeFiles: append([]string(nil), r.cfg.ComposeFiles...),
+		ProjectName:  r.cfg.ProjectName,
+		Branch:       r.cfg.Branch,
+		Flags:        append([]string(nil), r.cfg.Flags...),
+		RequestedAt:  time.Now().Format(time.RFC3339),
+		Nonce:        fmt.Sprintf("%d-%d", time.Now().UnixNano(), os.Getpid()),
 	}
 	if key, err := r.readKey(); err != nil {
 		return "", err

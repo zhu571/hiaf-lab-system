@@ -1435,3 +1435,47 @@ func sliceContains(list []string, want string) bool {
 	}
 	return false
 }
+
+func TestComposeArgsUsesMultipleFiles(t *testing.T) {
+	cfg := &UpdateConfig{
+		RepoRoot:    "/r",
+		ComposeFile: "deploy/docker-compose.yml",
+		ComposeFiles: []string{
+			"deploy/docker-compose.yml",
+			"deploy/docker-compose.lab-app.yml",
+			"deploy/docker-compose.host-update.yml",
+		},
+		ProjectName: "deploy",
+	}
+	p := &Pipeline{cfg: cfg}
+	got := p.composeArgs("up", "-d", "server")
+	want := []string{
+		"compose",
+		"-f", filepath.Join("/r", "deploy/docker-compose.yml"),
+		"-f", filepath.Join("/r", "deploy/docker-compose.lab-app.yml"),
+		"-f", filepath.Join("/r", "deploy/docker-compose.host-update.yml"),
+		"-p", "deploy",
+		"up", "-d", "server",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("args = %#v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("args[%d] = %q, want %q (%#v)", i, got[i], want[i], got)
+		}
+	}
+}
+
+func TestSplitComposeFiles(t *testing.T) {
+	got := splitComposeFiles("deploy/a.yml:deploy/b.yml,deploy/c.yml;")
+	want := []string{"deploy/a.yml", "deploy/b.yml", "deploy/c.yml"}
+	if len(got) != len(want) {
+		t.Fatalf("got %#v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %#v, want %#v", got, want)
+		}
+	}
+}

@@ -20,14 +20,15 @@ import (
 
 // UpdateConfig 是 7 步流水线的运行配置，由 cmd/update-runner 从 flag/env 组装。
 type UpdateConfig struct {
-	RepoRoot    string // 仓库根目录（git -C、compose -f 的基准）
-	ComposeFile string // 相对仓库的 compose 文件，默认 deploy/docker-compose.yml
-	ProjectName string // compose 项目名，默认 deploy（compose 文件所在目录名）
-	SessionID   string
-	LogFile     string // 会话日志文件
-	DoneFile    string // done marker 文件
-	NtfyURL     string // ntfy 通知地址（为空则不发通知）
-	BackupDir   string // DB 备份共享目录（为空则用仓库内 .hermes/backups）
+	RepoRoot     string   // 仓库根目录（git -C、compose -f 的基准）
+	ComposeFile  string   // 相对仓库的 compose 文件，默认 deploy/docker-compose.yml
+	ComposeFiles []string // 可选：多 compose 文件（按顺序 -f），空时只用 ComposeFile
+	ProjectName  string   // compose 项目名，默认 deploy（compose 文件所在目录名）
+	SessionID    string
+	LogFile      string // 会话日志文件
+	DoneFile     string // done marker 文件
+	NtfyURL      string // ntfy 通知地址（为空则不发通知）
+	BackupDir    string // DB 备份共享目录（为空则用仓库内 .hermes/backups）
 
 	// RunnerImage 为空时在预检里从运行中的 lab-server 容器解析。
 	RunnerImage string
@@ -53,10 +54,27 @@ func (c *UpdateConfig) branch() string {
 
 // composeAbs 返回 compose 文件绝对路径。
 func (c *UpdateConfig) composeAbs() string {
-	if filepath.IsAbs(c.ComposeFile) {
-		return c.ComposeFile
+	return c.composeFileAbs(c.ComposeFile)
+}
+
+func (c *UpdateConfig) composeFileAbs(file string) string {
+	if filepath.IsAbs(file) {
+		return file
 	}
-	return filepath.Join(c.RepoRoot, c.ComposeFile)
+	return filepath.Join(c.RepoRoot, file)
+}
+
+// splitComposeFiles 解析 UPDATE_COMPOSE_FILES（冒号/逗号/分号分隔）。
+func splitComposeFiles(raw string) []string {
+	var out []string
+	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ':' || r == ',' || r == ';'
+	}) {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // project 返回 compose 项目名，空时回退到 compose 文件所在目录名。
@@ -693,7 +711,18 @@ func (p *Pipeline) rollbackServices() []string {
 // ---------- 工具函数 ----------
 
 func (p *Pipeline) composeArgs(args ...string) []string {
-	out := []string{"compose", "-f", p.cfg.composeAbs(), "-p", p.cfg.project()}
+	files := p.cfg.ComposeFiles
+	if len(files) == 0 {
+		files = []string{p.cfg.ComposeFile}
+	}
+	out := []string{"compose"}
+	for _, file := range files {
+		if file == "" {
+			continue
+		}
+		out = append(out, "-f", p.cfg.composeFileAbs(file))
+	}
+	out = append(out, "-p", p.cfg.project())
 	return append(out, args...)
 }
 
