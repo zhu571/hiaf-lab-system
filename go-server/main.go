@@ -66,6 +66,7 @@ func main() {
 	auditHandler := core.auditHandler
 	agentSvc := core.agentSvc
 	agentHandler := core.agentHandler
+	assistantSvc := core.assistantSvc
 	assistantHandler := core.assistantHandler
 	automationHandler := core.automationHandler
 	askSvc := core.askSvc
@@ -92,6 +93,10 @@ func main() {
 	storage := buildStorage(cfg, db, projectsRepo, logsSvc, issuesSvc, assemblySvc, runsSvc, testDataSvc, rfMatchingSvc)
 	scansHandler := storage.scansHandler
 	attachmentsHandler := storage.attachmentsHandler
+	assistantSvc.SetToolProvider(assistantToolProvider{
+		db: db, auth: authSvc, logs: logsSvc, issues: issuesSvc,
+		experiences: experiencesSvc, scans: storage.scansSvc,
+	})
 	agentSvc.SetExecutor(candidateExecutor{issues: issuesSvc, experiences: experiencesSvc})
 	// trace 端点（C8）的三个只读注入：日报当前值（logs）、审计行（audit）、
 	// 执行产物反查（issues/experiences）——agent 模块不跨模块读表。

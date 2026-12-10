@@ -36,13 +36,13 @@ class AssistantReplier:
         self.agent.tool_registry = ToolRegistry()
         self.agent.loaded_tools = {}
 
-    def reply(self, messages, user_id=""):
+    def reply(self, messages, user_id="", project_id="", run_id=""):
         """messages: [{role: user|assistant, content: str}]，返回 {answer, model}。"""
         safe_messages = self._safe_messages(messages)
         query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
         result = self.agent.run(
             query,
-            tools=self._tools(user_id),
+            tools=self._tools(user_id, project_id, run_id),
             use_skills=False,
             max_retry=2,
             result_format="str",
@@ -53,13 +53,13 @@ class AssistantReplier:
             raise ValueError("empty assistant reply")
         return {"answer": answer[:8000], "model": MODEL}
 
-    def reply_stream(self, messages, user_id=""):
+    def reply_stream(self, messages, user_id="", project_id="", run_id=""):
         """流式版本：逐块 yield 文本；结束时校验非空并限制总长度。"""
         safe_messages = self._safe_messages(messages)
         query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
         stream = self.agent.run(
             query,
-            tools=self._tools(user_id),
+            tools=self._tools(user_id, project_id, run_id),
             use_skills=False,
             max_retry=2,
             stream=True,
@@ -80,29 +80,16 @@ class AssistantReplier:
             raise ValueError("empty assistant reply")
 
     @staticmethod
-    def _tools(user_id):
-        if not user_id:
-            return []
+    def _tools(user_id, project_id="", run_id=""):
+        tools = []
 
         def search_my_sessions(query: str) -> str:
             """搜索当前用户自己的助手会话（只读）。"""
             ensure_safe(query)
-            base = os.getenv("GO_API_BASE", "http://server:8000").rstrip("/")
-            token = ""
-            token_file = os.getenv("SERVICE_TOKEN_FILE", "")
-            if token_file:
-                token = Path(token_file).read_text().strip()
-            body = json.dumps({"user_id": user_id, "query": query[:200], "limit": 5}, ensure_ascii=False).encode()
-            req = urllib.request.Request(
-                base + "/api/v1/assistant/tools/search-sessions",
-                data=body,
-                headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+            return AssistantReplier._api_post(
+                "/api/v1/assistant/tools/search-sessions",
+                {"user_id": user_id, "query": query[:200], "limit": 5},
             )
-            try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    return resp.read().decode("utf-8")[:4000]
-            except Exception as exc:
-                return "search failed: " + type(exc).__name__
 
         search_my_sessions.tool_info = {
             "tool_name": "search_my_sessions",
@@ -112,7 +99,52 @@ class AssistantReplier:
                 {"name": "query", "description": "搜索关键词", "type": "string", "required": True},
             ],
         }
-        return [search_my_sessions]
+        if user_id:
+            tools.append(search_my_sessions)
+
+        def search_project_records(query: str) -> str:
+            """搜索当前项目内的日志、Issue、经验、扫描（只读）。"""
+            ensure_safe(query)
+            return AssistantReplier._api_post(
+                "/api/v1/assistant/tools/project-search",
+                {
+                    "user_id": user_id,
+                    "project_id": project_id,
+                    "query": query[:200],
+                    "limit": 5,
+                    "run_id": run_id,
+                },
+            )
+
+        search_project_records.tool_info = {
+            "tool_name": "search_project_records",
+            "tool_title": "搜索项目记录",
+            "tool_description": "按关键词搜索当前项目内的日志、Issue、经验库和扫描记录，只读。",
+            "tool_params": [
+                {"name": "query", "description": "搜索关键词", "type": "string", "required": True},
+            ],
+        }
+        if user_id and project_id:
+            tools.append(search_project_records)
+        return tools
+
+    @staticmethod
+    def _api_post(path, payload):
+        base = os.getenv("GO_API_BASE", "http://server:8000").rstrip("/")
+        token = ""
+        token_file = os.getenv("SERVICE_TOKEN_FILE", "")
+        if token_file:
+            token = Path(token_file).read_text().strip()
+        req = urllib.request.Request(
+            base + path,
+            data=json.dumps(payload, ensure_ascii=False).encode(),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return resp.read().decode("utf-8")[:4000]
+        except Exception as exc:
+            return "search failed: " + type(exc).__name__
 
     @staticmethod
     def _safe_messages(messages):

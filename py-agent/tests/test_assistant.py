@@ -71,6 +71,10 @@ class AssistantReplyStreamTest(unittest.TestCase):
         tools = AssistantReplier._tools("11111111-1111-1111-1111-111111111111")
         self.assertEqual(len(tools), 1)
         self.assertEqual(tools[0].tool_info["tool_name"], "search_my_sessions")
+        project_tools = AssistantReplier._tools("11111111-1111-1111-1111-111111111111",
+                                                "22222222-2222-2222-2222-222222222222", "run1")
+        self.assertEqual([t.tool_info["tool_name"] for t in project_tools],
+                         ["search_my_sessions", "search_project_records"])
 
     def test_extracts_litellm_chunk_content(self):
         from tools.assistant import _chunk_text

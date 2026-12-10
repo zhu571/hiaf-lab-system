@@ -85,6 +85,14 @@ func (f *fakeService) SearchForTool(_ context.Context, _, query string, _ int) (
 	return []Session{{ID: "s1", Title: query, Status: "active"}}, nil
 }
 
+func (f *fakeService) SearchProject(_ context.Context, _, _, query string, _ int) ([]ToolRecord, error) {
+	return []ToolRecord{{Kind: "log", ID: "l1", Title: query}}, nil
+}
+
+func (f *fakeService) RecordToolCall(context.Context, string, string, []byte, []byte, string, int, string) error {
+	return nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}

@@ -34,9 +34,13 @@ type Service struct {
 	repo     *Repository
 	replier  Replier
 	projects ProjectAccessChecker
+	tools    ProjectToolProvider
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
+
+// SetToolProvider 注入只读业务工具提供者（main 构造期桥接各模块）。
+func (s *Service) SetToolProvider(p ProjectToolProvider) { s.tools = p }
 
 // SetReplier 注入真实 LLM 客户端；未注入时 StartRun 返回明确的占位回复。
 func (s *Service) SetReplier(r Replier) { s.replier = r }
@@ -187,6 +191,28 @@ func (s *Service) SearchForTool(ctx context.Context, userID, query string, limit
 	return s.List(ctx, userID, "", query, limit)
 }
 
+// SearchProject 通过注入的业务桥接执行只读项目检索。
+func (s *Service) SearchProject(ctx context.Context, userID, projectID, query string, limit int) ([]ToolRecord, error) {
+	if s.tools == nil {
+		return nil, ErrUpstream
+	}
+	if len(userID) != 36 || len(projectID) != 36 {
+		return nil, ErrInvalid
+	}
+	if limit <= 0 || limit > 10 {
+		limit = 5
+	}
+	return s.tools.SearchProject(ctx, userID, projectID, query, limit)
+}
+
+// RecordToolCall 记录一次工具调用（失败仅记日志，不影响工具结果）。
+func (s *Service) RecordToolCall(ctx context.Context, runID, toolName string, params, result []byte, status string, durationMS int, requestID string) error {
+	if runID == "" {
+		return nil
+	}
+	return s.repo.RecordToolCall(ctx, runID, toolName, params, result, status, durationMS, requestID)
+}
+
 // Summarize 用现有 LLM 端点生成会话摘要并持久化。
 func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, error) {
 	ctx = WithUserID(ctx, userID)
@@ -299,6 +325,10 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	run := &Run{SessionID: sessionID, UserID: userID, Model: "placeholder", PromptVersion: "assistant-placeholder-v1"}
 	if err := s.repo.CreateRun(ctx, run); err != nil {
 		return nil, err
+	}
+	ctx = WithRunID(ctx, run.ID)
+	if sess.ProjectID != nil {
+		ctx = WithProjectID(ctx, *sess.ProjectID)
 	}
 	if err := s.repo.IncrementRunUsage(ctx, userID); err != nil {
 		return nil, err

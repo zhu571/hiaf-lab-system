@@ -2,7 +2,9 @@ package assistant
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -254,6 +256,22 @@ func (r *Repository) UpdateSummary(ctx context.Context, id, summary, uptoMessage
 		`UPDATE assistant_sessions
 		 SET summary = $2, summary_upto = NULLIF($3, '')::uuid, updated_at = now()
 		 WHERE id = $1::uuid`, id, summary, uptoMessageID)
+	return err
+}
+
+func (r *Repository) RecordToolCall(ctx context.Context, runID, toolName string, params, result []byte, status string, durationMS int, requestID string) error {
+	if len(params) == 0 {
+		params = []byte("{}")
+	}
+	sum := sha256.Sum256(result)
+	digest := hex.EncodeToString(sum[:])
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO assistant_tool_calls
+		   (run_id, seq, tool_name, params, result_digest, status, duration_ms, audit_request_id)
+		 VALUES ($1::uuid,
+		         (SELECT COALESCE(MAX(seq), 0) + 1 FROM assistant_tool_calls WHERE run_id = $1::uuid),
+		         $2, $3::jsonb, $4, $5, $6, $7)`,
+		runID, toolName, string(params), digest, status, durationMS, requestID)
 	return err
 }
 

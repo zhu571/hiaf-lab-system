@@ -36,6 +36,27 @@ func userIDFromContext(ctx context.Context) string {
 	return v
 }
 
+type projectIDKey struct{}
+type runIDKey struct{}
+
+func WithProjectID(ctx context.Context, projectID string) context.Context {
+	return context.WithValue(ctx, projectIDKey{}, projectID)
+}
+
+func WithRunID(ctx context.Context, runID string) context.Context {
+	return context.WithValue(ctx, runIDKey{}, runID)
+}
+
+func projectIDFromContext(ctx context.Context) string {
+	v, _ := ctx.Value(projectIDKey{}).(string)
+	return v
+}
+
+func runIDFromContext(ctx context.Context) string {
+	v, _ := ctx.Value(runIDKey{}).(string)
+	return v
+}
+
 type httpReplier struct {
 	client *http.Client
 	url    string
@@ -64,12 +85,14 @@ func NewHTTPReplier() Replier {
 
 func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error) {
 	payload := struct {
-		UserID   string `json:"user_id,omitempty"`
-		Messages []struct {
+		UserID    string `json:"user_id,omitempty"`
+		ProjectID string `json:"project_id,omitempty"`
+		RunID     string `json:"run_id,omitempty"`
+		Messages  []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
-	}{UserID: userIDFromContext(ctx)}
+	}{UserID: userIDFromContext(ctx), ProjectID: projectIDFromContext(ctx), RunID: runIDFromContext(ctx)}
 	for _, m := range messages {
 		if m.Role != "user" && m.Role != "assistant" {
 			continue
@@ -147,12 +170,14 @@ func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDel
 
 func (r *httpReplier) Reply(ctx context.Context, messages []Message) (string, error) {
 	payload := struct {
-		UserID   string `json:"user_id,omitempty"`
-		Messages []struct {
+		UserID    string `json:"user_id,omitempty"`
+		ProjectID string `json:"project_id,omitempty"`
+		RunID     string `json:"run_id,omitempty"`
+		Messages  []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
-	}{UserID: userIDFromContext(ctx)}
+	}{UserID: userIDFromContext(ctx), ProjectID: projectIDFromContext(ctx), RunID: runIDFromContext(ctx)}
 	for _, m := range messages {
 		if m.Role != "user" && m.Role != "assistant" {
 			continue

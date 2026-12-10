@@ -21,6 +21,7 @@ type coreWiring struct {
 	auditHandler      *audit.Handler
 	agentSvc          *agent.Service
 	agentHandler      *agent.Handler
+	assistantSvc      *assistant.Service
 	assistantHandler  *assistant.Handler
 	automationHandler *automation.Handler
 	askSvc            *ask.Service
@@ -56,6 +57,7 @@ func buildCore(cfg *config.Config, db *sql.DB) coreWiring {
 		auditHandler:      audit.NewHandler(auditSvc),
 		agentSvc:          agentSvc,
 		agentHandler:      agent.NewHandler(agentSvc),
+		assistantSvc:      assistantSvc,
 		assistantHandler:  assistant.NewHandler(assistantSvc),
 		automationHandler: automation.NewHandler(automationSvc),
 		askSvc:            askSvc,
