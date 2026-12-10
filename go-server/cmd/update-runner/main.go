@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -16,6 +17,18 @@ import (
 )
 
 var hostRequestPath string
+
+func splitList(raw string) []string {
+	var out []string
+	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ':' || r == ',' || r == ';'
+	}) {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
 
 func main() {
 	os.Exit(run())
@@ -73,7 +86,8 @@ func parseFlags(args []string) *system.UpdateConfig {
 	var (
 		session    = fs.String("session", envOr("UPDATE_SESSION_ID", ""), "更新 session ID")
 		repo       = fs.String("repo", envOr("UPDATE_REPO_ROOT", "/opt/hiaf-lab-system"), "仓库根目录")
-		compose    = fs.String("compose-file", envOr("UPDATE_COMPOSE_FILE", "deploy/docker-compose.yml"), "compose 文件（相对仓库）")
+		compose      = fs.String("compose-file", envOr("UPDATE_COMPOSE_FILE", "deploy/docker-compose.yml"), "compose 文件（相对仓库）")
+		composeFiles = fs.String("compose-files", envOr("UPDATE_COMPOSE_FILES", ""), "额外 compose 文件（冒号/逗号分隔）")
 		project    = fs.String("project", envOr("UPDATE_PROJECT", ""), "compose 项目名")
 		branch     = fs.String("branch", envOr("UPDATE_BRANCH", "main"), "更新分支")
 		force      = fs.Bool("force", false, "跳过变更检测，全量重建")
@@ -89,6 +103,7 @@ func parseFlags(args []string) *system.UpdateConfig {
 	return &system.UpdateConfig{
 		RepoRoot:        *repo,
 		ComposeFile:     *compose,
+		ComposeFiles:    splitList(*composeFiles),
 		ProjectName:     *project,
 		Branch:          *branch,
 		SessionID:       *session,

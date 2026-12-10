@@ -53,11 +53,12 @@ type Service struct {
 	versionFetchedAt time.Time
 
 	// Go 引擎 runner 派发参数（从 UPDATE_* env 读取，为空/0 时使用合理默认）。
-	composeFile string
-	projectName string
-	runnerImage string
-	ntfyURL     string
-	backupDir   string
+	composeFile  string
+	composeFiles []string
+	projectName  string
+	runnerImage  string
+	ntfyURL      string
+	backupDir    string
 	// gitHome 默认指向仓库内专用 deploy-key 目录（R2/R17：只含 deploy key +
 	// known_hosts 的最小凭据家，不挂用户家目录）。
 	gitHome    string
@@ -90,17 +91,18 @@ func NewService(repoRoot string) *Service {
 		maxSubs:    defaultMaxSubs,
 		// R10：server 看门狗与 runner 流水线读同一个 UPDATE_UPDATE_TIMEOUT，
 		// 双层预算不再各自为政（调大时两层同步放宽）。
-		timeout:     envOrDuration("UPDATE_UPDATE_TIMEOUT", defaultTimeout),
-		composeFile: "deploy/docker-compose.yml",
-		projectName: envOrStr("UPDATE_PROJECT", ""),
-		runnerImage: envOrStr("UPDATE_RUNNER_IMAGE", ""),
-		ntfyURL:     envOrStr("UPDATE_NTFY_URL", "http://localhost:8085/lab-system"),
-		backupDir:   envOrStr("UPDATE_BACKUP_DIR", ""),
-		gitHome:     envOrStr("UPDATE_GIT_HOME", gitHomeDefault),
-		branch:      envOrStr("UPDATE_BRANCH", "main"),
-		runUID:      envOrInt("UPDATE_RUN_UID", 0),
-		runGID:      envOrInt("UPDATE_RUN_GID", 0),
-		dockerGID:   envOrInt("UPDATE_DOCKER_GID", 0),
+		timeout:      envOrDuration("UPDATE_UPDATE_TIMEOUT", defaultTimeout),
+		composeFile:  "deploy/docker-compose.yml",
+		composeFiles: splitComposeFiles(envOrStr("UPDATE_COMPOSE_FILES", "")),
+		projectName:  envOrStr("UPDATE_PROJECT", ""),
+		runnerImage:  envOrStr("UPDATE_RUNNER_IMAGE", ""),
+		ntfyURL:      envOrStr("UPDATE_NTFY_URL", "http://localhost:8085/lab-system"),
+		backupDir:    envOrStr("UPDATE_BACKUP_DIR", ""),
+		gitHome:      envOrStr("UPDATE_GIT_HOME", gitHomeDefault),
+		branch:       envOrStr("UPDATE_BRANCH", "main"),
+		runUID:       envOrInt("UPDATE_RUN_UID", 0),
+		runGID:       envOrInt("UPDATE_RUN_GID", 0),
+		dockerGID:    envOrInt("UPDATE_DOCKER_GID", 0),
 
 		requestDir:     envOrStr("UPDATE_REQUEST_DIR", filepath.Join(repoRoot, ".hermes", "update-requests")),
 		requestKeyFile: envOrStr("UPDATE_REQUEST_KEY_FILE", ""),

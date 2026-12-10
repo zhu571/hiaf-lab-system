@@ -15,28 +15,30 @@ import (
 // 承诺：Windows 可编译、可单测、可本地跑流水线逻辑；不承诺 Windows 上跑真实容器部署。
 func newRunner(s *Service, _ string) SessionRunner {
 	return &localRunner{
-		repoRoot:    s.repoRoot,
-		composeFile: s.composeFile,
-		projectName: s.projectName,
-		ntfyURL:     s.ntfyURL,
-		backupDir:   s.backupDir,
-		force:       s.force,
-		dryRun:      s.dryRun,
-		noRollback:  s.noRollback,
-		active:      make(map[string]context.CancelFunc),
+		repoRoot:     s.repoRoot,
+		composeFile:  s.composeFile,
+		composeFiles: append([]string(nil), s.composeFiles...),
+		projectName:  s.projectName,
+		ntfyURL:      s.ntfyURL,
+		backupDir:    s.backupDir,
+		force:        s.force,
+		dryRun:       s.dryRun,
+		noRollback:   s.noRollback,
+		active:       make(map[string]context.CancelFunc),
 	}
 }
 
 // localRunner 以进程内 goroutine 运行 updater.RunSteps。
 type localRunner struct {
-	repoRoot    string
-	composeFile string
-	projectName string
-	ntfyURL     string
-	backupDir   string
-	force       bool
-	dryRun      bool
-	noRollback  bool
+	repoRoot     string
+	composeFile  string
+	composeFiles []string
+	projectName  string
+	ntfyURL      string
+	backupDir    string
+	force        bool
+	dryRun       bool
+	noRollback   bool
 
 	mu     sync.Mutex
 	active map[string]context.CancelFunc
@@ -52,6 +54,7 @@ func (r *localRunner) Spawn(ctx context.Context, sess *UpdateSession) (RunnerID,
 	cfg := &UpdateConfig{
 		RepoRoot:        r.repoRoot,
 		ComposeFile:     r.composeFile,
+		ComposeFiles:    append([]string(nil), r.composeFiles...),
 		ProjectName:     r.projectName,
 		SessionID:       sess.ID,
 		LogFile:         sess.logFile,
