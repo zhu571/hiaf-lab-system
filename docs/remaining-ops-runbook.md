@@ -55,10 +55,16 @@ docker compose -f deploy/docker-compose.yml up -d server   # DB_USER 回到 lab
 > （无 docker.sock，DB_USER=lab_app）。dry-run 请求经 path 自动触发的 dispatcher 成功（rc=0，done 已写）。
 > 尚未做真实（非 dry-run）重建演练，建议维护窗口补一次。
 >
-> **2026-12-10 多 compose 修复**：更新器以前只接受一个 compose 文件，真实更新会覆盖
-> `lab_app`/host 模式。现已支持 `UPDATE_COMPOSE_FILES`（冒号分隔），生产已设置为：
-> `deploy/docker-compose.yml:deploy/docker-compose.lab-app.yml:deploy/docker-compose.host-update.yml`，
-> server 新镜像已生效；真实非 dry-run 仍需窗口。
+> **2026-12-10 真实演练成功**：用 `--force` 经 systemd path 触发全量重建，
+> `b601051 → b601051`，postgres/influxdb/grafana/ntfy/epics/ioc/server/py-agent 全部健康，
+> schema 54，更新后仍为 `DB_USER=lab_app`、`UPDATE_ENGINE=host`、无 docker.sock，
+> `UPDATE_COMPOSE_FILES` 三文件生效，`scans=424` 未丢。
+>
+> 演练中修复：`.hermes/backups` 需 lab-update 组写；`.git` 需 ACL + 默认 ACL 才能 fetch；
+> `deployed-sha` 需组写。
+>
+> 注意：`--force` 在“有文件变更但无受影响服务”（例如仅 docs）时仍会走“无服务需要更新”，
+> 不会全量重建；本次通过“当前 HEAD 无 diff + --force”触发。
 >
 > 实机额外修复：`/opt/hiaf-lab-system` 是 `/home/gascell/...` 符号链接且 home 为 700，需要
 > `setfacl -m u:lab-update:x /home/gascell`；`.git` 需给 lab-update ACL 才能 fetch；unit 需
