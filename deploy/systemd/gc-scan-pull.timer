@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic HIAF GC scan pull
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
