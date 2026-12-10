@@ -16,10 +16,11 @@
 - 搜索、重命名、归档/恢复、Markdown 导出
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
 - 会话摘要生成与持久化
+- 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 
 未实现（后续）：
 
-- tool call 循环与审批中断（需先定工具清单/审批人/超时）
+- 写工具与人工审批中断（需先定工具清单/审批人/超时）
 - 附件、引用、分享链接
 - 管理员跨用户审计视图（审计链已有请求级记录）
 
@@ -59,6 +60,7 @@
 | POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/delta/result/done/error` |
 | POST | `/sessions/{id}/summary` | 生成并保存摘要 |
 | GET | `/sessions/{id}/export` | Markdown 附件 |
+| POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
 
 ## 4. 权限
 
@@ -70,6 +72,14 @@
 - 项目成员校验通过 `ProjectAccessChecker` 注入（`main_bridges` 风格），
   assistant 不直接读 `project_members`。
 - 所有响应按 `user_id`/`project_id` 过滤，越权返回 404（不泄露存在性）。
+
+### 工具安全边界
+
+- 当前只注册 `search_my_sessions`，只读，自动放行；
+- Go 内部端点仅接受 SERVICE_TOKEN，并按请求里的 `user_id` 查询该用户可见会话；
+- 用户 ID 由 Go 服务端上下文传给 py-agent，模型不能伪造；
+- 写工具、设备控制、命令执行一律不注册；模型只能提示走候选审批；
+- 后续写工具需增加人工审批中断与 `assistant_tool_calls` 审计。
 
 ## 5. 回复链路
 
@@ -91,6 +101,8 @@ py-agent 侧 `tools/assistant.py`：
 - 所有输入过 `ensure_safe`；
 - 超时 120s；
 - `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
+- 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
+- 写工具不注册，模型要求写操作时提示走候选审批；
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
 
 ## 6. 配额
