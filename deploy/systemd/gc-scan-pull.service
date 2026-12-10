@@ -1,0 +1,10 @@
+[Unit]
+Description=HIAF GC scan pull from Windows mirror
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gc-scan-pull.sh
+Nice=10
+TimeoutStartSec=600
