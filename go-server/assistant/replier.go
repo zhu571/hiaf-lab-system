@@ -24,6 +24,18 @@ type StreamingReplier interface {
 	ReplyStream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error)
 }
 
+type userIDKey struct{}
+
+// WithUserID 把当前用户传给 py-agent，供只读工具按用户隔离。
+func WithUserID(ctx context.Context, userID string) context.Context {
+	return context.WithValue(ctx, userIDKey{}, userID)
+}
+
+func userIDFromContext(ctx context.Context) string {
+	v, _ := ctx.Value(userIDKey{}).(string)
+	return v
+}
+
 type httpReplier struct {
 	client *http.Client
 	url    string
@@ -52,11 +64,12 @@ func NewHTTPReplier() Replier {
 
 func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error) {
 	payload := struct {
+		UserID   string `json:"user_id,omitempty"`
 		Messages []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
-	}{}
+	}{UserID: userIDFromContext(ctx)}
 	for _, m := range messages {
 		if m.Role != "user" && m.Role != "assistant" {
 			continue
@@ -134,11 +147,12 @@ func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDel
 
 func (r *httpReplier) Reply(ctx context.Context, messages []Message) (string, error) {
 	payload := struct {
+		UserID   string `json:"user_id,omitempty"`
 		Messages []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
 		} `json:"messages"`
-	}{}
+	}{UserID: userIDFromContext(ctx)}
 	for _, m := range messages {
 		if m.Role != "user" && m.Role != "assistant" {
 			continue

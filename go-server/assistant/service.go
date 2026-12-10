@@ -176,8 +176,20 @@ func (s *Service) Usage(ctx context.Context, userID string) (Usage, error) {
 	return usage, nil
 }
 
+// SearchForTool 供 py-agent 只读工具按用户搜索自己的会话。
+func (s *Service) SearchForTool(ctx context.Context, userID, query string, limit int) ([]Session, error) {
+	if len(userID) != 36 {
+		return nil, ErrInvalid
+	}
+	if limit <= 0 || limit > 10 {
+		limit = 5
+	}
+	return s.List(ctx, userID, "", query, limit)
+}
+
 // Summarize 用现有 LLM 端点生成会话摘要并持久化。
 func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, error) {
+	ctx = WithUserID(ctx, userID)
 	sess, err := s.Get(ctx, userID, id)
 	if err != nil {
 		return nil, err
@@ -269,6 +281,7 @@ func (s *Service) reply(ctx context.Context, history []Message, onDelta func(str
 }
 
 func (s *Service) startRun(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
+	ctx = WithUserID(ctx, userID)
 	sess, err := s.Get(ctx, userID, sessionID)
 	if err != nil {
 		return nil, err

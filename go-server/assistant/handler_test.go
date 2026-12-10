@@ -81,6 +81,10 @@ func (f *fakeService) Summarize(_ context.Context, _, id string) (*Session, erro
 	return &Session{ID: id, Title: "t", Summary: "summary"}, nil
 }
 
+func (f *fakeService) SearchForTool(_ context.Context, _, query string, _ int) ([]Session, error) {
+	return []Session{{ID: "s1", Title: query, Status: "active"}}, nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}
@@ -124,6 +128,16 @@ func TestHandlerStartRunMapsUpstream(t *testing.T) {
 	h.StartRun(w, req)
 	if w.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d", w.Code)
+	}
+}
+
+func TestHandlerSearchSessionsToolRequiresService(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/assistant/tools/search-sessions", strings.NewReader(`{}`))
+	w := httptest.NewRecorder()
+	h.SearchSessionsTool(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", w.Code)
 	}
 }
 

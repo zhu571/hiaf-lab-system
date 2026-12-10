@@ -1,4 +1,6 @@
 import json
+import os
+import urllib.request
 from pathlib import Path
 
 from tools.parse import MODEL, BASE_URL, ensure_safe
@@ -14,15 +16,7 @@ class AssistantReplier:
     TOTAL_TIMEOUT = 120
 
     def __init__(self, api_key, prompt_path=None):
-        from LightAgent import HookDecision, LightAgent, ToolRegistry
-
-        class NoToolHook:
-            def __call__(self, context):
-                if context.phase == "before_model_request":
-                    params = context.payload["params"]
-                    if params.get("tools") or params.get("extra_body", {}).get("thinking", {}).get("type") != "disabled":
-                        return HookDecision.block("model request escaped the no-tool non-thinking boundary")
-                return HookDecision.continue_()
+        from LightAgent import LightAgent, ToolRegistry
 
         prompts = Path(__file__).parents[1] / "prompts"
         self.agent = LightAgent(
@@ -37,19 +31,18 @@ class AssistantReplier:
             memory=None,
             self_learning=False,
             auto_discover_skills=False,
-            hooks=[NoToolHook()],
             debug=False,
         )
         self.agent.tool_registry = ToolRegistry()
         self.agent.loaded_tools = {}
 
-    def reply(self, messages):
+    def reply(self, messages, user_id=""):
         """messages: [{role: user|assistant, content: str}]，返回 {answer, model}。"""
         safe_messages = self._safe_messages(messages)
         query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
         result = self.agent.run(
             query,
-            tools=[],
+            tools=self._tools(user_id),
             use_skills=False,
             max_retry=2,
             result_format="str",
@@ -60,13 +53,13 @@ class AssistantReplier:
             raise ValueError("empty assistant reply")
         return {"answer": answer[:8000], "model": MODEL}
 
-    def reply_stream(self, messages):
+    def reply_stream(self, messages, user_id=""):
         """流式版本：逐块 yield 文本；结束时校验非空并限制总长度。"""
         safe_messages = self._safe_messages(messages)
         query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
         stream = self.agent.run(
             query,
-            tools=[],
+            tools=self._tools(user_id),
             use_skills=False,
             max_retry=2,
             stream=True,
@@ -85,6 +78,41 @@ class AssistantReplier:
             yield text
         if total == 0:
             raise ValueError("empty assistant reply")
+
+    @staticmethod
+    def _tools(user_id):
+        if not user_id:
+            return []
+
+        def search_my_sessions(query: str) -> str:
+            """搜索当前用户自己的助手会话（只读）。"""
+            ensure_safe(query)
+            base = os.getenv("GO_API_BASE", "http://server:8000").rstrip("/")
+            token = ""
+            token_file = os.getenv("SERVICE_TOKEN_FILE", "")
+            if token_file:
+                token = Path(token_file).read_text().strip()
+            body = json.dumps({"user_id": user_id, "query": query[:200], "limit": 5}, ensure_ascii=False).encode()
+            req = urllib.request.Request(
+                base + "/api/v1/assistant/tools/search-sessions",
+                data=body,
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    return resp.read().decode("utf-8")[:4000]
+            except Exception as exc:
+                return "search failed: " + type(exc).__name__
+
+        search_my_sessions.tool_info = {
+            "tool_name": "search_my_sessions",
+            "tool_title": "搜索我的助手会话",
+            "tool_description": "按关键词搜索当前用户自己的助手历史会话，只读。",
+            "tool_params": [
+                {"name": "query", "description": "搜索关键词", "type": "string", "required": True},
+            ],
+        }
+        return [search_my_sessions]
 
     @staticmethod
     def _safe_messages(messages):

@@ -381,7 +381,7 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
         if assistant is None:
             raise RuntimeError("assistant replier is not configured")
         return await asyncio.wait_for(
-            asyncio.to_thread(assistant.reply, validated),
+            asyncio.to_thread(assistant.reply, validated, _data.get("user_id", "")),
             timeout=AssistantReplier.TOTAL_TIMEOUT,
         )
 
@@ -399,7 +399,7 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
 
         def gen():
             try:
-                for chunk in assistant.reply_stream(validated):
+                for chunk in assistant.reply_stream(validated, data.get("user_id", "")):
                     yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
                 yield "event: done\ndata: {}\n\n"
             except Exception:

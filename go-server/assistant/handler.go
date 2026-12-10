@@ -28,6 +28,7 @@ type serviceAPI interface {
 	Usage(ctx context.Context, userID string) (Usage, error)
 	Export(ctx context.Context, userID, id string) (string, error)
 	Summarize(ctx context.Context, userID, id string) (*Session, error)
+	SearchForTool(ctx context.Context, userID, query string, limit int) ([]Session, error)
 }
 
 type Handler struct {
@@ -247,6 +248,28 @@ func streamError(err error) (string, string) {
 	default:
 		return "internal_error", "服务器内部错误"
 	}
+}
+
+func (h *Handler) SearchSessionsTool(w http.ResponseWriter, r *http.Request) {
+	if !middleware.IsServiceCall(r.Context()) {
+		common.WriteError(w, r, http.StatusForbidden, "permission_denied", "仅内部服务可调用", nil)
+		return
+	}
+	var req struct {
+		UserID string `json:"user_id"`
+		Query  string `json:"query"`
+		Limit  int    `json:"limit"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
+		return
+	}
+	sessions, err := h.svc.SearchForTool(r.Context(), req.UserID, req.Query, req.Limit)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]any{"items": sessions})
 }
 
 func (h *Handler) Summarize(w http.ResponseWriter, r *http.Request) {
