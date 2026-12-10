@@ -40,7 +40,7 @@ func (p assistantToolProvider) SearchProject(ctx context.Context, userID, projec
 	}
 	role := string(user.Role)
 	query = strings.TrimSpace(query)
-	var out []assistant.ToolRecord
+	var out []assistant.ToolRecord = []assistant.ToolRecord{}
 	var firstErr error
 
 	logsRes, err := p.logs.ListLogs(projectID, userID, role, logs.LogListParams{Keyword: query, Page: 1, PerPage: limit})

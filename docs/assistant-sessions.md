@@ -17,6 +17,8 @@
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
 - 会话摘要生成与持久化
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
+- 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描，模块 ACL）
+- 工具调用写入 `assistant_tool_calls`（run_id/seq/status/duration/request_id）
 
 未实现（后续）：
 
@@ -33,7 +35,7 @@
 | `assistant_sessions` | 会话壳：owner、project、title、status、summary |
 | `assistant_runs` | 每次提问的 run：status/model/tokens/error |
 | `assistant_messages` | user/assistant/tool 消息；`user_id` 记录发送者 |
-| `assistant_tool_calls` | 预留给工具调用审计（当前未写） |
+| `assistant_tool_calls` | 工具调用审计：run、工具名、参数、结果摘要、状态、耗时、request_id |
 | `assistant_usage` | 每用户每日 runs/token/tool 计数 |
 
 约定：
@@ -61,6 +63,7 @@
 | POST | `/sessions/{id}/summary` | 生成并保存摘要 |
 | GET | `/sessions/{id}/export` | Markdown 附件 |
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
+| POST | `/tools/project-search` | 内部只读工具：项目日志/Issue/经验/扫描（SERVICE_TOKEN） |
 
 ## 4. 权限
 
@@ -75,11 +78,12 @@
 
 ### 工具安全边界
 
-- 当前只注册 `search_my_sessions`，只读，自动放行；
-- Go 内部端点仅接受 SERVICE_TOKEN，并按请求里的 `user_id` 查询该用户可见会话；
-- 用户 ID 由 Go 服务端上下文传给 py-agent，模型不能伪造；
+- 当前只注册 `search_my_sessions` 和项目会话的 `search_project_records`，均只读、自动放行；
+- Go 内部端点仅接受 SERVICE_TOKEN，并按用户/项目成员校验；
+- 用户 ID 和项目 ID 由 Go 服务端上下文传给 py-agent，模型不能伪造；
+- 工具调用写 `assistant_tool_calls`，可回溯 run/参数摘要/结果摘要/request_id；
 - 写工具、设备控制、命令执行一律不注册；模型只能提示走候选审批；
-- 后续写工具需增加人工审批中断与 `assistant_tool_calls` 审计。
+- 后续写工具需增加人工审批中断。
 
 ## 5. 回复链路
 
