@@ -64,6 +64,14 @@ class AssistantReplyStreamTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(replier.reply_stream([{"role": "user", "content": "hi"}]))
 
+    def test_search_tool_only_for_user(self):
+        from tools.assistant import AssistantReplier
+
+        self.assertEqual(AssistantReplier._tools(""), [])
+        tools = AssistantReplier._tools("11111111-1111-1111-1111-111111111111")
+        self.assertEqual(len(tools), 1)
+        self.assertEqual(tools[0].tool_info["tool_name"], "search_my_sessions")
+
     def test_extracts_litellm_chunk_content(self):
         from tools.assistant import _chunk_text
 
