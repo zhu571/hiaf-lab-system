@@ -55,6 +55,11 @@ docker compose -f deploy/docker-compose.yml up -d server   # DB_USER 回到 lab
 > （无 docker.sock，DB_USER=lab_app）。dry-run 请求经 path 自动触发的 dispatcher 成功（rc=0，done 已写）。
 > 尚未做真实（非 dry-run）重建演练，建议维护窗口补一次。
 >
+> **2026-12-10 多 compose 修复**：更新器以前只接受一个 compose 文件，真实更新会覆盖
+> `lab_app`/host 模式。现已支持 `UPDATE_COMPOSE_FILES`（冒号分隔），生产已设置为：
+> `deploy/docker-compose.yml:deploy/docker-compose.lab-app.yml:deploy/docker-compose.host-update.yml`，
+> server 新镜像已生效；真实非 dry-run 仍需窗口。
+>
 > 实机额外修复：`/opt/hiaf-lab-system` 是 `/home/gascell/...` 符号链接且 home 为 700，需要
 > `setfacl -m u:lab-update:x /home/gascell`；`.git` 需给 lab-update ACL 才能 fetch；unit 需
 > `DOCKER_CONFIG`、`GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND` 三个环境变量；`lab-update.lock` 需组写；
