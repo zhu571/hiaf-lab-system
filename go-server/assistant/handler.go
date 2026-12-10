@@ -31,6 +31,10 @@ type serviceAPI interface {
 	SearchForTool(ctx context.Context, userID, query string, limit int) ([]Session, error)
 	SearchProject(ctx context.Context, userID, projectID, query string, limit int) ([]ToolRecord, error)
 	RecordToolCall(ctx context.Context, runID, toolName string, params, result []byte, status string, durationMS int, requestID string) error
+	ProposeLog(ctx context.Context, userID, projectID, content, runID string) (string, error)
+	ToolCalls(ctx context.Context, userID, sessionID string) ([]ToolCall, error)
+	ApproveToolCall(ctx context.Context, approverID, role, sessionID, toolID string) (*ToolCall, error)
+	RejectToolCall(ctx context.Context, approverID, role, sessionID, toolID string) error
 }
 
 type Handler struct {
@@ -305,6 +309,58 @@ func (h *Handler) SearchProjectTool(w http.ResponseWriter, r *http.Request) {
 	_ = h.svc.RecordToolCall(r.Context(), req.RunID, "search_project_records", params, result,
 		status, int(time.Since(start).Milliseconds()), common.GetRequestID(r.Context()))
 	common.WriteSuccess(w, r, map[string]any{"items": records})
+}
+
+func (h *Handler) ProposeLogTool(w http.ResponseWriter, r *http.Request) {
+	if !middleware.IsServiceCall(r.Context()) {
+		common.WriteError(w, r, http.StatusForbidden, "permission_denied", "仅内部服务可调用", nil)
+		return
+	}
+	var req struct {
+		UserID    string `json:"user_id"`
+		ProjectID string `json:"project_id"`
+		Content   string `json:"content"`
+		RunID     string `json:"run_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
+		return
+	}
+	id, err := h.svc.ProposeLog(r.Context(), req.UserID, req.ProjectID, req.Content, req.RunID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]string{"tool_call_id": id, "status": "pending_approval"})
+}
+
+func (h *Handler) ToolCalls(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserClaims(r.Context()).UserID
+	calls, err := h.svc.ToolCalls(r.Context(), userID, chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]any{"items": calls})
+}
+
+func (h *Handler) ApproveToolCall(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	tc, err := h.svc.ApproveToolCall(r.Context(), claims.UserID, claims.Role, chi.URLParam(r, "id"), chi.URLParam(r, "toolID"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, tc)
+}
+
+func (h *Handler) RejectToolCall(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	if err := h.svc.RejectToolCall(r.Context(), claims.UserID, claims.Role, chi.URLParam(r, "id"), chi.URLParam(r, "toolID")); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]bool{"rejected": true})
 }
 
 func (h *Handler) Summarize(w http.ResponseWriter, r *http.Request) {

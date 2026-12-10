@@ -16,3 +16,8 @@ type ToolRecord struct {
 type ProjectToolProvider interface {
 	SearchProject(ctx context.Context, userID, projectID, query string, limit int) ([]ToolRecord, error)
 }
+
+// ToolWriter 由 main 注入；只有审批通过后才会被调用。
+type ToolWriter interface {
+	ExecuteLog(ctx context.Context, userID, projectID, content string) (string, error)
+}

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -272,6 +273,71 @@ func (r *Repository) RecordToolCall(ctx context.Context, runID, toolName string,
 		         (SELECT COALESCE(MAX(seq), 0) + 1 FROM assistant_tool_calls WHERE run_id = $1::uuid),
 		         $2, $3::jsonb, $4, $5, $6, $7)`,
 		runID, toolName, string(params), digest, status, durationMS, requestID)
+	return err
+}
+
+func (r *Repository) InsertPendingToolCall(ctx context.Context, runID, toolName, params string) (string, error) {
+	var id string
+	err := r.db.QueryRowContext(ctx,
+		`INSERT INTO assistant_tool_calls
+		   (run_id, seq, tool_name, params, status)
+		 VALUES ($1::uuid,
+		         (SELECT COALESCE(MAX(seq), 0) + 1 FROM assistant_tool_calls WHERE run_id = $1::uuid),
+		         $2, $3::jsonb, 'pending_approval')
+		 RETURNING id`,
+		runID, toolName, params).Scan(&id)
+	return id, err
+}
+
+func (r *Repository) ListToolCallsBySession(ctx context.Context, sessionID string) ([]ToolCall, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT tc.id, tc.run_id, r.user_id, tc.seq, tc.tool_name, tc.params::text,
+		        COALESCE(tc.result_digest, ''), tc.status, tc.duration_ms,
+		        tc.audit_request_id, tc.created_at
+		 FROM assistant_tool_calls tc
+		 JOIN assistant_runs r ON r.id = tc.run_id
+		 WHERE r.session_id = $1::uuid
+		 ORDER BY tc.created_at DESC LIMIT 100`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ToolCall
+	for rows.Next() {
+		var tc ToolCall
+		if err := rows.Scan(&tc.ID, &tc.RunID, &tc.UserID, &tc.Seq, &tc.ToolName, &tc.Params,
+			&tc.ResultDigest, &tc.Status, &tc.DurationMS, &tc.AuditRequestID, &tc.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, tc)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) GetToolCall(ctx context.Context, id, sessionID string) (*ToolCall, error) {
+	var tc ToolCall
+	err := r.db.QueryRowContext(ctx,
+		`SELECT tc.id, tc.run_id, r.user_id, tc.seq, tc.tool_name, tc.params::text,
+		        COALESCE(tc.result_digest, ''), tc.status, tc.duration_ms,
+		        tc.audit_request_id, tc.created_at
+		 FROM assistant_tool_calls tc
+		 JOIN assistant_runs r ON r.id = tc.run_id
+		 WHERE tc.id = $1::uuid AND r.session_id = $2::uuid`, id, sessionID).
+		Scan(&tc.ID, &tc.RunID, &tc.UserID, &tc.Seq, &tc.ToolName, &tc.Params,
+			&tc.ResultDigest, &tc.Status, &tc.DurationMS, &tc.AuditRequestID, &tc.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &tc, nil
+}
+
+func (r *Repository) SetToolCallStatus(ctx context.Context, id, status, resultDigest string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE assistant_tool_calls SET status = $2, result_digest = NULLIF($3, '') WHERE id = $1::uuid`,
+		id, status, resultDigest)
 	return err
 }
 
