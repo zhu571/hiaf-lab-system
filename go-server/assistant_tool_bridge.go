@@ -1,0 +1,121 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/zhu571/hiaf-lab-system/go-server/assistant"
+	"github.com/zhu571/hiaf-lab-system/go-server/auth"
+	"github.com/zhu571/hiaf-lab-system/go-server/experiences"
+	"github.com/zhu571/hiaf-lab-system/go-server/issues"
+	"github.com/zhu571/hiaf-lab-system/go-server/logs"
+	"github.com/zhu571/hiaf-lab-system/go-server/middleware"
+	"github.com/zhu571/hiaf-lab-system/go-server/scans"
+)
+
+// assistantToolProvider 用各模块自己的 service/ACL 做只读检索。
+type assistantToolProvider struct {
+	db          *sql.DB
+	auth        *auth.Service
+	logs        *logs.Service
+	issues      *issues.Service
+	experiences *experiences.Service
+	scans       *scans.Service
+}
+
+func (p assistantToolProvider) SearchProject(ctx context.Context, userID, projectID, query string, limit int) ([]assistant.ToolRecord, error) {
+	ok, err := middleware.IsActiveProjectMember(p.db, projectID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, assistant.ErrForbidden
+	}
+	user, err := p.auth.GetUser(userID)
+	if err != nil || user == nil {
+		return nil, assistant.ErrForbidden
+	}
+	role := string(user.Role)
+	query = strings.TrimSpace(query)
+	var out []assistant.ToolRecord
+	var firstErr error
+
+	logsRes, err := p.logs.ListLogs(projectID, userID, role, logs.LogListParams{Keyword: query, Page: 1, PerPage: limit})
+	if err != nil {
+		firstErr = err
+	} else {
+		for _, item := range logsRes.Items {
+			out = append(out, assistant.ToolRecord{
+				Kind: "log", ID: item.ID, Title: item.Category,
+				Snippet: truncate(item.Content, 240), Status: item.ContentStatus,
+				CreatedAt: item.OccurredAt.Format(time.RFC3339),
+			})
+		}
+	}
+
+	issueRes, err := p.issues.List(projectID, userID, role, issues.IssueListParams{Search: query, Page: 1, PerPage: limit})
+	if err != nil {
+		if firstErr == nil {
+			firstErr = err
+		}
+	} else {
+		for _, item := range issueRes.Items {
+			out = append(out, assistant.ToolRecord{
+				Kind: "issue", ID: item.ID, Title: item.Title,
+				Snippet: truncate(item.Description, 240), Status: item.Status,
+				CreatedAt: item.OccurredAt.Format(time.RFC3339),
+			})
+		}
+	}
+
+	expRes, err := p.experiences.List(userID, role, experiences.ExperienceListParams{
+		ProjectID: projectID, Status: "published", Keyword: query, Page: 1, PerPage: limit,
+	})
+	if err != nil {
+		if firstErr == nil {
+			firstErr = err
+		}
+	} else {
+		for _, item := range expRes.Items {
+			out = append(out, assistant.ToolRecord{
+				Kind: "experience", ID: item.ID, Title: item.Title,
+				Snippet: truncate(item.Content, 240), Status: item.Status,
+				CreatedAt: item.CreatedAt.Format(time.RFC3339),
+			})
+		}
+	}
+
+	scanRes, err := p.scans.List(projectID, userID, role, scans.ListParams{Q: query, Page: 1, PerPage: limit})
+	if err != nil {
+		if firstErr == nil {
+			firstErr = err
+		}
+	} else {
+		for _, item := range scanRes.Items {
+			out = append(out, assistant.ToolRecord{
+				Kind: "scan", ID: item.ID, Title: item.Filename,
+				Snippet:   truncate(strings.Join(item.Tags, ", "), 240),
+				CreatedAt: item.CreatedAt.Format(time.RFC3339),
+			})
+		}
+	}
+
+	if len(out) == 0 && firstErr != nil {
+		return nil, fmt.Errorf("assistant project search: %w", firstErr)
+	}
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func truncate(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= n {
+		return string(r)
+	}
+	return string(r[:n]) + "…"
+}

@@ -18,6 +18,7 @@ import (
 type storageWiring struct {
 	scansHandler       *scans.Handler
 	attachmentsHandler *attachments.Handler
+	scansSvc           *scans.Service
 }
 
 // buildStorage 构造扫描存档与附件模块。
@@ -51,5 +52,6 @@ func buildStorage(
 	return storageWiring{
 		scansHandler:       scans.NewHandler(scansSvc),
 		attachmentsHandler: attachments.NewHandler(attachmentsSvc),
+		scansSvc:           scansSvc,
 	}
 }

@@ -12,6 +12,7 @@ import (
 func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assistant.Handler) {
 	// 仅供 py-agent 只读工具调用；ServiceToken 在全局中间件校验。
 	r.Post("/api/v1/assistant/tools/search-sessions", assistantHandler.SearchSessionsTool)
+	r.Post("/api/v1/assistant/tools/project-search", assistantHandler.SearchProjectTool)
 	r.Route("/api/v1/assistant", func(r chi.Router) {
 		r.Use(middleware.AuthRequired)
 		r.Use(middleware.Audit(db))
