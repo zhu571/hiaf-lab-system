@@ -1,6 +1,7 @@
 # 多人助手会话层（assistant）实现说明
 
-> 状态：MVP 已落地（会话 + 消息 + 真实 LLM 回复 + 项目共享 + 配额 + 导出）。
+> 状态：MVP 已落地（会话 + 消息 + 真实 LLM 回复 + 项目共享 + 配额 + 导出
+> + 只读工具 + 写工具人工审批）。
 > 设计背景见 `docs/multi-user-agent-upgrade.md`。
 
 ## 1. 范围
@@ -19,10 +20,16 @@
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描，模块 ACL）
 - 工具调用写入 `assistant_tool_calls`（run_id/seq/status/duration/request_id）
+- 写工具 `propose_log_entry`：只登记 `pending_approval`，不写业务数据
+- 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
+  身份调用 `logs.CreateLog`，并回填 `result_digest`
+- 前端待审批面板：显示工具名/参数/状态，批准与拒绝按钮仅对 maintainer/admin 显示
 
 未实现（后续）：
 
-- 写工具与人工审批中断（需先定工具清单/审批人/超时）
+- 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
+- 审批超时/自动过期（当前 pending 记录一直保留，可按需手工拒绝）
+- 摘要注入上下文（当前只带最近 20 条消息）
 - 附件、引用、分享链接
 - 管理员跨用户审计视图（审计链已有请求级记录）
 
@@ -62,8 +69,12 @@
 | POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/delta/result/done/error` |
 | POST | `/sessions/{id}/summary` | 生成并保存摘要 |
 | GET | `/sessions/{id}/export` | Markdown 附件 |
+| GET | `/sessions/{id}/tool-calls` | 会话内工具调用（含待审批） |
+| POST | `/sessions/{id}/tool-calls/{toolID}/approve` | 审批通过并执行写工具（maintainer/admin） |
+| POST | `/sessions/{id}/tool-calls/{toolID}/reject` | 拒绝待审批工具（maintainer/admin） |
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
 | POST | `/tools/project-search` | 内部只读工具：项目日志/Issue/经验/扫描（SERVICE_TOKEN） |
+| POST | `/tools/propose-log` | 内部写工具入口：登记待审批日志（SERVICE_TOKEN） |
 
 ## 4. 权限
 
@@ -78,12 +89,30 @@
 
 ### 工具安全边界
 
-- 当前只注册 `search_my_sessions` 和项目会话的 `search_project_records`，均只读、自动放行；
+- 只读工具 `search_my_sessions`、`search_project_records`：自动放行，按用户/项目 ACL 过滤；
+- 写工具只有 `propose_log_entry` 一个：调用只写 `assistant_tool_calls(status=pending_approval)`，
+  不产生任何业务数据；
+- 审批与执行：
+  - 仅 `maintainer`/`admin` 且能读到该会话（项目会话要求项目 active 成员）可审批；
+  - 批准后以**原始申请人** `user_id` 调用 `logs.CreateLog`，仍受 logs 模块 ACL 约束；
+  - 执行结果 sha256 写入 `result_digest`，审计请求号写 `audit_request_id`；
+  - 执行失败 → `status=failed`；拒绝 → `status=rejected`；重复审批/拒绝 → 400；
+  - 服务令牌调用审批端点会被 CSRF/鉴权链拒绝（403），审批只能由人通过 JWT 完成；
 - Go 内部端点仅接受 SERVICE_TOKEN，并按用户/项目成员校验；
 - 用户 ID 和项目 ID 由 Go 服务端上下文传给 py-agent，模型不能伪造；
 - 工具调用写 `assistant_tool_calls`，可回溯 run/参数摘要/结果摘要/request_id；
-- 写工具、设备控制、命令执行一律不注册；模型只能提示走候选审批；
-- 后续写工具需增加人工审批中断。
+- 设备控制、命令执行、任意 SQL 一律不注册；模型只能提示走候选审批。
+
+### 生产验收（2026-12-11）
+
+`#339` 部署后在生产（`493a159`）用 admin 会话跑通：
+
+1. `POST /sessions` 建会话 → `POST /runs` 得到 run（`model=py-agent`）；
+2. `POST /tools/propose-log`（SERVICE_TOKEN）→ `pending_approval`；
+3. `GET /sessions/{id}/tool-calls` 可见待审批项；
+4. `POST .../approve` → `status=approved`、`result_digest` 非空、`logs` 表新增记录；
+5. 第二条提议 `reject` → `rejected`，`logs` 无对应记录；重复拒绝返回 400；
+6. 用 SERVICE_TOKEN 调审批端点 → 403。
 
 ## 5. 回复链路
 
@@ -106,7 +135,8 @@ py-agent 侧 `tools/assistant.py`：
 - 超时 120s；
 - `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
-- 写工具不注册，模型要求写操作时提示走候选审批；
+- 项目会话额外注册 `search_project_records`（只读）与 `propose_log_entry`（待审批）；
+- 写工具不直接写数据，模型要求写操作时提示走人工审批；
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
 
 ## 6. 配额
@@ -127,11 +157,12 @@ py-agent 侧 `tools/assistant.py`：
 
 ## 8. 测试
 
-- `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析。
-- `py-agent/tests/test_assistant.py`：消息校验器、流式块顺序/空流。
-- 前端：assistant API SSE 解析、AssistantView 页面测试。
+- `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
+  只读/写工具登记与审批状态流转。
+- `py-agent/tests/test_assistant.py`：消息校验器、流式块顺序/空流、工具注册。
+- 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板）。
 - CI 迁移 up/down 覆盖 052/053。
-- 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）。
+- 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
 
 ## 9. 运维
 
@@ -139,3 +170,7 @@ py-agent 侧 `tools/assistant.py`：
 - 回滚：先停前端入口，再按迁移 down；`assistant_*` 表可整体删除。
 - 用量表按日增长，后续可加 180 天清理任务。
 - 若 py-agent 不可用：assistant 返回 502，其他业务不受影响。
+- 待审批记录不会自动过期；如需清理，按 `status='pending_approval'` 且创建时间超过约定天数人工 reject。
+- 部署写工具审批后需重建 `server` 与 `py-agent-interpret` 两个镜像
+  （Go 端点 + Python 工具注册都变了），compose 仍用
+  `deploy/docker-compose.yml` + `docker-compose.lab-app.yml` + `docker-compose.host-update.yml` 三文件。
