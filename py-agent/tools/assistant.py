@@ -14,6 +14,9 @@ class AssistantReplier:
     """
 
     TOTAL_TIMEOUT = 120
+    # 一次提问允许的模型轮次：LightAgent 每触发一轮工具调用消耗一次 max_retry，
+    # 2 轮时“先检索再回答”的常见路径会直接耗尽，故放宽到 4 轮。
+    MAX_TOOL_ROUNDS = 4
 
     def __init__(self, api_key, prompt_path=None):
         from LightAgent import LightAgent, ToolRegistry
@@ -43,7 +46,7 @@ class AssistantReplier:
             query,
             tools=self._tools(user_id, project_id, run_id),
             use_skills=False,
-            max_retry=2,
+            max_retry=self.MAX_TOOL_ROUNDS,
             result_format="str",
             metadata={"extra_body": {"thinking": {"type": "disabled"}}},
         )
@@ -59,7 +62,7 @@ class AssistantReplier:
             query,
             tools=self._tools(user_id, project_id, run_id),
             use_skills=False,
-            max_retry=2,
+            max_retry=self.MAX_TOOL_ROUNDS,
             stream=True,
             metadata={"extra_body": {"thinking": {"type": "disabled"}}},
         )

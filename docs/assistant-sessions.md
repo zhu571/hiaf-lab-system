@@ -134,6 +134,8 @@ py-agent 侧 `tools/assistant.py`：
 - 无工具、无技能、非 thinking 的 LightAgent；
 - 所有输入过 `ensure_safe`；
 - 超时 120s；
+- 一次提问允许最多 4 轮模型/工具往返回合（`AssistantReplier.MAX_TOOL_ROUNDS`），
+  避免「先检索再回答」被两轮上限截断；
 - `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 项目会话额外注册 `search_project_records`（只读）与 `propose_log_entry`（待审批）；

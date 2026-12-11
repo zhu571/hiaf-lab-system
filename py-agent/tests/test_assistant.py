@@ -67,6 +67,7 @@ class AssistantReplyStreamTest(unittest.TestCase):
         chunks = list(replier.reply_stream([{"role": "user", "content": "hi"}]))
         self.assertEqual("".join(chunks), "你好")
         self.assertTrue(replier.agent.kwargs.get("stream"))
+        self.assertEqual(replier.agent.kwargs.get("max_retry"), AssistantReplier.MAX_TOOL_ROUNDS)
 
     def test_empty_stream_raises(self):
         from tools.assistant import AssistantReplier
