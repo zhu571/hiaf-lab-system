@@ -12,6 +12,7 @@ func StartCandidateReconciler(ctx context.Context, svc *Service, interval time.D
 	if interval <= 0 {
 		interval = 5 * time.Minute
 	}
+	slog.Info("agent candidate reconciler enabled", "interval", interval.String())
 	run := func() {
 		retried, failed, err := svc.ReconcileStaleCandidates(ctx, 10*time.Minute, 3, 20)
 		if err != nil {
