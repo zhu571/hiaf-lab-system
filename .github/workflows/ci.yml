@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # E2E 冒烟每日跑一次（UTC 18:00 = 北京时间 02:00，避开白天推送高峰）。
+  # 只影响 e2e-smoke job；其余 job 用 `event_name != 'workflow_dispatch'` 之外的条件保持不变。
+  schedule:
+    - cron: "0 18 * * *"
 
 permissions:
   contents: read
@@ -116,7 +120,7 @@ jobs:
 
   go-test:
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     services:
       postgres:
         image: postgres:16-alpine
@@ -233,7 +237,7 @@ jobs:
   windows-cross-compile:
     name: Windows cross-compile check
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -256,7 +260,7 @@ jobs:
   migration-test:
     name: Database migrations up/down check
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - name: Test all migrations up and down
@@ -269,7 +273,7 @@ jobs:
 
   frontend-test:
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -327,7 +331,7 @@ jobs:
 
   python-check:
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -370,14 +374,15 @@ jobs:
           pip-audit -r py-agent/requirements.txt \
             || echo "::warning::pip-audit 发现漏洞（见日志）——报告模式不阻塞，请人工处理"
 
-  # Playwright E2E 冒烟（测试策略方案 §4.4 / P2）：手动 workflow_dispatch 触发，
-  # 不纳入 PR/push 必检——起完整栈（postgres + go build + vite + playwright）成本高。
-  # schedule 暂不加（纯手动，避免定时跑费资源）；scripts/test-e2e.sh 自包含编排
+  # Playwright E2E 冒烟（测试策略方案 §4.4 / P2）：手动 workflow_dispatch + 每日 schedule
+  # （UTC 18:00 = 北京 02:00）触发，不纳入 PR/push 必检——起完整栈
+  # （postgres + go build + vite + playwright）成本高。
+  # scripts/test-e2e.sh 自包含编排
   # （起 postgres 容器 → 全量迁移 → server(8000) → vite(5173) → playwright → trap 清理）。
   e2e-smoke:
-    name: Playwright E2E smoke (manual only)
+    name: Playwright E2E smoke (manual + nightly)
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     timeout-minutes: 30
     concurrency:
       group: e2e-smoke

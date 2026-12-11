@@ -183,7 +183,9 @@ py-agent 侧 `tools/assistant.py`：
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限。
-- 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板）。
+- 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板与 admin 健康度面板）；
+- E2E（`web-ui/e2e/assistant-admin.spec.ts`，随每日 02:00 定时任务跑）：
+  admin 能看到健康度面板与会话，member 看不到面板。
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
 
