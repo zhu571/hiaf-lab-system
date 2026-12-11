@@ -187,7 +187,11 @@ curl -s -X POST "http://127.0.0.1:8000/api/v1/assistant/sessions/<sid>/tool-call
 - 服务令牌不能用于审批端点（会被 CSRF/鉴权链拒绝）；
 - 长期未处理的 pending 记录可批量 reject，或按 `assistant_tool_calls.status` 查询。
 
-## 5. 扫描源直挂（解除 Windows 镜像依赖，待凭据）
+## 5. 扫描源直挂（已决定暂缓）
+
+> **2026-12-11 决定：先不做。** 维持现有链路（Windows 计划任务镜像 + Rocky `gc-scan-pull.timer`
+> 每 15 分钟 SSH 拉取）。原因见下面「凭据探测结果」：拿不到 NAS 密码，NAS 也没有免凭据入口。
+> 凭据到位或需要时再按本节执行；本节的步骤、验收与回滚保持可用。
 
 现状：GC 扫描文件在 NAS `\\10.51.12.202\data\DJ\GC\test`。当前链路是
 Windows 计划任务（`HIAF GC Scan Mirror`，每 5 分钟）复制到 Windows 本地，
