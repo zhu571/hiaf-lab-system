@@ -17,8 +17,10 @@ test.describe('日报', () => {
     )
     await page.goto('/daily-report')
     await (await todayResp).json()
-    await page.locator('textarea').fill(rawText)
-    await expect(page.locator('textarea')).toHaveValue(rawText)
+    // 页面现在有多个 textarea（原文 / 译文 / 摘要），锁定第一个（原文）
+    const rawEditor = page.locator('textarea').first()
+    await rawEditor.fill(rawText)
+    await expect(rawEditor).toHaveValue(rawText)
     await page.getByRole('button', { name: '保存原文' }).click()
     await expect(page.locator('.el-message--success')).toContainText('已保存')
 

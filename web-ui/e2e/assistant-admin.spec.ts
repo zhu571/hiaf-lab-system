@@ -26,7 +26,8 @@ test.describe('助手页管理员健康度', () => {
     await expect(page.locator('.assistant-side h2')).toHaveText('AI 助手')
     await expect(page.locator('.assistant-stats')).toContainText('健康度')
     await expect(page.locator('.assistant-stats')).toContainText('待审批')
-    await expect(page.locator('.assistant-sessions')).toContainText(title)
+    // 会话列表在消息加载完成前仍可能是 spinner，断言主区标题（选中会话名）更稳
+    await expect(page.locator('.assistant-main-head')).toContainText(title)
   })
 
   test('member 不显示健康度面板', async ({ page }) => {

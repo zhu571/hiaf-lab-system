@@ -34,6 +34,8 @@ test.describe('命令面板', () => {
     await page.keyboard.press('Enter')
     await page.waitForURL((url) => url.pathname === '/sensors')
     await expect(dialog).toBeHidden()
+    // 等目标页渲染完再唤起，避免路由切换期的 keydown 被吞（曾出现偶发 flaky）
+    await expect(page.locator('.sensors-view, .page-header, .sensors-page').first()).toBeVisible()
 
     // 再次 Ctrl+K 唤起，Esc 关闭（el-dialog close-on-press-escape 既有行为）
     await page.keyboard.press('Control+k')

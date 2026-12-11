@@ -234,12 +234,13 @@ async function loadSessions() {
     })
     sessions.value = res.items
     if (!activeId.value && sessions.value.length) activeId.value = sessions.value[0].id
-    if (activeId.value) await loadMessages()
   } catch (err) {
     showApiError(err, t('assistant.loadFailed'))
   } finally {
     loadingSessions.value = false
   }
+  // 消息单独加载：会话列表不再等消息接口，避免消息慢时整个列表一直转圈
+  if (activeId.value) void loadMessages()
 }
 
 async function loadMessages() {

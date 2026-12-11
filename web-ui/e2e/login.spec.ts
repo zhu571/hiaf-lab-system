@@ -5,7 +5,8 @@ import { ADMIN, login } from './helpers'
 test.describe('登录', () => {
   test('haofan 用正确凭据登录 → 进入首页并显示主导航', async ({ page }) => {
     await login(page, ADMIN.username, ADMIN.password)
-    await expect(page.getByText('实验室仪表盘')).toBeVisible()
+    // 首页标题随问候语渲染在 .greeting-title（原「实验室仪表盘」静态标题已改版）
+    await expect(page.locator('.greeting-title')).toBeVisible()
     await expect(page.locator('.nav')).toContainText('首页')
     await expect(page.locator('.nav')).toContainText('项目')
   })
