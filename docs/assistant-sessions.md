@@ -24,6 +24,8 @@
 - 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
   身份调用 `logs.CreateLog`，并回填 `result_digest`
 - 前端待审批面板：显示工具名/参数/状态，批准与拒绝按钮仅对 maintainer/admin 显示
+- 待审批超期治理：超过 `ASSISTANT_PENDING_TTL_DAYS`（默认 14 天）仍未审批的工具置
+  `status=expired`，不会被执行
 
 未实现（后续）：
 
@@ -98,6 +100,8 @@
   - 批准后以**原始申请人** `user_id` 调用 `logs.CreateLog`，仍受 logs 模块 ACL 约束；
   - 执行结果 sha256 写入 `result_digest`，审计请求号写 `audit_request_id`；
   - 执行失败 → `status=failed`；拒绝 → `status=rejected`；重复审批/拒绝 → 400；
+  - 超过保留期（默认 14 天）未处理 → `status=expired`，后台任务每 6 小时清理一次，
+    过期记录不可再审批（返回 400）；
   - 服务令牌调用审批端点会被 CSRF/鉴权链拒绝（403），审批只能由人通过 JWT 完成；
 - Go 内部端点仅接受 SERVICE_TOKEN，并按用户/项目成员校验；
 - 用户 ID 和项目 ID 由 Go 服务端上下文传给 py-agent，模型不能伪造；
@@ -182,7 +186,7 @@ py-agent 侧 `tools/assistant.py`：
 
 - `GET /api/v1/admin/assistant/stats?days=N`（admin-only）返回窗口内计数：
   `sessions/active_sessions/project_sessions`、`runs/failed_runs/avg_run_duration_ms`、
-  `pending_tool_calls/approved_tool_calls/rejected_tool_calls/failed_tool_calls`；
+  `pending_tool_calls/approved_tool_calls/rejected_tool_calls/failed_tool_calls/expired_tool_calls`；
 - 数据来源只有 `assistant_*` 五张表，不做跨模块查询，也不读取日志正文；
 - run 耗时取 `assistant_runs.started_at → finished_at`，失败 run 计入 `failed_runs`；
 - `pending_tool_calls` 是当前存量（不限窗口），用于发现长期未处理的人工审批；
@@ -201,7 +205,15 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - 回滚：先停前端入口，再按迁移 down；`assistant_*` 表可整体删除。
 - 用量表按日增长，后续可加 180 天清理任务。
 - 若 py-agent 不可用：assistant 返回 502，其他业务不受影响。
-- 待审批记录不会自动过期；如需清理，按 `status='pending_approval'` 且创建时间超过约定天数人工 reject。
-- 部署写工具审批后需重建 `server` 与 `py-agent-interpret` 两个镜像
+- 待审批记录超期自动置 `expired`（`ASSISTANT_PENDING_TTL_DAYS`，默认 14 天；启动即清理一次、
+  之后每 6 小时一次）。需要提前处理可手工执行：
+
+```sql
+-- 查看存量
+SELECT status, count(*) FROM assistant_tool_calls GROUP BY status;
+-- 立即过期超过 14 天的待审批
+UPDATE assistant_tool_calls SET status = 'expired'
+ WHERE status = 'pending_approval' AND created_at < now() - interval '14 days';
+```- 部署写工具审批后需重建 `server` 与 `py-agent-interpret` 两个镜像
   （Go 端点 + Python 工具注册都变了），compose 仍用
   `deploy/docker-compose.yml` + `docker-compose.lab-app.yml` + `docker-compose.host-update.yml` 三文件。

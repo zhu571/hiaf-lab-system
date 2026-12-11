@@ -105,4 +105,5 @@ type Stats struct {
 	ApprovedToolCalls int `json:"approved_tool_calls"`
 	RejectedToolCalls int `json:"rejected_tool_calls"`
 	FailedToolCalls   int `json:"failed_tool_calls"`
+	ExpiredToolCalls  int `json:"expired_tool_calls"`
 }
