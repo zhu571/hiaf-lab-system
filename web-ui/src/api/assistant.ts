@@ -42,6 +42,18 @@ export type AssistantRunResult = {
   messages: AssistantMessage[]
 }
 
+export type AssistantToolCall = {
+  id: string
+  run_id: string
+  user_id?: string
+  seq: number
+  tool_name: string
+  params: string
+  status: string
+  duration_ms: number
+  created_at: string
+}
+
 export type AssistantUsage = {
   date: string
   runs: number
@@ -94,6 +106,26 @@ export function summarizeAssistantSession(id: string) {
 export async function exportAssistantSession(id: string) {
   const response = await api.get(`/assistant/sessions/${id}/export`, { responseType: 'text' })
   return String(response.data)
+}
+
+export function listAssistantToolCalls(id: string) {
+  return request<{ items: AssistantToolCall[] }>({ url: `/assistant/sessions/${id}/tool-calls` })
+}
+
+export function approveAssistantToolCall(sessionId: string, toolCallId: string) {
+  return request<AssistantToolCall>({
+    url: `/assistant/sessions/${sessionId}/tool-calls/${toolCallId}/approve`,
+    method: 'POST',
+    data: {}
+  })
+}
+
+export function rejectAssistantToolCall(sessionId: string, toolCallId: string) {
+  return request<{ rejected: boolean }>({
+    url: `/assistant/sessions/${sessionId}/tool-calls/${toolCallId}/reject`,
+    method: 'POST',
+    data: {}
+  })
 }
 
 export type AssistantStreamHandlers = {

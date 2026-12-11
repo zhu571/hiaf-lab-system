@@ -93,6 +93,22 @@ func (f *fakeService) RecordToolCall(context.Context, string, string, []byte, []
 	return nil
 }
 
+func (f *fakeService) ProposeLog(context.Context, string, string, string, string) (string, error) {
+	return "tc1", nil
+}
+
+func (f *fakeService) ToolCalls(context.Context, string, string) ([]ToolCall, error) {
+	return []ToolCall{{ID: "tc1", Status: "pending_approval", ToolName: "propose_log_entry"}}, nil
+}
+
+func (f *fakeService) ApproveToolCall(context.Context, string, string, string, string) (*ToolCall, error) {
+	return &ToolCall{ID: "tc1", Status: "approved"}, nil
+}
+
+func (f *fakeService) RejectToolCall(context.Context, string, string, string, string) error {
+	return nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}

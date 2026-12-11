@@ -119,3 +119,25 @@ func truncate(s string, n int) string {
 	}
 	return string(r[:n]) + "…"
 }
+
+// assistantToolWriter 执行审批通过的写工具（当前只有日志）。
+type assistantToolWriter struct {
+	auth *auth.Service
+	logs *logs.Service
+}
+
+func (w assistantToolWriter) ExecuteLog(ctx context.Context, userID, projectID, content string) (string, error) {
+	user, err := w.auth.GetUser(userID)
+	if err != nil || user == nil {
+		return "", assistant.ErrForbidden
+	}
+	log, err := w.logs.CreateLog(projectID, userID, string(user.Role), logs.CreateLogRequest{
+		Category: logs.CategoryGeneral,
+		Content:  content,
+		Source:   logs.SourceManual,
+	})
+	if err != nil {
+		return "", err
+	}
+	return log.ID, nil
+}

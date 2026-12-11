@@ -66,6 +66,21 @@ type RunResult struct {
 }
 
 // Usage 是 assistant_usage 的当日用量。
+// ToolCall 是 assistant_tool_calls 的一行（读写工具审计/审批）。
+type ToolCall struct {
+	ID             string `json:"id"`
+	RunID          string `json:"run_id"`
+	UserID         string `json:"user_id"`
+	Seq            int    `json:"seq"`
+	ToolName       string `json:"tool_name"`
+	Params         string `json:"params"`
+	ResultDigest   string `json:"result_digest,omitempty"`
+	Status         string `json:"status"`
+	DurationMS     int    `json:"duration_ms"`
+	AuditRequestID string `json:"audit_request_id,omitempty"`
+	CreatedAt      string `json:"created_at"`
+}
+
 type Usage struct {
 	Date         string `json:"date"`
 	Runs         int    `json:"runs"`

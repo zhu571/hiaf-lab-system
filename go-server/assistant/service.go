@@ -2,10 +2,14 @@ package assistant
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/zhu571/hiaf-lab-system/go-server/auth"
 )
 
 var (
@@ -35,12 +39,16 @@ type Service struct {
 	replier  Replier
 	projects ProjectAccessChecker
 	tools    ProjectToolProvider
+	writer   ToolWriter
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
 
 // SetToolProvider 注入只读业务工具提供者（main 构造期桥接各模块）。
 func (s *Service) SetToolProvider(p ProjectToolProvider) { s.tools = p }
+
+// SetToolWriter 注入写工具执行器；仅在人工审批通过后调用。
+func (s *Service) SetToolWriter(w ToolWriter) { s.writer = w }
 
 // SetReplier 注入真实 LLM 客户端；未注入时 StartRun 返回明确的占位回复。
 func (s *Service) SetReplier(r Replier) { s.replier = r }
@@ -211,6 +219,94 @@ func (s *Service) RecordToolCall(ctx context.Context, runID, toolName string, pa
 		return nil
 	}
 	return s.repo.RecordToolCall(ctx, runID, toolName, params, result, status, durationMS, requestID)
+}
+
+// ProposeLog 只登记待审批写工具，不执行写操作。
+func (s *Service) ProposeLog(ctx context.Context, userID, projectID, content, runID string) (string, error) {
+	content = strings.TrimSpace(content)
+	if len(userID) != 36 || len(projectID) != 36 || content == "" || len([]rune(content)) > 4000 {
+		return "", ErrInvalid
+	}
+	if s.projects == nil {
+		return "", ErrProjectUnsupported
+	}
+	ok, err := s.projects.CanReadProject(ctx, userID, projectID)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrForbidden
+	}
+	params, _ := json.Marshal(map[string]string{"content": content, "project_id": projectID})
+	return s.repo.InsertPendingToolCall(ctx, runID, "propose_log_entry", string(params))
+}
+
+func (s *Service) ToolCalls(ctx context.Context, userID, sessionID string) ([]ToolCall, error) {
+	if _, err := s.Get(ctx, userID, sessionID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListToolCallsBySession(ctx, sessionID)
+}
+
+// ApproveToolCall 仅允许 maintainer/admin，执行后写审计状态。
+func (s *Service) ApproveToolCall(ctx context.Context, approverID, role, sessionID, toolID string) (*ToolCall, error) {
+	if role != auth.RoleMaintainer && role != auth.RoleAdmin {
+		return nil, ErrForbidden
+	}
+	if _, err := s.Get(ctx, approverID, sessionID); err != nil {
+		return nil, err
+	}
+	tc, err := s.repo.GetToolCall(ctx, toolID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if tc == nil {
+		return nil, ErrNotFound
+	}
+	if tc.Status != "pending_approval" {
+		return nil, ErrInvalid
+	}
+	if tc.ToolName != "propose_log_entry" || s.writer == nil {
+		return nil, ErrUpstream
+	}
+	var params struct {
+		Content   string `json:"content"`
+		ProjectID string `json:"project_id"`
+	}
+	if err := json.Unmarshal([]byte(tc.Params), &params); err != nil {
+		return nil, ErrInvalid
+	}
+	result, err := s.writer.ExecuteLog(ctx, tc.UserID, params.ProjectID, params.Content)
+	if err != nil {
+		_ = s.repo.SetToolCallStatus(ctx, tc.ID, "failed", "")
+		return nil, ErrUpstream
+	}
+	sum := sha256.Sum256([]byte(result))
+	if err := s.repo.SetToolCallStatus(ctx, tc.ID, "approved", hex.EncodeToString(sum[:])); err != nil {
+		return nil, err
+	}
+	tc.Status = "approved"
+	return tc, nil
+}
+
+func (s *Service) RejectToolCall(ctx context.Context, approverID, role, sessionID, toolID string) error {
+	if role != auth.RoleMaintainer && role != auth.RoleAdmin {
+		return ErrForbidden
+	}
+	if _, err := s.Get(ctx, approverID, sessionID); err != nil {
+		return err
+	}
+	tc, err := s.repo.GetToolCall(ctx, toolID, sessionID)
+	if err != nil {
+		return err
+	}
+	if tc == nil {
+		return ErrNotFound
+	}
+	if tc.Status != "pending_approval" {
+		return ErrInvalid
+	}
+	return s.repo.SetToolCallStatus(ctx, tc.ID, "rejected", "")
 }
 
 // Summarize 用现有 LLM 端点生成会话摘要并持久化。

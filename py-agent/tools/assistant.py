@@ -126,6 +126,30 @@ class AssistantReplier:
         }
         if user_id and project_id:
             tools.append(search_project_records)
+
+        def propose_log_entry(content: str) -> str:
+            """为当前项目提议一条日志，进入人工审批，不直接写入。"""
+            ensure_safe(content)
+            return AssistantReplier._api_post(
+                "/api/v1/assistant/tools/propose-log",
+                {
+                    "user_id": user_id,
+                    "project_id": project_id,
+                    "content": content[:4000],
+                    "run_id": run_id,
+                },
+            )
+
+        propose_log_entry.tool_info = {
+            "tool_name": "propose_log_entry",
+            "tool_title": "提议写入日志",
+            "tool_description": "为当前项目提议一条日志记录；需要 maintainer/admin 审批后才写入，调用本身不写数据。",
+            "tool_params": [
+                {"name": "content", "description": "日志正文", "type": "string", "required": True},
+            ],
+        }
+        if user_id and project_id:
+            tools.append(propose_log_entry)
         return tools
 
     @staticmethod

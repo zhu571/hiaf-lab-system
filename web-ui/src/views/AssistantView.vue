@@ -88,6 +88,18 @@
         <p v-if="activeSession.summary" class="assistant-summary">
           {{ t('assistant.summaryLabel') }}：{{ activeSession.summary }}
         </p>
+        <div v-if="canApprove && pendingToolCalls.length" class="assistant-toolcalls">
+          <strong>{{ t('assistant.pendingTools') }}</strong>
+          <div v-for="tc in pendingToolCalls" :key="tc.id" class="assistant-toolcall">
+            <span>{{ tc.tool_name }}</span>
+            <el-button size="small" type="primary" @click="approveTool(tc.id)">
+              {{ t('assistant.approve') }}
+            </el-button>
+            <el-button size="small" @click="rejectTool(tc.id)">
+              {{ t('assistant.reject') }}
+            </el-button>
+          </div>
+        </div>
         <div v-if="loadingMessages" v-loading="true" class="assistant-messages-loading" />
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
         <div v-else class="assistant-messages">
@@ -133,11 +145,15 @@ import {
   listAssistantMessages,
   listAssistantSessions,
   getAssistantUsage,
+  listAssistantToolCalls,
+  approveAssistantToolCall,
+  rejectAssistantToolCall,
   startAssistantRunStream,
   summarizeAssistantSession,
   updateAssistantSession,
   type AssistantMessage,
   type AssistantSession,
+  type AssistantToolCall,
   type AssistantUsage
 } from '@/api/assistant'
 import { listProjects, type Project } from '@/api/projects'
@@ -148,6 +164,9 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const sessions = ref<AssistantSession[]>([])
 const messages = ref<AssistantMessage[]>([])
+const toolCalls = ref<AssistantToolCall[]>([])
+const canApprove = computed(() => ['maintainer', 'admin'].includes(auth.user?.role ?? ''))
+const pendingToolCalls = computed(() => toolCalls.value.filter((c) => c.status === 'pending_approval'))
 const projects = ref<Project[]>([])
 const usage = ref<AssistantUsage | null>(null)
 const activeId = ref('')
@@ -210,6 +229,7 @@ async function loadMessages() {
   try {
     const res = await listAssistantMessages(activeId.value)
     messages.value = res.items
+    void loadToolCalls()
   } catch (err) {
     showApiError(err, t('assistant.messagesFailed'))
   } finally {
@@ -217,8 +237,40 @@ async function loadMessages() {
   }
 }
 
-async function loadProjects() {
+async function loadToolCalls() {
+  if (!activeId.value || !canApprove.value) {
+    toolCalls.value = []
+    return
+  }
   try {
+    const res = await listAssistantToolCalls(activeId.value)
+    toolCalls.value = res.items
+  } catch {
+    toolCalls.value = []
+  }
+}
+
+async function approveTool(id: string) {
+  if (!activeId.value) return
+  try {
+    await approveAssistantToolCall(activeId.value, id)
+    await loadToolCalls()
+  } catch (err) {
+    showApiError(err, t('assistant.toolActionFailed'))
+  }
+}
+
+async function rejectTool(id: string) {
+  if (!activeId.value) return
+  try {
+    await rejectAssistantToolCall(activeId.value, id)
+    await loadToolCalls()
+  } catch (err) {
+    showApiError(err, t('assistant.toolActionFailed'))
+  }
+}
+
+async function loadProjects() {  try {
     projects.value = await listProjects('active')
   } catch {
     projects.value = []
@@ -454,6 +506,19 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   font-size: var(--fs-body-sm);
   color: var(--text-2);
+}
+.assistant-toolcalls {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body-sm);
+}
+.assistant-toolcall {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 .assistant-loading,
 .assistant-messages-loading {
