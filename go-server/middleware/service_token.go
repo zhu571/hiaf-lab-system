@@ -41,7 +41,8 @@ func ServiceToken() func(http.Handler) http.Handler {
 				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/scans/ingest") ||
 				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/assistant/tools/search-sessions") ||
 				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/assistant/tools/project-search") ||
-				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/assistant/tools/propose-log")) {
+				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/assistant/tools/propose-log") ||
+				(r.Method == http.MethodPost && r.URL.Path == "/api/v1/assistant/tools/my-todos")) {
 				next.ServeHTTP(w, r)
 				return
 			}

@@ -86,12 +86,13 @@ class AssistantReplyStreamTest(unittest.TestCase):
 
         self.assertEqual(AssistantReplier._tools(""), [])
         tools = AssistantReplier._tools("11111111-1111-1111-1111-111111111111")
-        self.assertEqual(len(tools), 1)
-        self.assertEqual(tools[0].tool_info["tool_name"], "search_my_sessions")
+        self.assertEqual([t.tool_info["tool_name"] for t in tools],
+                         ["search_my_sessions", "list_my_todos"])
         project_tools = AssistantReplier._tools("11111111-1111-1111-1111-111111111111",
                                                 "22222222-2222-2222-2222-222222222222", "run1")
         self.assertEqual([t.tool_info["tool_name"] for t in project_tools],
-                         ["search_my_sessions", "search_project_records", "propose_log_entry"])
+                         ["search_my_sessions", "list_my_todos",
+                          "search_project_records", "propose_log_entry"])
 
     def test_query_carries_session_summary(self):
         import json as _json

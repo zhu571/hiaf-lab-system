@@ -49,6 +49,7 @@ type Service struct {
 	projects ProjectAccessChecker
 	tools    ProjectToolProvider
 	writer   ToolWriter
+	todos    TodoProvider
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
@@ -64,6 +65,9 @@ func (s *Service) SetReplier(r Replier) { s.replier = r }
 
 // SetProjectAccessChecker 注入项目成员校验；未注入时项目会话不可用。
 func (s *Service) SetProjectAccessChecker(c ProjectAccessChecker) { s.projects = c }
+
+// SetTodoProvider 注入待办只读桥接；未注入时 list_my_todos 返回 ErrUpstream。
+func (s *Service) SetTodoProvider(p TodoProvider) { s.todos = p }
 
 func (s *Service) Create(ctx context.Context, userID string, req CreateSessionRequest) (*Session, error) {
 	var projectID *string
@@ -220,6 +224,26 @@ func (s *Service) SearchProject(ctx context.Context, userID, projectID, query st
 		limit = 5
 	}
 	return s.tools.SearchProject(ctx, userID, projectID, query, limit)
+}
+
+// ListMyTodos 通过注入的待办桥接返回某天的待办（默认今天，只读）。
+func (s *Service) ListMyTodos(ctx context.Context, userID, date string, limit int) ([]ToolRecord, error) {
+	if s.todos == nil {
+		return nil, ErrUpstream
+	}
+	if len(userID) != 36 {
+		return nil, ErrInvalid
+	}
+	date = strings.TrimSpace(date)
+	if date != "" {
+		if _, err := time.Parse(time.DateOnly, date); err != nil {
+			return nil, ErrInvalid
+		}
+	}
+	if limit <= 0 || limit > 20 {
+		limit = 10
+	}
+	return s.todos.ListUserTodos(ctx, userID, date, limit)
 }
 
 // RecordToolCall 记录一次工具调用（失败仅记日志，不影响工具结果）。

@@ -14,6 +14,7 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/logs"
 	"github.com/zhu571/hiaf-lab-system/go-server/middleware"
 	"github.com/zhu571/hiaf-lab-system/go-server/scans"
+	"github.com/zhu571/hiaf-lab-system/go-server/todos"
 )
 
 // assistantToolProvider 用各模块自己的 service/ACL 做只读检索。
@@ -118,6 +119,35 @@ func truncate(s string, n int) string {
 		return string(r)
 	}
 	return string(r[:n]) + "…"
+}
+
+// assistantTodoProvider 把 todos 模块的当日待办映射成助手的紧凑记录（只读）。
+type assistantTodoProvider struct {
+	todos *todos.Service
+}
+
+func (p assistantTodoProvider) ListUserTodos(ctx context.Context, userID, date string, limit int) ([]assistant.ToolRecord, error) {
+	items, err := p.todos.List(userID, todos.ListParams{
+		Date: date, Scope: todos.ScopeAll, Status: todos.StatusPending, Limit: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("assistant todo list: %w", err)
+	}
+	out := make([]assistant.ToolRecord, 0, len(items))
+	for _, item := range items {
+		if len(out) >= limit {
+			break
+		}
+		out = append(out, assistant.ToolRecord{
+			Kind:      "todo",
+			ID:        item.ID,
+			Title:     item.Title,
+			Snippet:   truncate(fmt.Sprintf("优先级 %s；负责人 %s", item.Priority, item.OwnerDisplayName), 240),
+			Status:    item.Status,
+			CreatedAt: item.CreatedAt.Format(time.RFC3339),
+		})
+	}
+	return out, nil
 }
 
 // assistantToolWriter 执行审批通过的写工具（当前只有日志）。
