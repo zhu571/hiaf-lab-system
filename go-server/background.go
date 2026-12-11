@@ -9,6 +9,7 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/agent"
 	"github.com/zhu571/hiaf-lab-system/go-server/alert"
 	"github.com/zhu571/hiaf-lab-system/go-server/ask"
+	"github.com/zhu571/hiaf-lab-system/go-server/assistant"
 	"github.com/zhu571/hiaf-lab-system/go-server/audit"
 	"github.com/zhu571/hiaf-lab-system/go-server/common"
 	"github.com/zhu571/hiaf-lab-system/go-server/electrical"
@@ -32,6 +33,7 @@ type backgroundDeps struct {
 	audit       *audit.Service
 	alert       *alert.Service
 	agent       *agent.Service
+	assistant   *assistant.Service
 }
 
 // startBackgroundTasks 启动后台调度/清理/对账任务；HTTP server 启动前调用。
@@ -84,4 +86,6 @@ func startBackgroundTasks(d backgroundDeps) {
 	go d.alert.StartMaintenance(d.ctx)
 	// 候选执行对账（AR-17）：approved 超 10 分钟未执行 → 重新执行/告警。
 	go agent.StartCandidateReconciler(d.ctx, d.agent, 5*time.Minute)
+	// assistant 待审批写工具超期治理：保留 ASSISTANT_PENDING_TTL_DAYS 天，超期置 expired。
+	go d.assistant.StartPendingExpiry(d.ctx, time.Duration(d.cfg.Scheduler.AssistantPendingTTLDays)*24*time.Hour)
 }

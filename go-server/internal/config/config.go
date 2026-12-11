@@ -73,6 +73,8 @@ type Scheduler struct {
 	TodosEnabled   bool
 	WeeklyEnabled  bool
 	WeeklyAuthorID string
+	// AssistantPendingTTLDays 是 assistant 待审批写工具的保留天数，超过即置 expired。
+	AssistantPendingTTLDays int
 }
 
 // Features 是渐进式改造的开关：默认开启新行为，保留 false 回滚路径。
@@ -139,6 +141,13 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: REQUEST_ID_PROPAGATION: %w", err)
 	}
+	assistantPendingTTL, err := envInt("ASSISTANT_PENDING_TTL_DAYS", 14)
+	if err != nil {
+		return nil, fmt.Errorf("config: ASSISTANT_PENDING_TTL_DAYS: %w", err)
+	}
+	if assistantPendingTTL < 1 || assistantPendingTTL > 365 {
+		return nil, fmt.Errorf("config: ASSISTANT_PENDING_TTL_DAYS invalid (%d)", assistantPendingTTL)
+	}
 
 	selfBase := env("SELF_BASE_URL", "http://127.0.0.1:"+port)
 
@@ -182,9 +191,10 @@ func Load() (*Config, error) {
 			Keysight33210AAddr: env("KEYSIGHT_33210A_ADDR", ""),
 		},
 		Scheduler: Scheduler{
-			TodosEnabled:   todosEnabled,
-			WeeklyEnabled:  weeklyEnabled,
-			WeeklyAuthorID: env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
+			TodosEnabled:            todosEnabled,
+			WeeklyEnabled:           weeklyEnabled,
+			WeeklyAuthorID:          env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
+			AssistantPendingTTLDays: assistantPendingTTL,
 		},
 		Features: Features{
 			IdempotencyV2:        idempotencyV2,

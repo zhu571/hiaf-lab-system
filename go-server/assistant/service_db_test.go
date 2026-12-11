@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"testing"
+	"time"
 
 	_ "github.com/lib/pq"
 )
@@ -151,6 +152,85 @@ func TestDBServiceSummarizeSetsUpto(t *testing.T) {
 	if got.Summary == "" || got.SummaryUpto == nil || *got.SummaryUpto != last.ID {
 		t.Fatalf("summary = %q upto = %v (want %s)", got.Summary, got.SummaryUpto, last.ID)
 	}
+}
+
+func TestDBExpirePendingToolCalls(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "过期"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	run := &Run{SessionID: sess.ID, UserID: dbTestUserID, Model: "test", PromptVersion: "test-v1"}
+	if err := repo.CreateRun(ctx, run); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	oldID := insertPendingToolCall(t, db, run.ID, 20*24*3600)
+	freshID := insertPendingToolCall(t, db, run.ID, 0)
+
+	n, err := svc.ExpirePendingToolCalls(ctx, 14*24*time.Hour)
+	if err != nil {
+		t.Fatalf("ExpirePendingToolCalls: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("expired = %d, want 1", n)
+	}
+	oldCall, err := repo.GetToolCall(ctx, oldID, sess.ID)
+	if err != nil || oldCall == nil {
+		t.Fatalf("old GetToolCall = %v, %v", oldCall, err)
+	}
+	if oldCall.Status != "expired" {
+		t.Fatalf("old status = %q, want expired", oldCall.Status)
+	}
+	freshCall, err := repo.GetToolCall(ctx, freshID, sess.ID)
+	if err != nil || freshCall == nil {
+		t.Fatalf("fresh GetToolCall = %v, %v", freshCall, err)
+	}
+	if freshCall.Status != "pending_approval" {
+		t.Fatalf("fresh status = %q, want pending_approval", freshCall.Status)
+	}
+
+	// 超期后不能再审批：expired 不是 pending_approval。
+	if _, err := svc.ApproveToolCall(ctx, dbTestUserID, "admin", sess.ID, oldID); err != ErrInvalid {
+		t.Fatalf("approve expired err = %v, want ErrInvalid", err)
+	}
+
+	// 窗口内过期计数（30 天窗口包含 20 天前那条）。
+	st, err := svc.Stats(ctx, "admin", 30)
+	if err != nil {
+		t.Fatalf("Stats: %v", err)
+	}
+	if st.ExpiredToolCalls != 1 {
+		t.Fatalf("expired_tool_calls = %d, want 1", st.ExpiredToolCalls)
+	}
+
+	// ttl<=0 走默认 14 天：新插入一条 20 天前的 pending 会被清掉。
+	anotherOld := insertPendingToolCall(t, db, run.ID, 20*24*3600)
+	if n, err := svc.ExpirePendingToolCalls(ctx, 0); err != nil || n != 1 {
+		t.Fatalf("default ttl expire = %d, %v", n, err)
+	}
+	if got, _ := repo.GetToolCall(ctx, anotherOld, sess.ID); got == nil || got.Status != "expired" {
+		t.Fatalf("default ttl status = %v", got)
+	}
+}
+
+// insertPendingToolCall 直接插入一条指定“已存在多少秒”的待审批记录，用于超期测试。
+func insertPendingToolCall(t *testing.T, db *sql.DB, runID string, ageSeconds int) string {
+	t.Helper()
+	var id string
+	const q = `INSERT INTO assistant_tool_calls
+		  (run_id, seq, tool_name, params, status, created_at)
+		VALUES ($1::uuid,
+		        (SELECT COALESCE(MAX(seq), 0) + 1 FROM assistant_tool_calls WHERE run_id = $1::uuid),
+		        'propose_log_entry', '{}'::jsonb, 'pending_approval', now() - ($2 || ' seconds')::interval)
+		RETURNING id`
+	if err := db.QueryRow(q, runID, ageSeconds).Scan(&id); err != nil {
+		t.Fatalf("insert pending tool call: %v", err)
+	}
+	return id
 }
 
 type fakeStreamReplier struct{}

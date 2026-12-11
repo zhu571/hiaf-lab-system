@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -23,6 +24,9 @@ var (
 )
 
 const defaultDailyRuns = 100
+
+// defaultPendingTTL 是待审批写工具的默认保留期；超期置 expired（不执行写操作）。
+const defaultPendingTTL = 14 * 24 * time.Hour
 
 // ProjectAccessChecker 由 main 注入，assistant 不直接读项目表。
 type ProjectAccessChecker interface {
@@ -350,6 +354,42 @@ func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, e
 	upto := msgs[len(msgs)-1].ID
 	sess.SummaryUpto = &upto
 	return sess, nil
+}
+
+// ExpirePendingToolCalls 把超过 ttl 的待审批工具标记为 expired（不执行任何写操作）。
+func (s *Service) ExpirePendingToolCalls(ctx context.Context, ttl time.Duration) (int64, error) {
+	if ttl <= 0 {
+		ttl = defaultPendingTTL
+	}
+	return s.repo.ExpirePendingToolCalls(ctx, time.Now().Add(-ttl))
+}
+
+// StartPendingExpiry 启动时清理一次，之后每 6 小时清理一次过期待审批。
+func (s *Service) StartPendingExpiry(ctx context.Context, ttl time.Duration) {
+	if ttl <= 0 {
+		ttl = defaultPendingTTL
+	}
+	run := func() {
+		n, err := s.ExpirePendingToolCalls(ctx, ttl)
+		if err != nil {
+			slog.Warn("assistant pending tool expiry failed", "error", err)
+			return
+		}
+		if n > 0 {
+			slog.Info("assistant pending tool calls expired", "count", n, "ttl", ttl.String())
+		}
+	}
+	run()
+	ticker := time.NewTicker(6 * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			run()
+		}
+	}
 }
 
 // Stats 返回管理员可见的助手健康度汇总；days 为统计窗口（1..90 天，缺省 7）。

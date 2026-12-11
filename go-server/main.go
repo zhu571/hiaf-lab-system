@@ -187,6 +187,7 @@ func main() {
 		audit:       auditSvc,
 		alert:       alertSvc,
 		agent:       agentSvc,
+		assistant:   assistantSvc,
 	})
 
 	if err := runHTTPServer(ctx, r, cfg, port); err != nil {

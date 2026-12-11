@@ -258,12 +258,24 @@ func (r *Repository) Stats(ctx context.Context, since time.Time) (Stats, error) 
 		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE status = 'pending_approval'),
 		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'approved'),
 		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'rejected'),
-		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'failed')`,
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'failed'),
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'expired')`,
 		since,
 	).Scan(&st.Sessions, &st.ActiveSessions, &st.ProjectSessions, &st.Runs, &st.FailedRuns,
 		&st.AvgRunDurationMS, &st.PendingToolCalls, &st.ApprovedToolCalls,
-		&st.RejectedToolCalls, &st.FailedToolCalls)
+		&st.RejectedToolCalls, &st.FailedToolCalls, &st.ExpiredToolCalls)
 	return st, err
+}
+
+// ExpirePendingToolCalls 把创建早于 cutoff 的待审批工具置为 expired；不执行任何写操作。
+func (r *Repository) ExpirePendingToolCalls(ctx context.Context, cutoff time.Time) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE assistant_tool_calls SET status = 'expired'
+		 WHERE status = 'pending_approval' AND created_at < $1`, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 func (r *Repository) IncrementRunUsage(ctx context.Context, userID string) error {

@@ -17,6 +17,7 @@ func clearEnv(t *testing.T) {
 		"SELF_BASE_URL", "ATTACHMENT_DIR", "REPO_ROOT",
 		"E5063A_ADDR", "HIOKI_IM3536_ADDR", "KEYSIGHT_33210A_ADDR",
 		"TODOS_SCHEDULER_ENABLED", "WEEKLY_SCHEDULER_ENABLED", "WEEKLY_SUMMARY_AUTHOR_ID",
+		"ASSISTANT_PENDING_TTL_DAYS",
 		"IDEMPOTENCY_V2", "RECOVERER_ENABLED", "HTTP_TIMEOUTS_ENABLED", "REQUEST_ID_PROPAGATION",
 	}
 	for _, key := range keys {
@@ -75,6 +76,35 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.Scheduler.WeeklyAuthorID != "u-1" {
 		t.Errorf("weekly author = %q", cfg.Scheduler.WeeklyAuthorID)
+	}
+}
+
+func TestLoadAssistantPendingTTL(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantPendingTTLDays != 14 {
+		t.Errorf("default pending ttl = %d, want 14", cfg.Scheduler.AssistantPendingTTLDays)
+	}
+
+	clearEnv(t)
+	t.Setenv("ASSISTANT_PENDING_TTL_DAYS", "30")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantPendingTTLDays != 30 {
+		t.Errorf("override pending ttl = %d, want 30", cfg.Scheduler.AssistantPendingTTLDays)
+	}
+
+	for _, bad := range []string{"0", "366", "abc"} {
+		clearEnv(t)
+		t.Setenv("ASSISTANT_PENDING_TTL_DAYS", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("ASSISTANT_PENDING_TTL_DAYS=%s must fail", bad)
+		}
 	}
 }
 
