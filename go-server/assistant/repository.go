@@ -22,15 +22,15 @@ func (r *Repository) CreateSession(ctx context.Context, s *Session) error {
 	return r.db.QueryRowContext(ctx,
 		`INSERT INTO assistant_sessions (user_id, project_id, title)
 		 VALUES ($1::uuid, NULLIF($2, '')::uuid, $3)
-		 RETURNING id, user_id, project_id, title, status, summary, last_message_at, created_at, updated_at`,
+		 RETURNING id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at`,
 		s.UserID, projectID(s.ProjectID), s.Title,
-	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary,
+	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,
 		&s.LastMessageAt, &s.CreatedAt, &s.UpdatedAt)
 }
 
 func (r *Repository) ListSessions(ctx context.Context, userID, status string, limit int) ([]Session, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, user_id, project_id, title, status, summary, last_message_at, created_at, updated_at
+		`SELECT id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at
 		 FROM assistant_sessions
 		 WHERE user_id = $1::uuid AND ($2 = '' OR status = $2)
 		 ORDER BY COALESCE(last_message_at, created_at) DESC
@@ -42,7 +42,7 @@ func (r *Repository) ListSessions(ctx context.Context, userID, status string, li
 	var out []Session
 	for rows.Next() {
 		var s Session
-		if err := rows.Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary,
+		if err := rows.Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,
 			&s.LastMessageAt, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -54,9 +54,9 @@ func (r *Repository) ListSessions(ctx context.Context, userID, status string, li
 func (r *Repository) GetSession(ctx context.Context, userID, id string) (*Session, error) {
 	var s Session
 	err := r.db.QueryRowContext(ctx,
-		`SELECT id, user_id, project_id, title, status, summary, last_message_at, created_at, updated_at
+		`SELECT id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at
 		 FROM assistant_sessions WHERE id = $1::uuid AND user_id = $2::uuid`, id, userID,
-	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary,
+	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,
 		&s.LastMessageAt, &s.CreatedAt, &s.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -73,9 +73,9 @@ func (r *Repository) UpdateSession(ctx context.Context, userID, id string, title
 		`UPDATE assistant_sessions
 		 SET title = COALESCE($3, title), status = COALESCE($4, status), updated_at = now()
 		 WHERE id = $1::uuid AND user_id = $2::uuid
-		 RETURNING id, user_id, project_id, title, status, summary, last_message_at, created_at, updated_at`,
+		 RETURNING id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at`,
 		id, userID, title, status,
-	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary,
+	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,
 		&s.LastMessageAt, &s.CreatedAt, &s.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -88,7 +88,7 @@ func (r *Repository) UpdateSession(ctx context.Context, userID, id string, title
 
 func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, query string, limit int) ([]Session, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, user_id, project_id, title, status, summary, last_message_at, created_at, updated_at
+		`SELECT id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at
 		 FROM assistant_sessions
 		 WHERE (user_id = $1::uuid OR project_id IS NOT NULL)
 		   AND ($2 = '' OR status = $2)
@@ -102,7 +102,7 @@ func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, qu
 	var out []Session
 	for rows.Next() {
 		var s Session
-		if err := rows.Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary,
+		if err := rows.Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,
 			&s.LastMessageAt, &s.CreatedAt, &s.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -114,9 +114,9 @@ func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, qu
 func (r *Repository) GetSessionAny(ctx context.Context, id string) (*Session, error) {
 	var s Session
 	err := r.db.QueryRowContext(ctx,
-		`SELECT id, user_id, project_id, title, status, summary, last_message_at, created_at, updated_at
+		`SELECT id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at
 		 FROM assistant_sessions WHERE id = $1::uuid`, id,
-	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary,
+	).Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,
 		&s.LastMessageAt, &s.CreatedAt, &s.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil

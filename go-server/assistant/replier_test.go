@@ -2,7 +2,9 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -34,6 +36,44 @@ func TestHTTPReplierReplyStream(t *testing.T) {
 	}
 	if len(deltas) != 2 || deltas[0] != "你" || deltas[1] != "好" {
 		t.Fatalf("deltas = %#v", deltas)
+	}
+}
+
+func TestHTTPReplierSendsSummaryAndFiltersRoles(t *testing.T) {
+	var got chatRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"answer":"好的"}`)
+	}))
+	defer srv.Close()
+
+	ctx := WithUserID(context.Background(), "11111111-1111-1111-1111-111111111111")
+	ctx = WithRunID(ctx, "22222222-2222-2222-2222-222222222222")
+	ctx = WithSessionSummary(ctx, "早前讨论了烘烤参数")
+
+	r := &httpReplier{client: srv.Client(), url: srv.URL}
+	answer, err := r.Reply(ctx, []Message{
+		{Role: "tool", Content: "should be dropped"},
+		{Role: "user", Content: "继续"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer != "好的" {
+		t.Fatalf("answer = %q", answer)
+	}
+	if got.SessionSummary != "早前讨论了烘烤参数" {
+		t.Fatalf("session_summary = %q", got.SessionSummary)
+	}
+	if got.UserID != "11111111-1111-1111-1111-111111111111" || got.RunID != "22222222-2222-2222-2222-222222222222" {
+		t.Fatalf("ids = %q / %q", got.UserID, got.RunID)
+	}
+	if len(got.Messages) != 1 || got.Messages[0].Role != "user" {
+		t.Fatalf("messages = %#v", got.Messages)
 	}
 }
 

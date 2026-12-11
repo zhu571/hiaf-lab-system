@@ -38,6 +38,7 @@ func userIDFromContext(ctx context.Context) string {
 
 type projectIDKey struct{}
 type runIDKey struct{}
+type sessionSummaryKey struct{}
 
 func WithProjectID(ctx context.Context, projectID string) context.Context {
 	return context.WithValue(ctx, projectIDKey{}, projectID)
@@ -45,6 +46,11 @@ func WithProjectID(ctx context.Context, projectID string) context.Context {
 
 func WithRunID(ctx context.Context, runID string) context.Context {
 	return context.WithValue(ctx, runIDKey{}, runID)
+}
+
+// WithSessionSummary 把已折叠的历史摘要传给 py-agent，作为长上下文提示。
+func WithSessionSummary(ctx context.Context, summary string) context.Context {
+	return context.WithValue(ctx, sessionSummaryKey{}, summary)
 }
 
 func projectIDFromContext(ctx context.Context) string {
@@ -55,6 +61,41 @@ func projectIDFromContext(ctx context.Context) string {
 func runIDFromContext(ctx context.Context) string {
 	v, _ := ctx.Value(runIDKey{}).(string)
 	return v
+}
+
+func sessionSummaryFromContext(ctx context.Context) string {
+	v, _ := ctx.Value(sessionSummaryKey{}).(string)
+	return v
+}
+
+type chatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type chatRequest struct {
+	UserID         string        `json:"user_id,omitempty"`
+	ProjectID      string        `json:"project_id,omitempty"`
+	RunID          string        `json:"run_id,omitempty"`
+	SessionSummary string        `json:"session_summary,omitempty"`
+	Messages       []chatMessage `json:"messages"`
+}
+
+// marshalChatRequest 组装 py-agent 请求体；只传 user/assistant 两种角色。
+func marshalChatRequest(ctx context.Context, messages []Message) ([]byte, error) {
+	req := chatRequest{
+		UserID:         userIDFromContext(ctx),
+		ProjectID:      projectIDFromContext(ctx),
+		RunID:          runIDFromContext(ctx),
+		SessionSummary: sessionSummaryFromContext(ctx),
+	}
+	for _, m := range messages {
+		if m.Role != "user" && m.Role != "assistant" {
+			continue
+		}
+		req.Messages = append(req.Messages, chatMessage{Role: m.Role, Content: m.Content})
+	}
+	return json.Marshal(req)
 }
 
 type httpReplier struct {
@@ -84,25 +125,7 @@ func NewHTTPReplier() Replier {
 }
 
 func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error) {
-	payload := struct {
-		UserID    string `json:"user_id,omitempty"`
-		ProjectID string `json:"project_id,omitempty"`
-		RunID     string `json:"run_id,omitempty"`
-		Messages  []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"messages"`
-	}{UserID: userIDFromContext(ctx), ProjectID: projectIDFromContext(ctx), RunID: runIDFromContext(ctx)}
-	for _, m := range messages {
-		if m.Role != "user" && m.Role != "assistant" {
-			continue
-		}
-		payload.Messages = append(payload.Messages, struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		}{Role: m.Role, Content: m.Content})
-	}
-	body, err := json.Marshal(payload)
+	body, err := marshalChatRequest(ctx, messages)
 	if err != nil {
 		return "", err
 	}
@@ -169,25 +192,7 @@ func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDel
 }
 
 func (r *httpReplier) Reply(ctx context.Context, messages []Message) (string, error) {
-	payload := struct {
-		UserID    string `json:"user_id,omitempty"`
-		ProjectID string `json:"project_id,omitempty"`
-		RunID     string `json:"run_id,omitempty"`
-		Messages  []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"messages"`
-	}{UserID: userIDFromContext(ctx), ProjectID: projectIDFromContext(ctx), RunID: runIDFromContext(ctx)}
-	for _, m := range messages {
-		if m.Role != "user" && m.Role != "assistant" {
-			continue
-		}
-		payload.Messages = append(payload.Messages, struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		}{Role: m.Role, Content: m.Content})
-	}
-	body, err := json.Marshal(payload)
+	body, err := marshalChatRequest(ctx, messages)
 	if err != nil {
 		return "", err
 	}

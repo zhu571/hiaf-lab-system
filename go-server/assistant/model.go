@@ -4,12 +4,14 @@ import "time"
 
 // Session 是 assistant_sessions 的对外模型（第一阶段只支持私有会话）。
 type Session struct {
-	ID            string     `json:"id"`
-	UserID        string     `json:"user_id"`
-	ProjectID     *string    `json:"project_id,omitempty"`
-	Title         string     `json:"title"`
-	Status        string     `json:"status"`
-	Summary       string     `json:"summary"`
+	ID        string  `json:"id"`
+	UserID    string  `json:"user_id"`
+	ProjectID *string `json:"project_id,omitempty"`
+	Title     string  `json:"title"`
+	Status    string  `json:"status"`
+	Summary   string  `json:"summary"`
+	// SummaryUpto 是摘要已覆盖到的最后一条消息 ID；之后的聊天会原样带进上下文。
+	SummaryUpto   *string    `json:"summary_upto,omitempty"`
 	LastMessageAt *time.Time `json:"last_message_at,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
