@@ -115,6 +115,15 @@
 5. 第二条提议 `reject` → `rejected`，`logs` 无对应记录；重复拒绝返回 400；
 6. 用 SERVICE_TOKEN 调审批端点 → 403。
 
+摘要注入与健康度汇总（`#341`/`#342`/`#344`，生产 `769f7c0`）：
+
+1. 建会话 + 3 条消息 → `POST /sessions/{id}/summary` 返回 `summary` 与 `summary_upto`（非空）；
+2. 随后 `POST /runs` 的回答直接引用摘要里的三轮结论（说明摘要确实进了模型上下文）；
+3. `GET /api/v1/admin/assistant/stats?days=1` 返回 `sessions/runs/avg_run_duration_ms` 与
+   `approved/rejected/pending` 计数；maintainer 令牌访问 → 403；
+4. 一次 run 在 `py-agent` 侧最多 4 轮工具往返，`done` 且模型为 `py-agent`；
+5. py-agent-interpret 重启不再出现 `FileExistsError: 'logs'`（镜像内预建目录）。
+
 ## 5. 回复链路
 
 ```text
@@ -123,8 +132,9 @@ POST /sessions/{id}/runs
   -> 写 user 消息（记录 user_id）
   -> 创建 assistant_runs(status=running)
   -> 写 assistant_usage.runs += 1
+  -> 读消息：摘要覆盖部分折叠成 session_summary，原文最多 12 条
   -> 调 py-agent POST /v1/assistant-reply
-       {messages:[{role,content}...]}（最多 20 条、单条 ≤4000 字）
+       {messages:[{role,content}...], session_summary?}（单条 ≤4000 字）
   -> 写 assistant 消息（content_json 可选）
   -> run done；失败 run failed + 502 upstream_error
 ```
@@ -161,8 +171,9 @@ py-agent 侧 `tools/assistant.py`：
 ## 8. 测试
 
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
-  只读/写工具登记与审批状态流转。
-- `py-agent/tests/test_assistant.py`：消息校验器、流式块顺序/空流、工具注册。
+  只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总。
+- `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
+  工具注册、工具轮次上限。
 - 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板）。
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
@@ -175,7 +186,15 @@ py-agent 侧 `tools/assistant.py`：
 - 数据来源只有 `assistant_*` 五张表，不做跨模块查询，也不读取日志正文；
 - run 耗时取 `assistant_runs.started_at → finished_at`，失败 run 计入 `failed_runs`；
 - `pending_tool_calls` 是当前存量（不限窗口），用于发现长期未处理的人工审批；
-- 未配置时可直接 `curl -H "Cookie: ..."` 或前端管理员页查；本接口不写审计（只读）。
+- 本接口不写审计（只读）；当前没有前端页面，用管理员 JWT 直接查：
+
+```bash
+curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
+  -H "Authorization: Bearer <admin access token>"
+```
+
+- 生产观测（2026-12-11）：`sessions=5, runs=5, failed_runs=0, avg_run_duration_ms≈6.4s`，
+  工具审批 `approved=1, rejected=1, pending=0`。
 
 ## 10. 运维
 - 迁移：`052_assistant_sessions`、`053_assistant_message_author`。
