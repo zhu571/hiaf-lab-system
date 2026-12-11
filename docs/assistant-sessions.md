@@ -167,6 +167,7 @@ py-agent 侧 `tools/assistant.py`：
 - 消息区显示“我/其他成员/助手”。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
 - 提问走 `/runs/stream`，逐字渲染助手回复。
+- admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期）。
 
 ## 8. 测试
 
@@ -186,7 +187,9 @@ py-agent 侧 `tools/assistant.py`：
 - 数据来源只有 `assistant_*` 五张表，不做跨模块查询，也不读取日志正文；
 - run 耗时取 `assistant_runs.started_at → finished_at`，失败 run 计入 `failed_runs`；
 - `pending_tool_calls` 是当前存量（不限窗口），用于发现长期未处理的人工审批；
-- 本接口不写审计（只读）；当前没有前端页面，用管理员 JWT 直接查：
+- 本接口不写审计（只读）；前端 `/assistant` 侧栏对 **admin** 显示「近 7 天健康度」面板
+  （会话/运行/失败/平均耗时/待审批/已过期），member/maintainer 不请求该接口；
+- 也可以直接用管理员 JWT 查：
 
 ```bash
 curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \

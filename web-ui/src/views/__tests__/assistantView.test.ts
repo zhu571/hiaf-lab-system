@@ -13,6 +13,7 @@ vi.mock('@/api/assistant', () => ({
   archiveAssistantSession: vi.fn(),
   listAssistantMessages: vi.fn(),
   getAssistantUsage: vi.fn(),
+  getAssistantStats: vi.fn(),
   startAssistantRunStream: vi.fn(),
   summarizeAssistantSession: vi.fn(),
   exportAssistantSession: vi.fn()
@@ -26,6 +27,7 @@ import {
   listAssistantSessions,
   listAssistantMessages,
   getAssistantUsage,
+  getAssistantStats,
   startAssistantRunStream
 } from '@/api/assistant'
 
@@ -53,14 +55,14 @@ function makeMessage(overrides: Partial<AssistantMessage> = {}): AssistantMessag
   }
 }
 
-async function mountView() {
+async function mountView(role = 'member') {
   const pinia = createPinia()
   setActivePinia(pinia)
   useAuthStore(pinia).user = {
     id: 'user_01',
     username: 'haofan',
     display_name: '郝帆',
-    role: 'member',
+    role,
     must_change_password: false,
     created_at: '2026-01-01T00:00:00+08:00',
     disabled: false,
@@ -147,6 +149,45 @@ describe('AssistantView', () => {
     expect(startAssistantRunStream).toHaveBeenCalledWith('sess_01', '怎么排查', expect.any(Object))
     expect(wrapper.text()).toContain('建议检查前级泵与密封')
     expect((textarea.element as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('admin 展示近 7 天健康度，member 不请求', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(getAssistantStats).mockResolvedValue({
+      window_days: 7,
+      sessions: 5,
+      active_sessions: 2,
+      project_sessions: 1,
+      runs: 9,
+      failed_runs: 1,
+      avg_run_duration_ms: 6400,
+      pending_tool_calls: 3,
+      approved_tool_calls: 2,
+      rejected_tool_calls: 1,
+      failed_tool_calls: 0,
+      expired_tool_calls: 4
+    })
+
+    const memberWrapper = await mountView('member')
+    expect(getAssistantStats).not.toHaveBeenCalled()
+    expect(memberWrapper.text()).not.toContain('健康度')
+
+    const adminWrapper = await mountView('admin')
+    expect(getAssistantStats).toHaveBeenCalledWith(7)
+    expect(adminWrapper.text()).toContain('近 7 天健康度（管理员）')
+    expect(adminWrapper.text()).toContain('待审批 3')
+    expect(adminWrapper.text()).toContain('已过期 4')
+    expect(adminWrapper.text()).toContain('6400ms')
+    expect(adminWrapper.find('.assistant-stats-warn').exists()).toBe(true)
   })
 
   it('展示已保存摘要', async () => {

@@ -3,6 +3,7 @@ import * as agentApi from '../agent'
 import * as alertsApi from '../alerts'
 import * as askApi from '../ask'
 import * as assemblyApi from '../assembly'
+import * as assistantApi from '../assistant'
 import * as attachmentsApi from '../attachments'
 import * as auditApi from '../audit'
 import * as authApi from '../auth'
@@ -76,6 +77,13 @@ describe('ask.ts', () => {
   it('askHistory：分页参数透传，url 为 /ask/history', async () => {
     await askApi.askHistory({ page: 3, per_page: 20 })
     expect(lastRequestConfig()).toEqual({ url: '/ask/history', params: { page: 3, per_page: 20 } })
+  })
+})
+
+describe('assistant.ts', () => {
+  it('getAssistantStats：GET /admin/assistant/stats 带 days', async () => {
+    await assistantApi.getAssistantStats(30)
+    expect(lastRequestConfig()).toEqual({ url: '/admin/assistant/stats', params: { days: 30 } })
   })
 })
 
