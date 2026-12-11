@@ -89,3 +89,18 @@ type Usage struct {
 	ToolCalls    int    `json:"tool_calls"`
 	RunLimit     int    `json:"run_limit"`
 }
+
+// Stats 是管理员视角的助手健康度/用量汇总（窗口内计数，只读）。
+type Stats struct {
+	WindowDays        int `json:"window_days"`
+	Sessions          int `json:"sessions"`
+	ActiveSessions    int `json:"active_sessions"`
+	ProjectSessions   int `json:"project_sessions"`
+	Runs              int `json:"runs"`
+	FailedRuns        int `json:"failed_runs"`
+	AvgRunDurationMS  int `json:"avg_run_duration_ms"`
+	PendingToolCalls  int `json:"pending_tool_calls"`
+	ApprovedToolCalls int `json:"approved_tool_calls"`
+	RejectedToolCalls int `json:"rejected_tool_calls"`
+	FailedToolCalls   int `json:"failed_tool_calls"`
+}

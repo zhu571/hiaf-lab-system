@@ -109,6 +109,16 @@ func (f *fakeService) RejectToolCall(context.Context, string, string, string, st
 	return nil
 }
 
+func (f *fakeService) Stats(_ context.Context, role string, days int) (Stats, error) {
+	if role != "admin" {
+		return Stats{}, ErrForbidden
+	}
+	if days <= 0 {
+		days = 7
+	}
+	return Stats{WindowDays: days, Sessions: 3, Runs: 5, PendingToolCalls: 1}, nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}
@@ -178,6 +188,36 @@ func TestHandlerStartRunStreamEmitsResult(t *testing.T) {
 	}
 	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/event-stream") {
 		t.Fatalf("content-type = %q", ct)
+	}
+}
+
+func TestHandlerStats(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := authedRequest(http.MethodGet, "/api/v1/admin/assistant/stats?days=30", "")
+	middleware.GetUserClaims(req.Context()).Role = "admin"
+	w := httptest.NewRecorder()
+	h.Stats(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d", w.Code)
+	}
+	var body struct {
+		Data Stats `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Data.WindowDays != 30 || body.Data.PendingToolCalls != 1 {
+		t.Fatalf("unexpected stats: %+v", body.Data)
+	}
+}
+
+func TestHandlerStatsForbidsNonAdmin(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := authedRequest(http.MethodGet, "/api/v1/admin/assistant/stats", "")
+	w := httptest.NewRecorder()
+	h.Stats(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", w.Code)
 	}
 }
 

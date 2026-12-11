@@ -243,6 +243,29 @@ func (r *Repository) TodayUsage(ctx context.Context, userID string) (Usage, erro
 	return u, nil
 }
 
+// Stats 汇总窗口内的会话/run/工具审批计数，只读 assistant_* 表。
+func (r *Repository) Stats(ctx context.Context, since time.Time) (Stats, error) {
+	var st Stats
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+		  (SELECT COUNT(*) FROM assistant_sessions WHERE created_at >= $1),
+		  (SELECT COUNT(*) FROM assistant_sessions WHERE status = 'active'),
+		  (SELECT COUNT(*) FROM assistant_sessions WHERE project_id IS NOT NULL),
+		  (SELECT COUNT(*) FROM assistant_runs WHERE started_at >= $1),
+		  (SELECT COUNT(*) FROM assistant_runs WHERE started_at >= $1 AND status = 'failed'),
+		  (SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (finished_at - started_at)) * 1000), 0)::int
+		     FROM assistant_runs WHERE started_at >= $1 AND finished_at IS NOT NULL),
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE status = 'pending_approval'),
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'approved'),
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'rejected'),
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'failed')`,
+		since,
+	).Scan(&st.Sessions, &st.ActiveSessions, &st.ProjectSessions, &st.Runs, &st.FailedRuns,
+		&st.AvgRunDurationMS, &st.PendingToolCalls, &st.ApprovedToolCalls,
+		&st.RejectedToolCalls, &st.FailedToolCalls)
+	return st, err
+}
+
 func (r *Repository) IncrementRunUsage(ctx context.Context, userID string) error {
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO assistant_usage (user_id, usage_date, runs)

@@ -75,6 +75,7 @@
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
 | POST | `/tools/project-search` | 内部只读工具：项目日志/Issue/经验/扫描（SERVICE_TOKEN） |
 | POST | `/tools/propose-log` | 内部写工具入口：登记待审批日志（SERVICE_TOKEN） |
+| GET | `/api/v1/admin/assistant/stats?days=7` | 管理员健康度汇总（窗口 1..90 天，默认 7） |
 
 ## 4. 权限
 
@@ -164,8 +165,17 @@ py-agent 侧 `tools/assistant.py`：
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
 
-## 9. 运维
+## 9. 可观测性
 
+- `GET /api/v1/admin/assistant/stats?days=N`（admin-only）返回窗口内计数：
+  `sessions/active_sessions/project_sessions`、`runs/failed_runs/avg_run_duration_ms`、
+  `pending_tool_calls/approved_tool_calls/rejected_tool_calls/failed_tool_calls`；
+- 数据来源只有 `assistant_*` 五张表，不做跨模块查询，也不读取日志正文；
+- run 耗时取 `assistant_runs.started_at → finished_at`，失败 run 计入 `failed_runs`；
+- `pending_tool_calls` 是当前存量（不限窗口），用于发现长期未处理的人工审批；
+- 未配置时可直接 `curl -H "Cookie: ..."` 或前端管理员页查；本接口不写审计（只读）。
+
+## 10. 运维
 - 迁移：`052_assistant_sessions`、`053_assistant_message_author`。
 - 回滚：先停前端入口，再按迁移 down；`assistant_*` 表可整体删除。
 - 用量表按日增长，后续可加 180 天清理任务。
