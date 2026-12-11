@@ -199,6 +199,23 @@ Rocky 再通过 `gc-scan-pull.timer`（每 15 分钟，SSH 拉取）同步到
 前置（阻塞项）：需要 NAS 侧只读账号或现有账号的只读凭据——目前没有，
 所以本步骤停在这里，其余步骤不受影响。
 
+### 2026-12-11 凭据探测结果（仍未解除）
+
+按用户授权尝试读取 Windows 已保存凭据并直挂，结论是**拿不到密码**：
+
+| 探测项 | 结果 |
+|---|---|
+| Windows `cmdkey /list` | 有 `Domain:target=10.51.12.202`，用户名 `impmtof` |
+| DPAPI `CredRead`（Domain 类型） | 凭据存在，但 `CredentialBlobSize = 0`——只存了用户名，没存密码 |
+| Rocky `/etc/lab-cifs.cred`、`/etc/fstab` | 都不存在（从未配置过 SMB 挂载） |
+| NAS 端口 | 仅 445 开放；22/21/443/8080 关闭 |
+| NFS | `showmount`/`rpcinfo` 均 `Connection refused`（未开 NFS） |
+| 匿名 SMB | 会话可建立（Anonymous login successful），`tree connect` 仍 `NT_STATUS_ACCESS_DENIED` |
+| `guest%` 空密码 | `NT_STATUS_LOGON_FAILURE` |
+
+因此必须由人提供凭据：重置 `impmtof` 密码（NAS Web 后台），或让管理员新建只读账号，
+或把 `/data/DJ/GC/test` 以只读方式单独导出给某账号。拿到用户名+密码后按下面步骤执行即可。
+
 凭据到位后的执行顺序：
 
 ```bash
