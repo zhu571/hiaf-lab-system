@@ -18,6 +18,7 @@
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
 - 会话摘要生成与持久化
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
+- 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描，模块 ACL）
 - 工具调用写入 `assistant_tool_calls`（run_id/seq/status/duration/request_id）
 - 写工具 `propose_log_entry`：只登记 `pending_approval`，不写业务数据
@@ -77,6 +78,7 @@
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
 | POST | `/tools/project-search` | 内部只读工具：项目日志/Issue/经验/扫描（SERVICE_TOKEN） |
 | POST | `/tools/propose-log` | 内部写工具入口：登记待审批日志（SERVICE_TOKEN） |
+| POST | `/tools/my-todos` | 内部只读工具：某用户某天的未完成待办（SERVICE_TOKEN） |
 | GET | `/api/v1/admin/assistant/stats?days=7` | 管理员健康度汇总（窗口 1..90 天，默认 7） |
 
 ## 4. 权限
@@ -92,7 +94,8 @@
 
 ### 工具安全边界
 
-- 只读工具 `search_my_sessions`、`search_project_records`：自动放行，按用户/项目 ACL 过滤；
+- 只读工具 `search_my_sessions`、`list_my_todos`、`search_project_records`：自动放行，
+  按用户/项目 ACL 过滤；
 - 写工具只有 `propose_log_entry` 一个：调用只写 `assistant_tool_calls(status=pending_approval)`，
   不产生任何业务数据；
 - 审批与执行：
@@ -152,6 +155,7 @@ py-agent 侧 `tools/assistant.py`：
   避免「先检索再回答」被两轮上限截断；
 - `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
+- 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
 - 项目会话额外注册 `search_project_records`（只读）与 `propose_log_entry`（待审批）；
 - 写工具不直接写数据，模型要求写操作时提示走人工审批；
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
@@ -178,7 +182,7 @@ py-agent 侧 `tools/assistant.py`：
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
-  工具注册、工具轮次上限。
+  工具注册（含 `list_my_todos`）、工具轮次上限。
 - 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板）。
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。

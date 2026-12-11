@@ -21,3 +21,8 @@ type ProjectToolProvider interface {
 type ToolWriter interface {
 	ExecuteLog(ctx context.Context, userID, projectID, content string) (string, error)
 }
+
+// TodoProvider 由 main 注入，返回某个用户某天的待办（只读，走 todos 模块 ACL）。
+type TodoProvider interface {
+	ListUserTodos(ctx context.Context, userID, date string, limit int) ([]ToolRecord, error)
+}

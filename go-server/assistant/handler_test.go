@@ -119,6 +119,10 @@ func (f *fakeService) Stats(_ context.Context, role string, days int) (Stats, er
 	return Stats{WindowDays: days, Sessions: 3, Runs: 5, PendingToolCalls: 1}, nil
 }
 
+func (f *fakeService) ListMyTodos(_ context.Context, userID, date string, _ int) ([]ToolRecord, error) {
+	return []ToolRecord{{Kind: "todo", ID: "td1", Title: "检查真空泵", Status: "pending"}}, nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}
@@ -170,6 +174,16 @@ func TestHandlerSearchSessionsToolRequiresService(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/assistant/tools/search-sessions", strings.NewReader(`{}`))
 	w := httptest.NewRecorder()
 	h.SearchSessionsTool(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", w.Code)
+	}
+}
+
+func TestHandlerMyTodosRequiresService(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/assistant/tools/my-todos", strings.NewReader(`{"user_id":"u1"}`))
+	w := httptest.NewRecorder()
+	h.MyTodosTool(w, req)
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", w.Code)
 	}

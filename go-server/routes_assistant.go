@@ -15,6 +15,7 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 	r.Post("/api/v1/assistant/tools/search-sessions", assistantHandler.SearchSessionsTool)
 	r.Post("/api/v1/assistant/tools/project-search", assistantHandler.SearchProjectTool)
 	r.Post("/api/v1/assistant/tools/propose-log", assistantHandler.ProposeLogTool)
+	r.Post("/api/v1/assistant/tools/my-todos", assistantHandler.MyTodosTool)
 	// 管理员健康度汇总（只读，只统计 assistant_* 表）。
 	r.Route("/api/v1/admin/assistant", func(r chi.Router) {
 		r.Use(middleware.AuthRequired)

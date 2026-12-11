@@ -103,6 +103,25 @@ class AssistantReplier:
         if user_id:
             tools.append(search_my_sessions)
 
+        def list_my_todos(date: str = "") -> str:
+            """列出当前用户某天的待办（只读，默认今天）。"""
+            ensure_safe(str(date))
+            return AssistantReplier._api_post(
+                "/api/v1/assistant/tools/my-todos",
+                {"user_id": user_id, "date": str(date)[:10], "limit": 10},
+            )
+
+        list_my_todos.tool_info = {
+            "tool_name": "list_my_todos",
+            "tool_title": "查看我的待办",
+            "tool_description": "列出当前用户指定日期（默认今天，格式 YYYY-MM-DD）的未完成待办，只读。",
+            "tool_params": [
+                {"name": "date", "description": "日期 YYYY-MM-DD，留空表示今天", "type": "string", "required": False},
+            ],
+        }
+        if user_id:
+            tools.append(list_my_todos)
+
         def search_project_records(query: str) -> str:
             """搜索当前项目内的日志、Issue、经验、扫描（只读）。"""
             ensure_safe(query)

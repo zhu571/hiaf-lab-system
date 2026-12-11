@@ -122,6 +122,8 @@ func main() {
 	todosHandler := tasks.todosHandler
 	weeklySvc := tasks.weeklySvc
 	weeklyHandler := tasks.weeklyHandler
+	// 待办只读桥接（list_my_todos）依赖 todos service，构造完 tasks 后才能注入。
+	assistantSvc.SetTodoProvider(assistantTodoProvider{todos: todosSvc})
 
 	r := chi.NewRouter()
 	// 来源门必须先于 chi RealIP：RealIP 会改写 r.RemoteAddr，先取数才能拿到真实 TCP 对端。

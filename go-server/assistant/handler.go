@@ -36,6 +36,7 @@ type serviceAPI interface {
 	ApproveToolCall(ctx context.Context, approverID, role, sessionID, toolID string) (*ToolCall, error)
 	RejectToolCall(ctx context.Context, approverID, role, sessionID, toolID string) error
 	Stats(ctx context.Context, role string, days int) (Stats, error)
+	ListMyTodos(ctx context.Context, userID, date string, limit int) ([]ToolRecord, error)
 }
 
 type Handler struct {
@@ -345,6 +346,29 @@ func (h *Handler) ProposeLogTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	common.WriteSuccess(w, r, map[string]string{"tool_call_id": id, "status": "pending_approval"})
+}
+
+// MyTodosTool 是内部只读工具：返回当前用户某天的待办（仅 SERVICE_TOKEN）。
+func (h *Handler) MyTodosTool(w http.ResponseWriter, r *http.Request) {
+	if !middleware.IsServiceCall(r.Context()) {
+		common.WriteError(w, r, http.StatusForbidden, "permission_denied", "仅内部服务可调用", nil)
+		return
+	}
+	var req struct {
+		UserID string `json:"user_id"`
+		Date   string `json:"date"`
+		Limit  int    `json:"limit"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
+		return
+	}
+	items, err := h.svc.ListMyTodos(r.Context(), req.UserID, req.Date, req.Limit)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]any{"items": items})
 }
 
 func (h *Handler) ToolCalls(w http.ResponseWriter, r *http.Request) {
