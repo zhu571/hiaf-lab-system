@@ -33,6 +33,21 @@
       <div v-if="usage" class="assistant-usage">
         {{ t('assistant.usage', { used: usage.runs, limit: usage.run_limit }) }}
       </div>
+      <div v-if="isAdmin && stats" class="assistant-stats">
+        <div class="assistant-stats-title">{{ t('assistant.statsTitle', { days: stats.window_days }) }}</div>
+        <div class="assistant-stats-row">
+          <span>{{ t('assistant.statsSessions') }} {{ stats.sessions }}</span>
+          <span>{{ t('assistant.statsRuns') }} {{ stats.runs }}</span>
+          <span>{{ t('assistant.statsFailed') }} {{ stats.failed_runs }}</span>
+        </div>
+        <div class="assistant-stats-row">
+          <span>{{ t('assistant.statsDuration') }} {{ stats.avg_run_duration_ms }}ms</span>
+          <span :class="{ 'assistant-stats-warn': stats.pending_tool_calls > 0 }">
+            {{ t('assistant.statsPending') }} {{ stats.pending_tool_calls }}
+          </span>
+          <span>{{ t('assistant.statsExpired') }} {{ stats.expired_tool_calls }}</span>
+        </div>
+      </div>
       <div v-if="loadingSessions" v-loading="true" class="assistant-loading" />
       <el-empty v-else-if="!sessions.length" :description="t('assistant.emptySessions')" />
       <ul v-else class="assistant-sessions">
@@ -145,6 +160,7 @@ import {
   listAssistantMessages,
   listAssistantSessions,
   getAssistantUsage,
+  getAssistantStats,
   listAssistantToolCalls,
   approveAssistantToolCall,
   rejectAssistantToolCall,
@@ -153,6 +169,7 @@ import {
   updateAssistantSession,
   type AssistantMessage,
   type AssistantSession,
+  type AssistantStats,
   type AssistantToolCall,
   type AssistantUsage
 } from '@/api/assistant'
@@ -166,9 +183,11 @@ const sessions = ref<AssistantSession[]>([])
 const messages = ref<AssistantMessage[]>([])
 const toolCalls = ref<AssistantToolCall[]>([])
 const canApprove = computed(() => ['maintainer', 'admin'].includes(auth.user?.role ?? ''))
+const isAdmin = computed(() => auth.user?.role === 'admin')
 const pendingToolCalls = computed(() => toolCalls.value.filter((c) => c.status === 'pending_approval'))
 const projects = ref<Project[]>([])
 const usage = ref<AssistantUsage | null>(null)
+const stats = ref<AssistantStats | null>(null)
 const activeId = ref('')
 const newProject = ref('')
 const search = ref('')
@@ -282,6 +301,19 @@ async function loadUsage() {
     usage.value = await getAssistantUsage()
   } catch {
     usage.value = null
+  }
+}
+
+// loadStats 只有 admin 能取到；403 时静默隐藏面板。
+async function loadStats() {
+  if (!isAdmin.value) {
+    stats.value = null
+    return
+  }
+  try {
+    stats.value = await getAssistantStats(7)
+  } catch {
+    stats.value = null
   }
 }
 
@@ -437,6 +469,7 @@ onMounted(() => {
   void loadProjects()
   void loadSessions()
   void loadUsage()
+  void loadStats()
 })
 </script>
 
@@ -485,6 +518,27 @@ onMounted(() => {
   margin-top: var(--space-1);
   font-size: var(--fs-body-sm);
   color: var(--text-3);
+}
+.assistant-stats {
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-body-sm);
+  color: var(--text-2);
+}
+.assistant-stats-title {
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+.assistant-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.assistant-stats-warn {
+  color: var(--warn);
+  font-weight: 600;
 }
 .assistant-shared {
   margin-left: var(--space-1);

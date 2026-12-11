@@ -78,6 +78,7 @@ declare module 'vue' {
     ResponsiveTable: typeof import('./src/components/base/ResponsiveTable.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ScanCurveChart: typeof import('./src/components/business/ScanCurveChart.vue')['default']
     SensorTrendChart: typeof import('./src/components/business/SensorTrendChart.vue')['default']
     StateBlock: typeof import('./src/components/base/StateBlock.vue')['default']
     StatusBadge: typeof import('./src/components/base/StatusBadge.vue')['default']

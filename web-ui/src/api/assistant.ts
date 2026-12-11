@@ -63,6 +63,21 @@ export type AssistantUsage = {
   run_limit: number
 }
 
+export type AssistantStats = {
+  window_days: number
+  sessions: number
+  active_sessions: number
+  project_sessions: number
+  runs: number
+  failed_runs: number
+  avg_run_duration_ms: number
+  pending_tool_calls: number
+  approved_tool_calls: number
+  rejected_tool_calls: number
+  failed_tool_calls: number
+  expired_tool_calls: number
+}
+
 export function listAssistantSessions(params: { status?: string; limit?: number; q?: string } = {}) {
   return request<{ items: AssistantSession[] }>({ url: '/assistant/sessions', params })
 }
@@ -97,6 +112,11 @@ export function startAssistantRun(id: string, content: string) {
 
 export function getAssistantUsage() {
   return request<AssistantUsage>({ url: '/assistant/usage' })
+}
+
+// getAssistantStats 仅 admin 可用；非 admin 会收到 403。
+export function getAssistantStats(days = 7) {
+  return request<AssistantStats>({ url: '/admin/assistant/stats', params: { days } })
 }
 
 export function summarizeAssistantSession(id: string) {
