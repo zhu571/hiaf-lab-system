@@ -32,6 +32,10 @@ const (
 	statusActive   = "active"
 	statusArchived = "archived"
 	maxContentLen  = 20000
+	// maxHistoryMessages 是每次发给模型的原文消息条数上限。
+	maxHistoryMessages = 12
+	// maxSummaryInjected 限制注入的会话摘要长度（字符），避免挤占上下文。
+	maxSummaryInjected = 2000
 )
 
 type Service struct {
@@ -389,6 +393,30 @@ func (s *Service) StartRunStream(ctx context.Context, userID, sessionID, content
 	return s.startRun(ctx, userID, sessionID, content, onDelta)
 }
 
+// buildHistory 组装发往模型的上下文：
+//   - 若会话已有摘要且记录了覆盖位置，摘要覆盖到的旧消息折叠为摘要，只保留其后的消息；
+//   - 原文消息最多保留最近 maxHistoryMessages 条；
+//   - 摘要按字符截断到 maxSummaryInjected。
+func buildHistory(messages []Message, summary string, summaryUpto *string) ([]Message, string) {
+	history := messages
+	if summary != "" && summaryUpto != nil && *summaryUpto != "" {
+		for i, m := range messages {
+			if m.ID == *summaryUpto {
+				history = messages[i+1:]
+				break
+			}
+		}
+	}
+	if len(history) > maxHistoryMessages {
+		history = history[len(history)-maxHistoryMessages:]
+	}
+	trimmed := strings.TrimSpace(summary)
+	if runes := []rune(trimmed); len(runes) > maxSummaryInjected {
+		trimmed = string(runes[:maxSummaryInjected])
+	}
+	return history, trimmed
+}
+
 func (s *Service) reply(ctx context.Context, history []Message, onDelta func(string) error) (string, error) {
 	if stream, ok := s.replier.(StreamingReplier); ok && onDelta != nil {
 		return stream.ReplyStream(ctx, history, onDelta)
@@ -432,13 +460,14 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	reply := "AI 运行时尚未接入，你的问题已记录；接入后会在这里回答。"
 	var meta []byte
 	if s.replier != nil {
-		history, err := s.repo.ListMessagesBySession(ctx, sessionID)
+		all, err := s.repo.ListMessagesBySession(ctx, sessionID)
 		if err != nil {
 			_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
 			return nil, err
 		}
-		if len(history) > 20 {
-			history = history[len(history)-20:]
+		history, summary := buildHistory(all, sess.Summary, sess.SummaryUpto)
+		if summary != "" {
+			ctx = WithSessionSummary(ctx, summary)
 		}
 		answer, err := s.reply(ctx, history, onDelta)
 		if err != nil {

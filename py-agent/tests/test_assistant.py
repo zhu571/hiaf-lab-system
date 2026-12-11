@@ -35,6 +35,22 @@ class ValidateAssistantReplyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_assistant_reply({"messages": [{"role": "user", "content": "x" * 4001}]})
 
+    def test_accepts_optional_session_summary(self):
+        messages = validate_assistant_reply({
+            "messages": [{"role": "user", "content": "继续上面的讨论"}],
+            "session_summary": "早前确认了烘烤温度 120 度。",
+        })
+        self.assertEqual(len(messages), 1)
+        # 缺省与空摘要都合法
+        validate_assistant_reply({"messages": [{"role": "user", "content": "hi"}], "session_summary": ""})
+
+    def test_rejects_bad_session_summary(self):
+        with self.assertRaises(ValueError):
+            validate_assistant_reply({"messages": [{"role": "user", "content": "hi"}], "session_summary": 42})
+        with self.assertRaises(ValueError):
+            validate_assistant_reply({"messages": [{"role": "user", "content": "hi"}],
+                                      "session_summary": "x" * 2001})
+
 
 class AssistantReplyStreamTest(unittest.TestCase):
     def test_streams_chunks_in_order(self):
@@ -75,6 +91,19 @@ class AssistantReplyStreamTest(unittest.TestCase):
                                                 "22222222-2222-2222-2222-222222222222", "run1")
         self.assertEqual([t.tool_info["tool_name"] for t in project_tools],
                          ["search_my_sessions", "search_project_records", "propose_log_entry"])
+
+    def test_query_carries_session_summary(self):
+        import json as _json
+
+        from tools.assistant import AssistantReplier
+
+        query = _json.loads(AssistantReplier._query(
+            [{"role": "user", "content": "继续"}], "早前结论：温度 120 度"
+        ))
+        self.assertEqual(query["session_summary"], "早前结论：温度 120 度")
+        self.assertEqual(query["messages"][0]["content"], "继续")
+        no_summary = _json.loads(AssistantReplier._query([{"role": "user", "content": "hi"}]))
+        self.assertNotIn("session_summary", no_summary)
 
     def test_extracts_litellm_chunk_content(self):
         from tools.assistant import _chunk_text

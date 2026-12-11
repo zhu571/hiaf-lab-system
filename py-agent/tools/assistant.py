@@ -36,10 +36,9 @@ class AssistantReplier:
         self.agent.tool_registry = ToolRegistry()
         self.agent.loaded_tools = {}
 
-    def reply(self, messages, user_id="", project_id="", run_id=""):
+    def reply(self, messages, user_id="", project_id="", run_id="", session_summary=""):
         """messages: [{role: user|assistant, content: str}]，返回 {answer, model}。"""
-        safe_messages = self._safe_messages(messages)
-        query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
+        query = self._query(messages, session_summary)
         result = self.agent.run(
             query,
             tools=self._tools(user_id, project_id, run_id),
@@ -53,10 +52,9 @@ class AssistantReplier:
             raise ValueError("empty assistant reply")
         return {"answer": answer[:8000], "model": MODEL}
 
-    def reply_stream(self, messages, user_id="", project_id="", run_id=""):
+    def reply_stream(self, messages, user_id="", project_id="", run_id="", session_summary=""):
         """流式版本：逐块 yield 文本；结束时校验非空并限制总长度。"""
-        safe_messages = self._safe_messages(messages)
-        query = json.dumps({"messages": safe_messages}, ensure_ascii=False)
+        query = self._query(messages, session_summary)
         stream = self.agent.run(
             query,
             tools=self._tools(user_id, project_id, run_id),
@@ -171,6 +169,16 @@ class AssistantReplier:
             return "search failed: " + type(exc).__name__
 
     @staticmethod
+    def _query(messages, session_summary=""):
+        """把消息与（可选的）会话摘要序列化成一个 JSON 查询。"""
+        payload = {"messages": AssistantReplier._safe_messages(messages)}
+        summary = str(session_summary or "").strip()
+        if summary:
+            ensure_safe(summary)
+            payload["session_summary"] = summary[:2000]
+        return json.dumps(payload, ensure_ascii=False)
+
+    @staticmethod
     def _safe_messages(messages):
         safe_messages = []
         for message in messages:
@@ -205,6 +213,13 @@ def validate_assistant_reply(data):
     messages = data.get("messages")
     if not isinstance(messages, list) or not messages or len(messages) > 20:
         raise ValueError("messages must contain 1-20 items")
+    summary = data.get("session_summary", "")
+    if summary is None:
+        summary = ""
+    if not isinstance(summary, str) or len(summary) > 2000:
+        raise ValueError("invalid session summary")
+    if summary.strip():
+        ensure_safe(summary)
     out = []
     for message in messages:
         if not isinstance(message, dict):
