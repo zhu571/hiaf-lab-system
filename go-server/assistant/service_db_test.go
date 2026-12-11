@@ -130,6 +130,29 @@ func TestDBServiceStats(t *testing.T) {
 	}
 }
 
+func TestDBServiceSummarizeSetsUpto(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeReplier{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "摘要"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	last, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "需要总结的内容")
+	if err != nil {
+		t.Fatalf("AddMessage: %v", err)
+	}
+	got, err := svc.Summarize(ctx, dbTestUserID, sess.ID)
+	if err != nil {
+		t.Fatalf("Summarize: %v", err)
+	}
+	if got.Summary == "" || got.SummaryUpto == nil || *got.SummaryUpto != last.ID {
+		t.Fatalf("summary = %q upto = %v (want %s)", got.Summary, got.SummaryUpto, last.ID)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

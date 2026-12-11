@@ -347,6 +347,8 @@ func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, e
 		return nil, err
 	}
 	sess.Summary = summary
+	upto := msgs[len(msgs)-1].ID
+	sess.SummaryUpto = &upto
 	return sess, nil
 }
 
