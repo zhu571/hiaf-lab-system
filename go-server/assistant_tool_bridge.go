@@ -127,11 +127,12 @@ type assistantTodoProvider struct {
 }
 
 func (p assistantTodoProvider) ListUserTodos(ctx context.Context, userID, date string, limit int) ([]assistant.ToolRecord, error) {
+	// todos.List 的 Status 词表是 open/done/cancelled/all（不是 pending），留空即默认 open。
 	items, err := p.todos.List(userID, todos.ListParams{
-		Date: date, Scope: todos.ScopeAll, Status: todos.StatusPending, Limit: limit,
+		Date: date, Scope: todos.ScopeAll, Limit: limit,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("assistant todo list: %w", err)
+		return nil, fmt.Errorf("%w: %v", assistant.ErrUpstream, err)
 	}
 	out := make([]assistant.ToolRecord, 0, len(items))
 	for _, item := range items {
