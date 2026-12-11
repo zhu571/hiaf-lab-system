@@ -156,12 +156,84 @@ sudo -u labscan /usr/bin/python3 /opt/lab-scan-ingest/scan_ingest.py --backfill
 - 不删库：作废错误 scan（`status=voided`），保留审计
 - 需要重跑：删除对应 state 条目或调整 `SCAN_STATE_FILE`，服务端按 hash 去重
 
-## 4. assistant tool call / 审批中断
+## 4. assistant 工具与写审批
 
-当前状态：未实现。原因：
+当前状态（2026-12-11，`#339` 已上线并验收）：
 
-- LightAgent 0.9.4 支持工具循环与 `tool_guardrails`，但没有内置“暂停-人工审批-恢复”协议；
-- 需要先确定工具清单（只读检索/写候选）、审批人、超时与审计字段；
-- 现有写动作已由 agent 候选审批链路覆盖，assistant 仍保持“无工具、无写动作”。
+- 只读工具 `search_my_sessions`、`search_project_records`：自动放行，按用户/项目 ACL 过滤；
+- 写工具只有 `propose_log_entry`：只写 `assistant_tool_calls(status=pending_approval)`，
+  不产生业务数据；
+- 人工审批：`maintainer`/`admin` 在会话内批准（按原始申请人身份调用 `logs.CreateLog`）
+  或拒绝；批准结果写 `result_digest`，重复审批返回 400；
+- 设备控制、命令执行、任意 SQL 一律不注册；其他写动作仍走 agent 候选审批链路。
 
-决策前不接工具，避免绕过候选审批和审计边界。
+验收步骤（生产，admin 会话）：
+
+```bash
+# 1) 建会话 + 一次 run（拿到 run_id）
+# 2) 内部登记待审批（SERVICE_TOKEN）
+curl -s -X POST http://127.0.0.1:8000/api/v1/assistant/tools/propose-log \
+  -H "Authorization: Bearer $(cat deploy/secrets/service_token.txt)" \
+  -H 'Content-Type: application/json' \
+  -d '{"user_id":"<admin uuid>","project_id":"<project uuid>","content":"...","run_id":"<run id>"}'
+# 3) 会话内查看/批准
+curl -s "http://127.0.0.1:8000/api/v1/assistant/sessions/<sid>/tool-calls" -H "Authorization: Bearer <jwt>"
+curl -s -X POST "http://127.0.0.1:8000/api/v1/assistant/sessions/<sid>/tool-calls/<tcid>/approve" \
+  -H "Authorization: Bearer <jwt>" -H "X-CSRF-Token: <t>" -H "Cookie: csrf_token=<t>" \
+  -H "Idempotency-Key: $(uuidgen)"
+```
+
+- 用户通道写接口需要 CSRF（cookie + header 同值）与 `Idempotency-Key`；
+- 服务令牌不能用于审批端点（会被 CSRF/鉴权链拒绝）；
+- 长期未处理的 pending 记录可批量 reject，或按 `assistant_tool_calls.status` 查询。
+
+## 5. 扫描源直挂（解除 Windows 镜像依赖，待凭据）
+
+现状：GC 扫描文件在 NAS `\\10.51.12.202\data\DJ\GC\test`。当前链路是
+Windows 计划任务（`HIAF GC Scan Mirror`，每 5 分钟）复制到 Windows 本地，
+Rocky 再通过 `gc-scan-pull.timer`（每 15 分钟，SSH 拉取）同步到
+`/srv/gc-scans/gc-scans`。Windows 关机/断网期间源数据不会更新。
+
+目标：Rocky 只读直挂 SMB 共享，删除 Windows 镜像任务与 `gc-scan-pull`。
+
+前置（阻塞项）：需要 NAS 侧只读账号或现有账号的只读凭据——目前没有，
+所以本步骤停在这里，其余步骤不受影响。
+
+凭据到位后的执行顺序：
+
+```bash
+# 1) 凭据文件（root 600，只读挂载）
+sudo install -m600 /dev/null /etc/lab-cifs.cred
+sudo tee /etc/lab-cifs.cred >/dev/null <<'EOF'
+username=<readonly-user>
+password=<password>
+domain=<domain-or-workgroup>
+EOF
+
+# 2) 试挂（先挂到临时点核对内容，再切正式路径）
+sudo mkdir -p /mnt/nas-gc-test
+sudo mount -t cifs //10.51.12.202/data/DJ/GC/test /mnt/nas-gc-test \
+  -o credentials=/etc/lab-cifs.cred,ro,vers=3.0,uid=1000,gid=1000,iocharset=utf8
+ls /mnt/nas-gc-test | head        # 应看到 gc*.txt 与 *.txt.png
+sudo umount /mnt/nas-gc-test
+
+# 3) 正式挂载点 = 现有 watcher 目录
+sudo umount /srv/gc-scans/gc-scans 2>/dev/null || true
+sudo mount -t cifs //10.51.12.202/data/DJ/GC/test /srv/gc-scans/gc-scans \
+  -o credentials=/etc/lab-cifs.cred,ro,vers=3.0,uid=1000,gid=1000,iocharset=utf8,_netdev
+# 写入 /etc/fstab（同上参数，末列 0 0），并用 systemd 生成 mount unit：
+sudo systemctl daemon-reload
+
+# 4) 停掉临时链路
+sudo systemctl disable --now gc-scan-pull.timer
+# Windows 侧停用计划任务 HIAF GC Scan Mirror
+
+# 5) 验收
+systemctl status lab-scan-ingest
+ls /srv/gc-scans/gc-scans | wc -l        # 与 NAS 实际文件数一致
+journalctl -u lab-scan-ingest -n 20      # 无 ENOENT/权限错误
+curl -s http://127.0.0.1:8000/api/v1/scans?per_page=1 -H "Authorization: Bearer <jwt>"
+```
+
+回滚：`sudo umount /srv/gc-scans/gc-scans`、恢复 `gc-scan-pull.timer` 与 Windows 计划任务；
+`scan_ingest.py` 按 hash 去重，重复扫描不会重复入库。
