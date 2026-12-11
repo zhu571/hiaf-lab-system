@@ -31,11 +31,12 @@ test.describe('命令面板', () => {
     await expect(dialog.locator('.palette-item')).toHaveCount(1)
 
     // Enter 执行当前高亮项（过滤后首项）→ 跳转 /sensors，面板关闭
+    await expect(input).toBeFocused()
     await page.keyboard.press('Enter')
-    await page.waitForURL((url) => url.pathname === '/sensors')
     await expect(dialog).toBeHidden()
+    await page.waitForURL((url) => url.pathname === '/sensors')
     // 等目标页渲染完再唤起，避免路由切换期的 keydown 被吞（曾出现偶发 flaky）
-    await expect(page.locator('.sensors-view, .page-header, .sensors-page').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: '传感器' })).toBeVisible()
 
     // 再次 Ctrl+K 唤起，Esc 关闭（el-dialog close-on-press-escape 既有行为）
     await page.keyboard.press('Control+k')
