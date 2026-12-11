@@ -110,6 +110,26 @@ func TestDBServiceSessionLifecycle(t *testing.T) {
 	}
 }
 
+func TestDBServiceStats(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	ctx := context.Background()
+
+	if _, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "统计"}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	st, err := svc.Stats(ctx, "admin", 7)
+	if err != nil {
+		t.Fatalf("Stats: %v", err)
+	}
+	if st.WindowDays != 7 || st.Sessions < 1 || st.ActiveSessions < 1 {
+		t.Fatalf("unexpected stats: %+v", st)
+	}
+	if _, err := svc.Stats(ctx, "member", 7); err != ErrForbidden {
+		t.Fatalf("member Stats err = %v", err)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/zhu571/hiaf-lab-system/go-server/auth"
 )
@@ -347,6 +348,22 @@ func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, e
 	}
 	sess.Summary = summary
 	return sess, nil
+}
+
+// Stats 返回管理员可见的助手健康度汇总；days 为统计窗口（1..90 天，缺省 7）。
+func (s *Service) Stats(ctx context.Context, role string, days int) (Stats, error) {
+	if role != auth.RoleAdmin {
+		return Stats{}, ErrForbidden
+	}
+	if days <= 0 || days > 90 {
+		days = 7
+	}
+	st, err := s.repo.Stats(ctx, time.Now().AddDate(0, 0, -days))
+	if err != nil {
+		return Stats{}, err
+	}
+	st.WindowDays = days
+	return st, nil
 }
 
 // Export 生成 Markdown 会话记录（只读）。

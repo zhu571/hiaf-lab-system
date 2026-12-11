@@ -35,6 +35,7 @@ type serviceAPI interface {
 	ToolCalls(ctx context.Context, userID, sessionID string) ([]ToolCall, error)
 	ApproveToolCall(ctx context.Context, approverID, role, sessionID, toolID string) (*ToolCall, error)
 	RejectToolCall(ctx context.Context, approverID, role, sessionID, toolID string) error
+	Stats(ctx context.Context, role string, days int) (Stats, error)
 }
 
 type Handler struct {
@@ -151,6 +152,18 @@ func (h *Handler) Usage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	common.WriteSuccess(w, r, usage)
+}
+
+// Stats 返回管理员视角的助手汇总（窗口内会话/run/工具审批计数）。
+func (h *Handler) Stats(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	st, err := h.svc.Stats(r.Context(), claims.Role, days)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, st)
 }
 
 func (h *Handler) Export(w http.ResponseWriter, r *http.Request) {

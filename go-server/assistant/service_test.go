@@ -43,6 +43,15 @@ func TestAddMessageRejectsEmpty(t *testing.T) {
 	}
 }
 
+func TestStatsRequiresAdmin(t *testing.T) {
+	svc := NewService(nil)
+	for _, role := range []string{"member", "maintainer", ""} {
+		if _, err := svc.Stats(context.Background(), role, 7); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("role %q err = %v, want ErrForbidden", role, err)
+		}
+	}
+}
+
 func TestTruncateTitle(t *testing.T) {
 	long := ""
 	for i := 0; i < 50; i++ {
