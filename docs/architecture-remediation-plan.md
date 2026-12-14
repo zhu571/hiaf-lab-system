@@ -794,6 +794,11 @@ def _client(self):
 > AR-17 已落地（迁移 051 + `ReconcileStaleCandidates` + 5 分钟 reconciler + 告警）；
 > AR-18 已落地（AGENTS 31 视图/51 迁移 + `scripts/check-doc-stats.sh` CI 校验）；
 > AR-16 审计完成：依赖为 LightAgent 强制/传递依赖，**不裁剪**，见 `py-agent/requirements.txt` 头部说明。
+>
+> 补充状态（2026-12-14）：AR-06 异地副本**暂缓**（未指定落点）；本地每日 03:00 `pg_dump`
+> 保留 14 天继续运行，`restore-check.sh` 可用于恢复演练。差距与后续接法见
+> `docs/maintenance-strategy.md` §5.5 现状说明。
+> AR-17 reconciler 启动时会打 `agent candidate reconciler enabled`（interval），生产已确认在跑。
 
 ---
 

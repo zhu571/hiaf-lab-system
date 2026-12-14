@@ -310,6 +310,15 @@ migrations/
 
 ### 5.5 备份规范
 
+> 现状与差距（2026-12-14 核对）：
+> - 实际运行：`lab-backup.timer` 每日 03:00 执行 `pg_dump -Fc` 到 `/opt/lab-backups`，保留 14 天；
+>   发布前另有 `.hermes/backups` 的 preupdate dump。当前**没有**每周/每月分层、没有加密、
+>   **没有异地副本**。
+> - 异地副本：2026-12-14 决定暂缓，等指定落点（VPS/另一台机器/对象存储）再接
+>   `deploy/scripts/backup.sh` 的 `RCLONE_REMOTE`。在此之前只有单机副本，磁盘故障会同时
+>   丢失业务库与本地备份。
+> - 恢复演练：`deploy/scripts/restore-check.sh` 可用（恢复到临时库校验表数、迁移版本、关键行）。
+
 生产数据库备份要求：
 
 - 每日自动备份一次，保留 30 天。
