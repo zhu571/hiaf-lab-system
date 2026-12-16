@@ -44,6 +44,7 @@
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
 - 附件、引用、分享链接
 - 管理员审计页面里的单条详情/跳转（当前列表已可见会话/用户短 ID 与参数摘要）
+- `assistant_usage.tool_calls` 未累加（`/usage` 返回恒 0；按 run 的调用明细在 `assistant_tool_calls`）
 
 ## 2. 数据表
 
@@ -158,6 +159,13 @@
 5. **管理员审计弹窗（#362，生产 `d1b3c1c`）**：`GET /admin/assistant/tool-calls?days=30&status=rejected`
    返回跨会话记录且带 `session_id`；maintainer 403；前端测试覆盖 admin 打开弹窗/请求参数与 member 无入口；
    生产页面已提供新静态 `index-CMdjmat1.js`。
+6. **工具调用审计补全 + 配额配置 + 真实 LLM 工具循环（#364/#365/#366，生产 `262bf3f`）**：
+   - 容器内 `ASSISTANT_DAILY_RUN_LIMIT=100`、`ASSISTANT_PENDING_TTL_DAYS=14` 已透传；
+   - 真实对话「查看今天的待办」→ 模型调用 `list_my_todos`，`assistant_tool_calls` 记录
+     `list_my_todos|success|2ms|request_id`，回答列出真实待办（run in/out=2403/229）；
+   - 项目会话「搜索实验批次」→ `search_project_records` 两轮均 `success`，回答如实说没有；
+   - 私聊「搜索历史会话」→ `search_my_sessions` 两次均 `success`，回答给出空结果说明；
+   - 当日 usage：`runs=5, input_tokens=9010, output_tokens=580, run_limit=100`（token 随各轮累计）。
 
 ## 5. 回复链路
 
