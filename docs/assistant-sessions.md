@@ -171,6 +171,15 @@
    - 项目会话「搜索实验批次」→ `search_project_records` 两轮均 `success`，回答如实说没有；
    - 私聊「搜索历史会话」→ `search_my_sessions` 两次均 `success`，回答给出空结果说明；
    - 当日 usage：`runs=5, input_tokens=9010, output_tokens=580, run_limit=100`（token 随各轮累计）。
+7. **工具调用计数 + 停止生成（#368/#369，生产 `14bc654`）**：
+   - `/usage` 的 `tool_calls` 从 0 → 1：一次真实对话调用 `list_my_todos` 后当日计数 +1；
+   - 流式长回答中途 `POST /sessions/{id}/runs/{runID}/cancel` 返回 200，SSE 序列
+     `start → run → delta×N → result → done`（无 error）；`result.run.status=cancelled`，
+     `messages` 保留 user + 部分 assistant 回答；
+   - DB：`assistant_runs.status=cancelled`、`error=cancelled by user`，assistant 消息
+     `content_json={"cancelled":true}`；重复取消 400；测试会话已归档；
+   - 已知：**中途取消的 run token 记 0**（流被中断，provider 的 usage 来不及回传）；
+     需要计费精确可在后续用 provider 侧账单核对。
 
 ## 5. 回复链路
 
