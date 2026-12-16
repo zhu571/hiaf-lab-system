@@ -149,6 +149,12 @@
    `POST /tools/project-search` 返回 `kinds=['run']`，标题/状态/摘要正确 → 删除 run 200。
 3. **管理员跨用户工具调用审计（#359）**：`GET /api/v1/admin/assistant/tool-calls?days=30` 返回
    跨用户/跨会话记录（含 `session_id`、`user_id`、`status`）；maintainer 令牌 → 403。
+4. **token 用量回传（#361，生产 `7b57668`）**：非流式 run 返回 `input_tokens=725/output_tokens=1`，
+   流式 run 返回 `754/1` 且收到 `delta`；`GET /usage` 当日 `runs=2, input_tokens=1479, output_tokens=2`；
+   `stats?days=1` 的 token 合计一致；py-agent 内直接调用 `reply_stream` 实测 usage 非空（`343/1`）。
+5. **管理员审计弹窗（#362，生产 `d1b3c1c`）**：`GET /admin/assistant/tool-calls?days=30&status=rejected`
+   返回跨会话记录且带 `session_id`；maintainer 403；前端测试覆盖 admin 打开弹窗/请求参数与 member 无入口；
+   生产页面已提供新静态 `index-CMdjmat1.js`。
 
 ## 5. 回复链路
 
