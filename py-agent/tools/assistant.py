@@ -98,7 +98,7 @@ class AssistantReplier:
             ensure_safe(query)
             return AssistantReplier._api_post(
                 "/api/v1/assistant/tools/search-sessions",
-                {"user_id": user_id, "query": query[:200], "limit": 5},
+                {"user_id": user_id, "query": query[:200], "limit": 5, "run_id": run_id},
             )
 
         search_my_sessions.tool_info = {
@@ -117,7 +117,7 @@ class AssistantReplier:
             ensure_safe(str(date))
             return AssistantReplier._api_post(
                 "/api/v1/assistant/tools/my-todos",
-                {"user_id": user_id, "date": str(date)[:10], "limit": 10},
+                {"user_id": user_id, "date": str(date)[:10], "limit": 10, "run_id": run_id},
             )
 
         list_my_todos.tool_info = {

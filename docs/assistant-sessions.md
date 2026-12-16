@@ -20,7 +20,9 @@
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描/实验批次，模块 ACL）
-- 工具调用写入 `assistant_tool_calls`（run_id/seq/status/duration/request_id）
+- 工具调用写入 `assistant_tool_calls`（run_id/seq/status/duration/request_id）：
+  `search_my_sessions`、`list_my_todos`、`search_project_records` 带 `run_id` 由 Go 侧记录
+  success/failed 与结果摘要（之前遗漏，已补齐）；`propose_log_entry` 记录 pending_approval
 - 写工具 `propose_log_entry`：只登记 `pending_approval`，不写业务数据
 - 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
   身份调用 `logs.CreateLog`，并回填 `result_digest`
@@ -116,7 +118,8 @@
   - 服务令牌调用审批端点会被 CSRF/鉴权链拒绝（403），审批只能由人通过 JWT 完成；
 - Go 内部端点仅接受 SERVICE_TOKEN，并按用户/项目成员校验；
 - 用户 ID 和项目 ID 由 Go 服务端上下文传给 py-agent，模型不能伪造；
-- 工具调用写 `assistant_tool_calls`，可回溯 run/参数摘要/结果摘要/request_id；
+- 工具调用写 `assistant_tool_calls`，可回溯 run/参数摘要/结果摘要/request_id
+  （`search_my_sessions`/`list_my_todos`/`search_project_records`/`propose_log_entry` 全部记录）；
 - 设备控制、命令执行、任意 SQL 一律不注册；模型只能提示走候选审批。
 
 ### 生产验收（2026-12-11）
@@ -186,6 +189,7 @@ py-agent 侧 `tools/assistant.py`：
   （每轮 finish_reason 处取最后一次快照；仅尾块带 usage 的 provider 在尾块结算）；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
+- 四个工具的内部请求都带 `run_id`（由服务端上下文传给 py-agent，模型不能伪造），Go 端据此写审计行；
 - 项目会话额外注册 `search_project_records`（只读，覆盖日志/Issue/经验/扫描/实验批次）与 `propose_log_entry`（待审批）；
 - 写工具不直接写数据，模型要求写操作时提示走人工审批；
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
@@ -263,6 +267,8 @@ SELECT status, count(*) FROM assistant_tool_calls GROUP BY status;
 -- 立即过期超过 14 天的待审批
 UPDATE assistant_tool_calls SET status = 'expired'
  WHERE status = 'pending_approval' AND created_at < now() - interval '14 days';
-```- 部署写工具审批后需重建 `server` 与 `py-agent-interpret` 两个镜像
+```
+
+- 部署写工具审批后需重建 `server` 与 `py-agent-interpret` 两个镜像
   （Go 端点 + Python 工具注册都变了），compose 仍用
   `deploy/docker-compose.yml` + `docker-compose.lab-app.yml` + `docker-compose.host-update.yml` 三文件。
