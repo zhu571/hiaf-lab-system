@@ -15,6 +15,15 @@ export default {
     summarizeFailed: 'Failed to summarize',
     summaryLabel: 'Summary',
     pendingTools: 'Pending tool calls',
+    toolCallsTitle: 'Tool calls',
+    toolStatus: {
+      pending: 'Pending',
+      approved: 'Approved',
+      rejected: 'Rejected',
+      failed: 'Failed',
+      expired: 'Expired',
+      unknown: 'Unknown'
+    },
     approve: 'Approve',
     reject: 'Reject',
     toolActionFailed: 'Tool approval failed',

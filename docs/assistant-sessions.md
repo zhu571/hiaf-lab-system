@@ -25,6 +25,8 @@
 - 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
   身份调用 `logs.CreateLog`，并回填 `result_digest`
 - 前端待审批面板：显示工具名/参数/状态，批准与拒绝按钮仅对 maintainer/admin 显示
+- 工具调用状态对所有可读会话的成员可见（只读；只有 maintainer/admin 在待审批项上有按钮）
+- 待审批写工具登记成功后向告警中心报一条 `info`（source=agent），避免提议长期无人处理
 - 待审批超期治理：超过 `ASSISTANT_PENDING_TTL_DAYS`（默认 14 天）仍未审批的工具置
   `status=expired`，不会被执行
 
@@ -32,8 +34,7 @@
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
 - 附件、引用、分享链接
-- 管理员跨用户审计视图（审计链已有请求级记录）
-- 非审批人对工具调用状态的可见性（当前仅 maintainer/admin 加载并展示待审批面板）
+- 管理员跨用户审计接口（当前工具调用只能按会话查；审计链已有请求级记录）
 - token 用量回传（`assistant_runs.input_tokens/output_tokens` 目前恒为 0）
 
 ## 2. 数据表
@@ -176,6 +177,8 @@ py-agent 侧 `tools/assistant.py`：
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
 - 提问走 `/runs/stream`，逐字渲染助手回复。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期）。
+- 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
+  maintainer/admin 的待审批项显示，其他成员只读可见。
 
 ## 8. 测试
 

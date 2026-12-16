@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import AssistantView from '@/views/AssistantView.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
-import type { AssistantMessage, AssistantRunResult, AssistantSession } from '@/api/assistant'
+import type { AssistantMessage, AssistantRunResult, AssistantSession, AssistantToolCall } from '@/api/assistant'
 
 vi.mock('@/api/assistant', () => ({
   listAssistantSessions: vi.fn(),
@@ -14,6 +14,9 @@ vi.mock('@/api/assistant', () => ({
   listAssistantMessages: vi.fn(),
   getAssistantUsage: vi.fn(),
   getAssistantStats: vi.fn(),
+  listAssistantToolCalls: vi.fn(),
+  approveAssistantToolCall: vi.fn(),
+  rejectAssistantToolCall: vi.fn(),
   startAssistantRunStream: vi.fn(),
   summarizeAssistantSession: vi.fn(),
   exportAssistantSession: vi.fn()
@@ -28,6 +31,7 @@ import {
   listAssistantMessages,
   getAssistantUsage,
   getAssistantStats,
+  listAssistantToolCalls,
   startAssistantRunStream
 } from '@/api/assistant'
 
@@ -83,6 +87,7 @@ beforeEach(() => {
   vi.mocked(listAssistantMessages).mockReset()
   vi.mocked(getAssistantUsage).mockReset()
   vi.mocked(startAssistantRunStream).mockReset()
+  vi.mocked(listAssistantToolCalls).mockReset()
 })
 
 afterEach(() => {
@@ -188,6 +193,40 @@ describe('AssistantView', () => {
     expect(adminWrapper.text()).toContain('已过期 4')
     expect(adminWrapper.text()).toContain('6400ms')
     expect(adminWrapper.find('.assistant-stats-warn').exists()).toBe(true)
+  })
+
+  it('member 能看到工具调用状态但没有批准按钮，admin 有批准按钮', async () => {
+    const toolCall: AssistantToolCall = {
+      id: 'tc_01',
+      run_id: 'run_01',
+      seq: 1,
+      tool_name: 'propose_log_entry',
+      params: JSON.stringify({ content: '记录烘烤温度 120 度', project_id: 'p1' }),
+      status: 'pending_approval',
+      duration_ms: 0,
+      created_at: '2026-12-01T10:00:00+08:00'
+    }
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [toolCall] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+
+    const memberWrapper = await mountView('member')
+    expect(listAssistantToolCalls).toHaveBeenCalledWith('sess_01')
+    expect(memberWrapper.text()).toContain('工具调用')
+    expect(memberWrapper.text()).toContain('记录烘烤温度 120 度')
+    expect(memberWrapper.text()).toContain('待审批')
+    expect(memberWrapper.text()).not.toContain('批准')
+
+    const adminWrapper = await mountView('admin')
+    expect(adminWrapper.text()).toContain('批准')
   })
 
   it('展示已保存摘要', async () => {

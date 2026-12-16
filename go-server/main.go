@@ -98,6 +98,10 @@ func main() {
 		experiences: experiencesSvc, scans: storage.scansSvc,
 	})
 	assistantSvc.SetToolWriter(assistantToolWriter{auth: authSvc, logs: logsSvc})
+	assistantSvc.SetAlertReporter(func(title, detail string) error {
+		_, err := alertSvc.Report(context.Background(), "info", "agent", title, detail)
+		return err
+	})
 	agentSvc.SetExecutor(candidateExecutor{issues: issuesSvc, experiences: experiencesSvc})
 	// trace 端点（C8）的三个只读注入：日报当前值（logs）、审计行（audit）、
 	// 执行产物反查（issues/experiences）——agent 模块不跨模块读表。

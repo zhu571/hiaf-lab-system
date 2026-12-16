@@ -103,16 +103,20 @@
         <p v-if="activeSession.summary" class="assistant-summary">
           {{ t('assistant.summaryLabel') }}：{{ activeSession.summary }}
         </p>
-        <div v-if="canApprove && pendingToolCalls.length" class="assistant-toolcalls">
-          <strong>{{ t('assistant.pendingTools') }}</strong>
-          <div v-for="tc in pendingToolCalls" :key="tc.id" class="assistant-toolcall">
-            <span>{{ tc.tool_name }}</span>
-            <el-button size="small" type="primary" @click="approveTool(tc.id)">
-              {{ t('assistant.approve') }}
-            </el-button>
-            <el-button size="small" @click="rejectTool(tc.id)">
-              {{ t('assistant.reject') }}
-            </el-button>
+        <div v-if="toolCalls.length" class="assistant-toolcalls">
+          <strong>{{ t('assistant.toolCallsTitle') }}</strong>
+          <div v-for="tc in toolCalls" :key="tc.id" class="assistant-toolcall">
+            <span class="assistant-toolcall-name">{{ tc.tool_name }}</span>
+            <span class="assistant-toolcall-params" :title="tc.params">{{ toolCallSummary(tc) }}</span>
+            <span :class="['assistant-toolcall-status', tc.status]">{{ toolStatusLabel(tc.status) }}</span>
+            <template v-if="canApprove && tc.status === 'pending_approval'">
+              <el-button size="small" type="primary" @click="approveTool(tc.id)">
+                {{ t('assistant.approve') }}
+              </el-button>
+              <el-button size="small" @click="rejectTool(tc.id)">
+                {{ t('assistant.reject') }}
+              </el-button>
+            </template>
           </div>
         </div>
         <div v-if="loadingMessages" v-loading="true" class="assistant-messages-loading" />
@@ -184,10 +188,16 @@ const messages = ref<AssistantMessage[]>([])
 const toolCalls = ref<AssistantToolCall[]>([])
 const canApprove = computed(() => ['maintainer', 'admin'].includes(auth.user?.role ?? ''))
 const isAdmin = computed(() => auth.user?.role === 'admin')
-const pendingToolCalls = computed(() => toolCalls.value.filter((c) => c.status === 'pending_approval'))
 const projects = ref<Project[]>([])
 const usage = ref<AssistantUsage | null>(null)
 const stats = ref<AssistantStats | null>(null)
+const toolStatusKeys: Record<string, string> = {
+  pending_approval: 'assistant.toolStatus.pending',
+  approved: 'assistant.toolStatus.approved',
+  rejected: 'assistant.toolStatus.rejected',
+  failed: 'assistant.toolStatus.failed',
+  expired: 'assistant.toolStatus.expired'
+}
 const activeId = ref('')
 const newProject = ref('')
 const search = ref('')
@@ -225,6 +235,21 @@ function messageText(m: AssistantMessage) {
   return m.content_json?.placeholder ? t('assistant.runtimeReply') : m.content
 }
 
+function toolStatusLabel(status: string) {
+  return t(toolStatusKeys[status] ?? 'assistant.toolStatus.unknown')
+}
+
+function toolCallSummary(tc: AssistantToolCall) {
+  try {
+    const parsed = JSON.parse(tc.params) as Record<string, unknown>
+    const content = typeof parsed.content === 'string' ? parsed.content : ''
+    if (content) return content.length > 60 ? `${content.slice(0, 60)}…` : content
+  } catch {
+    // 参数字符串不是 JSON 时直接显示原文
+  }
+  return tc.params.length > 60 ? `${tc.params.slice(0, 60)}…` : tc.params
+}
+
 async function loadSessions() {
   loadingSessions.value = true
   try {
@@ -258,7 +283,7 @@ async function loadMessages() {
 }
 
 async function loadToolCalls() {
-  if (!activeId.value || !canApprove.value) {
+  if (!activeId.value) {
     toolCalls.value = []
     return
   }
@@ -574,6 +599,28 @@ onMounted(() => {
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-1);
+  flex-wrap: wrap;
+}
+.assistant-toolcall-params {
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistant-toolcall-status {
+  color: var(--text-2);
+}
+.assistant-toolcall-status.pending_approval {
+  color: var(--warn);
+}
+.assistant-toolcall-status.approved {
+  color: var(--ok);
+}
+.assistant-toolcall-status.rejected,
+.assistant-toolcall-status.failed {
+  color: var(--danger);
 }
 .assistant-loading,
 .assistant-messages-loading {

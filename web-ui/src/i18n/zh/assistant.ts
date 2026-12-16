@@ -15,6 +15,15 @@ export default {
     summarizeFailed: '生成摘要失败',
     summaryLabel: '摘要',
     pendingTools: '待审批工具调用',
+    toolCallsTitle: '工具调用',
+    toolStatus: {
+      pending: '待审批',
+      approved: '已批准',
+      rejected: '已拒绝',
+      failed: '执行失败',
+      expired: '已过期',
+      unknown: '未知状态'
+    },
     approve: '批准',
     reject: '拒绝',
     toolActionFailed: '工具审批失败',
