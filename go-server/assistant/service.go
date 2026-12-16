@@ -33,6 +33,9 @@ const defaultDailyRuns = 100
 // defaultPendingTTL 是待审批写工具的默认保留期；超期置 expired（不执行写操作）。
 const defaultPendingTTL = 14 * 24 * time.Hour
 
+// defaultAutoSummaryMessages 是自动摘要触发阈值（未配置时）。
+const defaultAutoSummaryMessages = 24
+
 // ProjectAccessChecker 由 main 注入，assistant 不直接读项目表。
 type ProjectAccessChecker interface {
 	CanReadProject(ctx context.Context, userID, projectID string) (bool, error)
@@ -58,6 +61,10 @@ type Service struct {
 	alertFn  func(title, detail string) error
 	// dailyRunLimit 每日每用户 run 上限；0 表示用 defaultDailyRuns。
 	dailyRunLimit int
+	// autoSummary 控制 run 结束后是否后台自动生成/更新会话摘要；默认关闭，由 main 注入。
+	autoSummary         bool
+	autoSummaryMessages int
+	summaryMu           sync.Mutex
 
 	// running 保存进行中的 run 取消句柄（单实例内存态；多副本时取消只在命中的实例生效）。
 	runMu   sync.Mutex
@@ -109,6 +116,14 @@ func (s *Service) SetAlertReporter(fn func(title, detail string) error) { s.aler
 func (s *Service) SetDailyRunLimit(limit int) {
 	if limit > 0 {
 		s.dailyRunLimit = limit
+	}
+}
+
+// SetAutoSummary 由 main 注入自动摘要开关与触发阈值（消息数，<=0 用默认 24）。
+func (s *Service) SetAutoSummary(enabled bool, minMessages int) {
+	s.autoSummary = enabled
+	if minMessages > 0 {
+		s.autoSummaryMessages = minMessages
 	}
 }
 
@@ -419,6 +434,14 @@ func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, e
 	if len(msgs) == 0 {
 		return nil, ErrInvalid
 	}
+	if err := s.summarizeMessages(ctx, sess, msgs); err != nil {
+		return nil, err
+	}
+	return sess, nil
+}
+
+// summarizeMessages 用最近最多 40 条消息生成摘要并写回（调用方负责权限与并发控制）。
+func (s *Service) summarizeMessages(ctx context.Context, sess *Session, msgs []Message) error {
 	if len(msgs) > 40 {
 		msgs = msgs[len(msgs)-40:]
 	}
@@ -429,15 +452,64 @@ func (s *Service) Summarize(ctx context.Context, userID, id string) (*Session, e
 	prompt := "请用不超过 200 字总结以下对话，保留关键结论、数据要点和待办事项：\n\n" + transcript.String()
 	summary, err := s.replier.Reply(ctx, []Message{{Role: "user", Content: prompt}})
 	if err != nil {
-		return nil, ErrUpstream
+		return ErrUpstream
 	}
-	if err := s.repo.UpdateSummary(ctx, id, summary, msgs[len(msgs)-1].ID); err != nil {
-		return nil, err
+	if err := s.repo.UpdateSummary(ctx, sess.ID, summary, msgs[len(msgs)-1].ID); err != nil {
+		return err
 	}
 	sess.Summary = summary
 	upto := msgs[len(msgs)-1].ID
 	sess.SummaryUpto = &upto
-	return sess, nil
+	return nil
+}
+
+// AutoSummarizeIfNeeded 供 run 结束后的后台任务调用：未被上次摘要覆盖的新消息数达到阈值时
+// 生成/更新摘要。默认关闭（由 main 通过 SetAutoSummary 打开）。同一时刻全服务串行一次，
+// 避免并发重复请求 LLM；返回是否实际更新了摘要。
+func (s *Service) AutoSummarizeIfNeeded(ctx context.Context, sessionID string) (bool, error) {
+	if !s.autoSummary || s.replier == nil {
+		return false, nil
+	}
+	s.summaryMu.Lock()
+	defer s.summaryMu.Unlock()
+	threshold := s.autoSummaryMessages
+	if threshold <= 0 {
+		threshold = defaultAutoSummaryMessages
+	}
+	sess, err := s.repo.GetSessionAny(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	if sess == nil {
+		return false, nil
+	}
+	msgs, err := s.repo.ListMessagesBySession(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	pending := len(msgs)
+	if sess.SummaryUpto != nil && *sess.SummaryUpto != "" {
+		found := false
+		for i, m := range msgs {
+			if m.ID == *sess.SummaryUpto {
+				pending = len(msgs) - i - 1
+				found = true
+				break
+			}
+		}
+		if !found {
+			pending = len(msgs)
+		}
+	}
+	if pending < threshold {
+		return false, nil
+	}
+	ctx = WithUserID(ctx, sess.UserID)
+	if err := s.summarizeMessages(ctx, sess, msgs); err != nil {
+		return false, err
+	}
+	slog.Info("assistant session auto-summarized", "session_id", sessionID, "pending_messages", pending)
+	return true, nil
 }
 
 // ExpirePendingToolCalls 把超过 ttl 的待审批工具标记为 expired（不执行任何写操作）。
@@ -726,6 +798,16 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	finished := assistantMsg.CreatedAt
 	run.Status = "done"
 	run.FinishedAt = &finished
+	if s.autoSummary {
+		// 后台生成/更新摘要，不阻塞本次回复；失败只记日志。
+		go func() {
+			actx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+			defer cancel()
+			if _, err := s.AutoSummarizeIfNeeded(actx, sessionID); err != nil {
+				slog.Warn("assistant auto summary failed", "session_id", sessionID, "error", err)
+			}
+		}()
+	}
 	return &RunResult{Run: *run, Messages: []Message{*userMsg, *assistantMsg}}, nil
 }
 

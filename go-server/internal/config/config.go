@@ -77,6 +77,10 @@ type Scheduler struct {
 	AssistantPendingTTLDays int
 	// AssistantDailyRunLimit 是 assistant 每用户每日 run 配额（默认 100）。
 	AssistantDailyRunLimit int
+	// AssistantAutoSummary 控制 run 结束后是否后台自动生成/更新会话摘要。
+	AssistantAutoSummary bool
+	// AssistantAutoSummaryMessages 是自动摘要触发阈值（消息数，默认 24）。
+	AssistantAutoSummaryMessages int
 }
 
 // Features 是渐进式改造的开关：默认开启新行为，保留 false 回滚路径。
@@ -157,6 +161,17 @@ func Load() (*Config, error) {
 	if assistantDailyLimit < 1 || assistantDailyLimit > 10000 {
 		return nil, fmt.Errorf("config: ASSISTANT_DAILY_RUN_LIMIT invalid (%d)", assistantDailyLimit)
 	}
+	assistantAutoSummary, err := envBool("ASSISTANT_AUTO_SUMMARY", true)
+	if err != nil {
+		return nil, fmt.Errorf("config: ASSISTANT_AUTO_SUMMARY: %w", err)
+	}
+	assistantAutoSummaryMsgs, err := envInt("ASSISTANT_AUTO_SUMMARY_MESSAGES", 24)
+	if err != nil {
+		return nil, fmt.Errorf("config: ASSISTANT_AUTO_SUMMARY_MESSAGES: %w", err)
+	}
+	if assistantAutoSummaryMsgs < 8 || assistantAutoSummaryMsgs > 200 {
+		return nil, fmt.Errorf("config: ASSISTANT_AUTO_SUMMARY_MESSAGES invalid (%d)", assistantAutoSummaryMsgs)
+	}
 
 	selfBase := env("SELF_BASE_URL", "http://127.0.0.1:"+port)
 
@@ -200,11 +215,13 @@ func Load() (*Config, error) {
 			Keysight33210AAddr: env("KEYSIGHT_33210A_ADDR", ""),
 		},
 		Scheduler: Scheduler{
-			TodosEnabled:            todosEnabled,
-			WeeklyEnabled:           weeklyEnabled,
-			WeeklyAuthorID:          env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
-			AssistantPendingTTLDays: assistantPendingTTL,
-			AssistantDailyRunLimit:  assistantDailyLimit,
+			TodosEnabled:                 todosEnabled,
+			WeeklyEnabled:                weeklyEnabled,
+			WeeklyAuthorID:               env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
+			AssistantPendingTTLDays:      assistantPendingTTL,
+			AssistantDailyRunLimit:       assistantDailyLimit,
+			AssistantAutoSummary:         assistantAutoSummary,
+			AssistantAutoSummaryMessages: assistantAutoSummaryMsgs,
 		},
 		Features: Features{
 			IdempotencyV2:        idempotencyV2,

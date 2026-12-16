@@ -20,6 +20,10 @@
   由发起人或 maintainer/admin 取消；run 置 `cancelled`，已生成的部分回答保存
   （`content_json.cancelled=true`），已消耗 token 照常回填
 - 会话摘要生成与持久化
+- **自动摘要**：run 成功后后台检查，未被上次摘要覆盖的新消息数达到
+  `ASSISTANT_AUTO_SUMMARY_MESSAGES`（默认 24）时自动生成/更新摘要
+  （`ASSISTANT_AUTO_SUMMARY` 默认 true 可关）；全服务串行、失败只记日志、不阻塞回复；
+  手动「生成摘要」按钮保留
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描/实验批次，模块 ACL）
@@ -203,6 +207,9 @@ POST /sessions/{id}/runs
   run 上下文取消 → run 置 `cancelled`，已收到的部分回答作为 assistant 消息保存并带
   `content_json.cancelled=true`，已消耗 token 回填；handler 仍发 `result` 事件（不当作错误），
   客户端据此收敛界面；取消仅对进行中的 run 有效，重复取消返回 400。
+- run 成功后若开启自动摘要（`ASSISTANT_AUTO_SUMMARY`），后台 goroutine 以 90s 超时执行
+  `AutoSummarizeIfNeeded`：按摘要覆盖位置计算未覆盖消息数，达到阈值即复用 `summarizeMessages`
+  更新 `summary/summary_upto`；不阻塞回复，失败仅记 warn。
 
 py-agent 侧 `tools/assistant.py`：
 
@@ -249,7 +256,8 @@ py-agent 侧 `tools/assistant.py`：
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、运行取消
-  （CancelRun 权限/部分回答保存/SSE result 而非 error）。
+  （CancelRun 权限/部分回答保存/SSE result 而非 error）、自动摘要（阈值/无新消息不重复/
+  关闭不调用 LLM）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
 - 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板与 admin 健康度面板）；
@@ -289,8 +297,9 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - 回滚：先停前端入口，再按迁移 down；`assistant_*` 表可整体删除。
 - 用量表按日增长，后续可加 180 天清理任务。
 - 若 py-agent 不可用：assistant 返回 502，其他业务不受影响。
-- 配额与超期配置：`ASSISTANT_DAILY_RUN_LIMIT`（默认 100，1..10000）、
-  `ASSISTANT_PENDING_TTL_DAYS`（默认 14，1..365）；改环境变量后重建/重启 `server` 生效。
+- 配额与超期/摘要配置：`ASSISTANT_DAILY_RUN_LIMIT`（默认 100，1..10000）、
+  `ASSISTANT_PENDING_TTL_DAYS`（默认 14，1..365）、`ASSISTANT_AUTO_SUMMARY`（默认 true）、
+  `ASSISTANT_AUTO_SUMMARY_MESSAGES`（默认 24，8..200）；改环境变量后重建/重启 `server` 生效。
 - 待审批记录超期自动置 `expired`（`ASSISTANT_PENDING_TTL_DAYS`，默认 14 天；启动即清理一次、
   之后每 6 小时一次）。需要提前处理可手工执行：
 
