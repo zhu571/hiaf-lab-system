@@ -28,6 +28,10 @@
   经 `sessionStorage` 一次性传草稿到 `/assistant`；助手页挂载时消费后自动新建
   「引用：日志 xxxxxxxx」/「引用：Issue xxxxxxxx」会话并预填输入框（文本截断到 6000 字，
   取走即清，不会误发）
+- **只读分享链接**：可读会话的用户可生成 `/share/<token>` 公开只读页（1/7/30 天，最长 90 天）；
+  token 为 32 字节随机数，库里只存 SHA-256 哈希、明文仅创建时返回一次；可撤销；
+  分享页仅展示标题、摘要与 user/assistant 正文（不含用户 ID、工具调用、原始会话 ID），
+  过期/撤销/会话归档统一 404
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描/实验批次，模块 ACL）
@@ -56,7 +60,7 @@
 未实现（后续）：
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
-- 附件、会话内引用与分享链接（跨页「问 AI」引用已实现：日志/Issue → 助手草稿）
+- 附件、会话内引用（跨页「问 AI」引用与只读分享链接已实现）
 - 管理员审计弹窗的跨用户会话跳转（详情展开已可看完整字段；私有会话仍不可跨用户读取）
 
 ## 2. 数据表
@@ -70,6 +74,7 @@
 | `assistant_messages` | user/assistant/tool 消息；`user_id` 记录发送者 |
 | `assistant_tool_calls` | 工具调用审计：run、工具名、参数、结果摘要、状态、耗时、request_id |
 | `assistant_usage` | 每用户每日 runs/token/tool 计数 |
+| `assistant_shares` | 只读分享链接：session、创建者、token 哈希、过期/撤销时间（迁移 055） |
 
 约定：
 
@@ -97,6 +102,10 @@
 | POST | `/sessions/{id}/summary` | 生成并保存摘要 |
 | GET | `/sessions/{id}/export` | Markdown 附件 |
 | GET | `/sessions/{id}/tool-calls` | 会话内工具调用（含待审批） |
+| GET | `/sessions/{id}/shares` | 分享链接列表（无 token 明文） |
+| POST | `/sessions/{id}/shares` | 创建只读分享（需 Idempotency-Key；token 明文只返回一次） |
+| POST | `/sessions/{id}/shares/{shareID}/revoke` | 撤销分享（创建者、会话所有者或 maintainer/admin） |
+| GET | `/shares/{token}` | 公开只读快照（无需登录；无效/过期/撤销统一 404） |
 | POST | `/sessions/{id}/tool-calls/{toolID}/approve` | 审批通过并执行写工具（maintainer/admin） |
 | POST | `/sessions/{id}/tool-calls/{toolID}/reject` | 拒绝待审批工具（maintainer/admin） |
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
@@ -116,6 +125,12 @@
 - 项目成员校验通过 `ProjectAccessChecker` 注入（`main_bridges` 风格），
   assistant 不直接读 `project_members`。
 - 所有响应按 `user_id`/`project_id` 过滤，越权返回 404（不泄露存在性）。
+- 分享链接：
+  - 创建/列表要求能读到该会话（active 才可创建；归档会话创建返回 400）；
+  - 撤销要求分享创建者、会话所有者或 maintainer/admin（读不到会话的其他人 404）；
+  - 有效期 1..90 天（缺省 7 天），过期/撤销/会话归档后公开访问统一 404，不区分原因；
+  - 库里只存 token 的 SHA-256 哈希，明文仅创建响应返回一次；公开快照不含用户 ID、
+    工具调用明细、原始会话 ID。
 
 ### 工具安全边界
 
@@ -265,6 +280,9 @@ py-agent 侧 `tools/assistant.py`：
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
+- 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
+  列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
+  只读展示标题、摘要与对话，不展示用户信息与工具调用。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要；
@@ -280,11 +298,12 @@ py-agent 侧 `tools/assistant.py`：
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、运行取消
   （CancelRun 权限/部分回答保存/SSE result 而非 error）、自动摘要（阈值/无新消息不重复/
-  关闭不调用 LLM）。
+  关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消接口契约、AssistantView 页面测试
-  （待审批面板、admin 健康度面板、停止生成、引用草稿消费）、`assistantQuote` 工具测试、
+  （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销）、
+  `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`，随每日 02:00 定时任务跑）：
   admin 能看到健康度面板与会话，member 看不到面板；日志「问 AI」跳到助手页并预填引用草稿。
@@ -318,7 +337,7 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
   「跨用户工具调用」弹窗（先列已见字段；不提供详情/跳转）。
 
 ## 10. 运维
-- 迁移：`052_assistant_sessions`、`053_assistant_message_author`。
+- 迁移：`052_assistant_sessions`、`053_assistant_message_author`、`055_assistant_shares`。
 - 回滚：先停前端入口，再按迁移 down；`assistant_*` 表可整体删除。
 - 用量表按日增长，后续可加 180 天清理任务。
 - 若 py-agent 不可用：assistant 返回 502，其他业务不受影响。

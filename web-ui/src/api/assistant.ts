@@ -250,3 +250,56 @@ export async function startAssistantRunStream(
     }
   }
 }
+
+export type AssistantShare = {
+  id: string
+  session_id: string
+  created_by: string
+  expires_at: string
+  revoked_at?: string
+  created_at: string
+}
+
+export type AssistantShareCreated = AssistantShare & { token: string }
+
+export type SharedAssistantMessage = {
+  role: string
+  content: string
+  created_at: string
+}
+
+export type SharedAssistantSession = {
+  title: string
+  summary: string
+  created_at: string
+  expires_at: string
+  messages: SharedAssistantMessage[]
+}
+
+// createAssistantShare：创建只读分享链接，token 明文只在响应里返回一次。
+export function createAssistantShare(sessionId: string, expiresInDays: number) {
+  return request<AssistantShareCreated>({
+    url: `/assistant/sessions/${sessionId}/shares`,
+    method: 'POST',
+    data: { expires_in_days: expiresInDays }
+  })
+}
+
+export function listAssistantShares(sessionId: string) {
+  return request<{ items: AssistantShare[] }>({ url: `/assistant/sessions/${sessionId}/shares` })
+}
+
+export function revokeAssistantShare(sessionId: string, shareId: string) {
+  return request<{ revoked: boolean }>({
+    url: `/assistant/sessions/${sessionId}/shares/${shareId}/revoke`,
+    method: 'POST',
+    data: {}
+  })
+}
+
+// getAssistantShare：公开只读快照（无需登录；token 无效/过期/撤销返回 404）。
+export function getAssistantShare(token: string) {
+  return request<SharedAssistantSession>({
+    url: `/assistant/shares/${encodeURIComponent(token)}`
+  })
+}

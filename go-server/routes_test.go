@@ -48,6 +48,10 @@ func TestRouteTable(t *testing.T) {
 	must := []key{
 		{"POST", "/api/v1/assistant/sessions/{id}/runs/stream"},
 		{"POST", "/api/v1/assistant/sessions/{id}/runs/{runID}/cancel"},
+		{"GET", "/api/v1/assistant/shares/{token}"},
+		{"GET", "/api/v1/assistant/sessions/{id}/shares"},
+		{"POST", "/api/v1/assistant/sessions/{id}/shares"},
+		{"POST", "/api/v1/assistant/sessions/{id}/shares/{shareID}/revoke"},
 		{"POST", "/api/v1/assistant/sessions/{id}/summary"},
 		{"GET", "/api/v1/assistant/sessions/{id}/export"},
 		{"POST", "/api/v1/electrical/sources/{source}/enabled"},

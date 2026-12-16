@@ -4,6 +4,7 @@ import { resolveRouteGuard } from './guard'
 
 // 路由级代码分割：所有页面组件懒加载，首屏只下载当前路由需要的 chunk
 const LoginView = () => import('../views/LoginView.vue')
+const ShareView = () => import('../views/ShareView.vue')
 const ProjectsView = () => import('../views/ProjectsView.vue')
 const DailyReportView = () => import('../views/DailyReportView.vue')
 const IssuesView = () => import('../views/IssuesView.vue')
@@ -43,6 +44,7 @@ const router = createRouter({
   routes: [
     { path: '/', component: () => import('@/views/DashboardView.vue'), meta: { titleKey: 'nav.home' } },
     { path: '/login', component: LoginView, meta: { public: true } },
+    { path: '/share/:token', component: ShareView, meta: { public: true } },
     { path: '/projects', component: ProjectsView, meta: { titleKey: 'nav.projects' } },
 		{ path: '/my-logs', component: MyLogsView, meta: { titleKey: 'nav.myLogs' } },
     {

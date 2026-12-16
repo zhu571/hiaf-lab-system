@@ -2,7 +2,9 @@ package assistant
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -35,6 +37,12 @@ const defaultPendingTTL = 14 * 24 * time.Hour
 
 // defaultAutoSummaryMessages 是自动摘要触发阈值（未配置时）。
 const defaultAutoSummaryMessages = 24
+
+// 分享链接有效期：缺省 7 天，最长 90 天。
+const (
+	defaultShareTTLDays = 7
+	maxShareTTLDays     = 90
+)
 
 // ProjectAccessChecker 由 main 注入，assistant 不直接读项目表。
 type ProjectAccessChecker interface {
@@ -834,4 +842,104 @@ func (s *Service) finishCancelledRun(ctx context.Context, sessionID string, run 
 	finished := time.Now()
 	run.FinishedAt = &finished
 	return &RunResult{Run: *run, Messages: msgs}, ErrCancelled
+}
+
+// CreateShare 为可访问的 active 会话创建只读分享链接；token 明文只在此返回一次，
+// 库里只存 SHA-256 哈希；有效期缺省 7 天，范围 1..90 天。
+func (s *Service) CreateShare(ctx context.Context, userID, sessionID string, expiresInDays int) (*ShareCreated, error) {
+	sess, err := s.Get(ctx, userID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if sess.Status != statusActive {
+		return nil, ErrInvalid
+	}
+	if expiresInDays <= 0 {
+		expiresInDays = defaultShareTTLDays
+	}
+	if expiresInDays > maxShareTTLDays {
+		return nil, ErrInvalid
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return nil, err
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	sum := sha256.Sum256([]byte(token))
+	share, err := s.repo.InsertShare(ctx, sessionID, userID, hex.EncodeToString(sum[:]),
+		time.Now().Add(time.Duration(expiresInDays)*24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	return &ShareCreated{Share: share, Token: token}, nil
+}
+
+// ListShares 列出会话的分享链接元数据（不含 token；仅能读取会话的用户可列）。
+func (s *Service) ListShares(ctx context.Context, userID, sessionID string) ([]Share, error) {
+	if _, err := s.Get(ctx, userID, sessionID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListSharesBySession(ctx, sessionID)
+}
+
+// RevokeShare 撤销分享链接；创建者、会话所有者或 maintainer/admin 可撤销（幂等）。
+func (s *Service) RevokeShare(ctx context.Context, userID, role, sessionID, shareID string) error {
+	sess, err := s.Get(ctx, userID, sessionID)
+	if err != nil {
+		return err
+	}
+	share, err := s.repo.GetShareByID(ctx, shareID)
+	if err != nil {
+		return err
+	}
+	if share == nil || share.SessionID != sessionID {
+		return ErrNotFound
+	}
+	allowed := share.CreatedBy == userID || sess.UserID == userID ||
+		role == auth.RoleMaintainer || role == auth.RoleAdmin
+	if !allowed {
+		return ErrForbidden
+	}
+	return s.repo.RevokeShare(ctx, shareID)
+}
+
+// GetPublicShare 无登录读取分享快照；token 无效/已撤销/已过期/会话非 active 一律 ErrNotFound，
+// 不泄露具体原因；只返回标题、摘要与 user/assistant 消息（无用户 ID、无工具调用）。
+func (s *Service) GetPublicShare(ctx context.Context, token string) (*SharedSession, error) {
+	if len(token) < 20 || len(token) > 128 {
+		return nil, ErrNotFound
+	}
+	sum := sha256.Sum256([]byte(token))
+	share, err := s.repo.GetShareByHash(ctx, hex.EncodeToString(sum[:]))
+	if err != nil {
+		return nil, err
+	}
+	if share == nil || share.RevokedAt != nil || time.Now().After(share.ExpiresAt) {
+		return nil, ErrNotFound
+	}
+	sess, err := s.repo.GetSessionAny(ctx, share.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	if sess == nil || sess.Status != statusActive {
+		return nil, ErrNotFound
+	}
+	msgs, err := s.repo.ListMessagesBySession(ctx, share.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	out := &SharedSession{
+		Title:     sess.Title,
+		Summary:   sess.Summary,
+		CreatedAt: sess.CreatedAt,
+		ExpiresAt: share.ExpiresAt,
+		Messages:  []SharedMessage{},
+	}
+	for _, m := range msgs {
+		if m.Role != "user" && m.Role != "assistant" {
+			continue
+		}
+		out.Messages = append(out.Messages, SharedMessage{Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt})
+	}
+	return out, nil
 }

@@ -101,6 +101,33 @@ describe('assistant.ts', () => {
       method: 'POST'
     })
   })
+
+  it('createAssistantShare：POST /assistant/sessions/{sid}/shares', async () => {
+    await assistantApi.createAssistantShare('s1', 7)
+    expect(lastRequestConfig()).toEqual({
+      url: '/assistant/sessions/s1/shares',
+      method: 'POST',
+      data: { expires_in_days: 7 }
+    })
+  })
+
+  it('listAssistantShares：GET /assistant/sessions/{sid}/shares', async () => {
+    await assistantApi.listAssistantShares('s1')
+    expect(lastRequestConfig()).toMatchObject({ url: '/assistant/sessions/s1/shares' })
+  })
+
+  it('revokeAssistantShare：POST /assistant/sessions/{sid}/shares/{shareId}/revoke', async () => {
+    await assistantApi.revokeAssistantShare('s1', 'sh1')
+    expect(lastRequestConfig()).toMatchObject({
+      url: '/assistant/sessions/s1/shares/sh1/revoke',
+      method: 'POST'
+    })
+  })
+
+  it('getAssistantShare：GET /assistant/shares/{token}', async () => {
+    await assistantApi.getAssistantShare('tok_1')
+    expect(lastRequestConfig()).toMatchObject({ url: '/assistant/shares/tok_1' })
+  })
 })
 
 describe('assembly.ts', () => {

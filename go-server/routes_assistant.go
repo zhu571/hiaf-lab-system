@@ -16,6 +16,8 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 	r.Post("/api/v1/assistant/tools/project-search", assistantHandler.SearchProjectTool)
 	r.Post("/api/v1/assistant/tools/propose-log", assistantHandler.ProposeLogTool)
 	r.Post("/api/v1/assistant/tools/my-todos", assistantHandler.MyTodosTool)
+	// 公开只读分享链接（无需登录；token 无效/已撤销/已过期统一 404）。
+	r.Get("/api/v1/assistant/shares/{token}", assistantHandler.GetPublicShare)
 	// 管理员健康度汇总（只读，只统计 assistant_* 表）。
 	r.Route("/api/v1/admin/assistant", func(r chi.Router) {
 		r.Use(middleware.AuthRequired)
@@ -38,6 +40,7 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 				r.Get("/messages", assistantHandler.Messages)
 				r.Get("/export", assistantHandler.Export)
 				r.Get("/tool-calls", assistantHandler.ToolCalls)
+				r.Get("/shares", assistantHandler.ListShares)
 				r.Route("/tool-calls/{toolID}", func(r chi.Router) {
 					r.Use(middleware.RequireIdempotencyKey(db))
 					r.Post("/approve", assistantHandler.ApproveToolCall)
@@ -51,6 +54,8 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 					r.Post("/runs", assistantHandler.StartRun)
 					r.Post("/runs/stream", assistantHandler.StartRunStream)
 					r.Post("/runs/{runID}/cancel", assistantHandler.CancelRun)
+					r.Post("/shares", assistantHandler.CreateShare)
+					r.Post("/shares/{shareID}/revoke", assistantHandler.RevokeShare)
 					r.Post("/summary", assistantHandler.Summarize)
 				})
 			})

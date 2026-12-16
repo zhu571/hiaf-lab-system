@@ -396,3 +396,7 @@ Agent system prompt 明确：
 # 邀请码（039）
 
 `/api/v1/admin/invitation-codes` 的列表、生成和撤销仅允许 `admin`；写操作沿用 JWT、CSRF、`Idempotency-Key` 和 Audit，且不加入 SourceGate 公网写白名单。数据库只保存 SHA-256 hash，完整码仅在生成响应返回一次；审计只记录 ID、前缀和有效期，不记录明文或 hash。自助注册在 `ALLOW_REGISTER=true` 时必须提供有效邀请码，消费与用户创建原子提交。
+
+# 助手只读分享链接（055）
+
+`/api/v1/assistant/shares/{token}` 是无需登录的只读 GET 端点（不在 SourceGate 写白名单范围内，读路径不受写门限制）。token 为 32 字节随机数（base64url），数据库只保存 SHA-256 哈希，完整链接仅在创建响应返回一次；有效期 1..90 天（默认 7 天）并可撤销，过期/撤销/会话归档后统一返回 404，不区分失败原因。公开快照只返回标题、摘要与 user/assistant 消息正文，不含用户 ID、工具调用明细与原始会话 ID。创建/列表/撤销走既有助手会话权限（能读到会话），写操作沿用 JWT、CSRF、`Idempotency-Key` 与 Audit。

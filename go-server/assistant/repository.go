@@ -457,3 +457,75 @@ func truncateTitle(content string) string {
 	}
 	return string(runes)
 }
+
+func (r *Repository) InsertShare(ctx context.Context, sessionID, createdBy, tokenHash string, expiresAt time.Time) (Share, error) {
+	var sh Share
+	err := r.db.QueryRowContext(ctx,
+		`INSERT INTO assistant_shares (session_id, created_by, token_hash, expires_at)
+		 VALUES ($1::uuid, $2::uuid, $3, $4)
+		 RETURNING id, session_id, created_by, expires_at, revoked_at, created_at`,
+		sessionID, createdBy, tokenHash, expiresAt,
+	).Scan(&sh.ID, &sh.SessionID, &sh.CreatedBy, &sh.ExpiresAt, &sh.RevokedAt, &sh.CreatedAt)
+	return sh, err
+}
+
+func (r *Repository) ListSharesBySession(ctx context.Context, sessionID string) ([]Share, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, session_id, created_by, expires_at, revoked_at, created_at
+		 FROM assistant_shares WHERE session_id = $1::uuid ORDER BY created_at DESC`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Share{}
+	for rows.Next() {
+		var sh Share
+		if err := rows.Scan(&sh.ID, &sh.SessionID, &sh.CreatedBy, &sh.ExpiresAt, &sh.RevokedAt, &sh.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, sh)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) getShare(ctx context.Context, column, value string) (*Share, error) {
+	var sh Share
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, session_id, created_by, expires_at, revoked_at, created_at
+		 FROM assistant_shares WHERE `+column+` = $1::uuid`, value,
+	).Scan(&sh.ID, &sh.SessionID, &sh.CreatedBy, &sh.ExpiresAt, &sh.RevokedAt, &sh.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &sh, nil
+}
+
+func (r *Repository) GetShareByID(ctx context.Context, id string) (*Share, error) {
+	return r.getShare(ctx, "id", id)
+}
+
+// GetShareByHash 按 token 哈希查分享；column 固定 token_hash（文本列，不用 UUID 转换）。
+func (r *Repository) GetShareByHash(ctx context.Context, tokenHash string) (*Share, error) {
+	var sh Share
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, session_id, created_by, expires_at, revoked_at, created_at
+		 FROM assistant_shares WHERE token_hash = $1`, tokenHash,
+	).Scan(&sh.ID, &sh.SessionID, &sh.CreatedBy, &sh.ExpiresAt, &sh.RevokedAt, &sh.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &sh, nil
+}
+
+func (r *Repository) RevokeShare(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE assistant_shares SET revoked_at = now(), updated_at = now()
+		 WHERE id = $1::uuid AND revoked_at IS NULL`, id)
+	return err
+}

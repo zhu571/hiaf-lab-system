@@ -19,6 +19,9 @@ vi.mock('@/api/assistant', () => ({
   approveAssistantToolCall: vi.fn(),
   rejectAssistantToolCall: vi.fn(),
   cancelAssistantRun: vi.fn(),
+  createAssistantShare: vi.fn(),
+  listAssistantShares: vi.fn(),
+  revokeAssistantShare: vi.fn(),
   startAssistantRunStream: vi.fn(),
   summarizeAssistantSession: vi.fn(),
   exportAssistantSession: vi.fn()
@@ -37,7 +40,10 @@ import {
   listAssistantToolCalls,
   listAdminAssistantToolCalls,
   startAssistantRunStream,
-  cancelAssistantRun
+  cancelAssistantRun,
+  createAssistantShare,
+  listAssistantShares,
+  revokeAssistantShare
 } from '@/api/assistant'
 
 function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
@@ -95,6 +101,9 @@ beforeEach(() => {
   vi.mocked(listAssistantToolCalls).mockReset()
   vi.mocked(listAdminAssistantToolCalls).mockReset()
   vi.mocked(cancelAssistantRun).mockReset()
+  vi.mocked(createAssistantShare).mockReset()
+  vi.mocked(listAssistantShares).mockReset()
+  vi.mocked(revokeAssistantShare).mockReset()
   sessionStorage.clear()
 })
 
@@ -416,5 +425,46 @@ describe('AssistantView', () => {
     expect(ta.value).toContain('请基于下面的日志内容回答')
     expect(wrapper.text()).toContain('引用：日志 abc123')
     expect(sessionStorage.getItem('assistant_quote')).toBeNull()
+  })
+
+  it('分享弹窗：创建只读链接并显示 URL，撤销调用接口', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const share = {
+      id: 'sh_01',
+      session_id: 'sess_01',
+      created_by: 'user_01',
+      expires_at: '2099-01-01T00:00:00+08:00',
+      created_at: '2026-12-16T10:00:00+08:00'
+    }
+    vi.mocked(listAssistantShares).mockResolvedValue({ items: [share] })
+    vi.mocked(createAssistantShare).mockResolvedValue({ ...share, token: 'tok_abc' })
+    vi.mocked(revokeAssistantShare).mockResolvedValue({ revoked: true })
+
+    const wrapper = await mountView()
+    const shareBtn = wrapper.findAll('button').find((b) => b.text().trim() === '分享')!
+    await shareBtn.trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenCalledWith('sess_01')
+
+    const createBtn = wrapper.findAll('button').find((b) => b.text().includes('创建链接'))!
+    await createBtn.trigger('click')
+    await flushPromises()
+    expect(createAssistantShare).toHaveBeenCalledWith('sess_01', 7)
+    const urlInput = wrapper.find('.assistant-share-link input').element as HTMLInputElement
+    expect(urlInput.value).toContain('/share/tok_abc')
+
+    const revokeBtn = wrapper.findAll('button').find((b) => b.text().trim() === '撤销')!
+    await revokeBtn.trigger('click')
+    await flushPromises()
+    expect(revokeAssistantShare).toHaveBeenCalledWith('sess_01', 'sh_01')
   })
 })

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -40,6 +41,10 @@ type serviceAPI interface {
 	Stats(ctx context.Context, role string, days int) (Stats, error)
 	AllToolCalls(ctx context.Context, role, status string, days, limit int) ([]ToolCall, error)
 	ListMyTodos(ctx context.Context, userID, date string, limit int) ([]ToolRecord, error)
+	CreateShare(ctx context.Context, userID, sessionID string, expiresInDays int) (*ShareCreated, error)
+	ListShares(ctx context.Context, userID, sessionID string) ([]Share, error)
+	RevokeShare(ctx context.Context, userID, role, sessionID, shareID string) error
+	GetPublicShare(ctx context.Context, token string) (*SharedSession, error)
 }
 
 type Handler struct {
@@ -441,6 +446,53 @@ func (h *Handler) MyTodosTool(w http.ResponseWriter, r *http.Request) {
 	_ = h.svc.RecordToolCall(r.Context(), req.RunID, "list_my_todos", params, result,
 		"success", int(time.Since(start).Milliseconds()), common.GetRequestID(r.Context()))
 	common.WriteSuccess(w, r, map[string]any{"items": items})
+}
+
+// CreateShare 为当前会话创建只读分享链接。
+func (h *Handler) CreateShare(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	var req CreateShareRequest
+	if r.Body != nil {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
+			return
+		}
+	}
+	share, err := h.svc.CreateShare(r.Context(), claims.UserID, chi.URLParam(r, "id"), req.ExpiresInDays)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, share)
+}
+
+func (h *Handler) ListShares(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	shares, err := h.svc.ListShares(r.Context(), claims.UserID, chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]any{"items": shares})
+}
+
+func (h *Handler) RevokeShare(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	if err := h.svc.RevokeShare(r.Context(), claims.UserID, claims.Role, chi.URLParam(r, "id"), chi.URLParam(r, "shareID")); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]bool{"revoked": true})
+}
+
+// GetPublicShare 公开只读分享内容（路由不挂在登录鉴权组内）。
+func (h *Handler) GetPublicShare(w http.ResponseWriter, r *http.Request) {
+	share, err := h.svc.GetPublicShare(r.Context(), chi.URLParam(r, "token"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, share)
 }
 
 func (h *Handler) ToolCalls(w http.ResponseWriter, r *http.Request) {
