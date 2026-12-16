@@ -50,6 +50,8 @@ export type AssistantToolCall = {
   seq: number
   tool_name: string
   params: string
+  result_digest?: string
+  audit_request_id?: string
   status: string
   duration_ms: number
   created_at: string

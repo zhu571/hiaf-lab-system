@@ -184,6 +184,22 @@
         </el-select>
       </div>
       <el-table v-loading="loadingCalls" :data="adminCalls" size="small" :empty-text="t('assistant.callsEmpty')">
+        <el-table-column type="expand">
+          <template #default="{ row }">
+            <div class="assistant-call-detail">
+              <div><span class="assistant-call-label">{{ t('assistant.callDetailRun') }}</span><code>{{ row.run_id }}</code></div>
+              <div><span class="assistant-call-label">{{ t('assistant.callDetailSession') }}</span><code>{{ row.session_id || '—' }}</code></div>
+              <div><span class="assistant-call-label">{{ t('assistant.callDetailUser') }}</span><code>{{ row.user_id || '—' }}</code></div>
+              <div><span class="assistant-call-label">{{ t('assistant.callDetailRequest') }}</span><code>{{ row.audit_request_id || '—' }}</code></div>
+              <div><span class="assistant-call-label">{{ t('assistant.callDetailDigest') }}</span><code>{{ row.result_digest || '—' }}</code></div>
+              <div><span class="assistant-call-label">{{ t('assistant.callDetailDuration') }}</span><code>{{ row.duration_ms }}ms</code></div>
+              <div>
+                <span class="assistant-call-label">{{ t('assistant.callDetailParams') }}</span>
+                <pre class="assistant-call-params">{{ prettyParams(row.params) }}</pre>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('assistant.callsColTime')" width="170">
           <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
         </el-table-column>
@@ -316,6 +332,15 @@ function toolCallSummary(tc: AssistantToolCall) {
 
 function shortId(value?: string) {
   return value ? value.slice(0, 8) : '—'
+}
+
+// prettyParams：JSON 参数格式化展示，非 JSON 原样输出。
+function prettyParams(raw: string) {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2)
+  } catch {
+    return raw
+  }
 }
 
 function openAdminCalls() {
@@ -704,6 +729,29 @@ async function startQuotedSession(quote: AssistantQuote) {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
+}
+.assistant-call-detail {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--fs-body-sm);
+  color: var(--text-2);
+}
+.assistant-call-label {
+  display: inline-block;
+  min-width: 96px;
+  color: var(--text-3);
+}
+.assistant-call-params {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow: auto;
 }
 .assistant-shared {
   margin-left: var(--space-1);
