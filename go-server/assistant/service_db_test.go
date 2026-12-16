@@ -233,6 +233,38 @@ func insertPendingToolCall(t *testing.T, db *sql.DB, runID string, ageSeconds in
 	return id
 }
 
+type allowAllProjects struct{}
+
+func (allowAllProjects) CanReadProject(context.Context, string, string) (bool, error) {
+	return true, nil
+}
+
+func TestDBProposeLogNotifiesAlert(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	svc.SetProjectAccessChecker(allowAllProjects{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "提议"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	run := &Run{SessionID: sess.ID, UserID: dbTestUserID, Model: "test", PromptVersion: "test-v1"}
+	if err := repo.CreateRun(ctx, run); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	var gotTitle string
+	svc.SetAlertReporter(func(title, _ string) error { gotTitle = title; return nil })
+	id, err := svc.ProposeLog(ctx, dbTestUserID, "11111111-1111-1111-1111-111111111111", "建议记录的日志内容", run.ID)
+	if err != nil || id == "" {
+		t.Fatalf("ProposeLog = %q, %v", id, err)
+	}
+	if gotTitle == "" {
+		t.Fatal("alert reporter was not called")
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

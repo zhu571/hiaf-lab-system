@@ -50,6 +50,7 @@ type Service struct {
 	tools    ProjectToolProvider
 	writer   ToolWriter
 	todos    TodoProvider
+	alertFn  func(title, detail string) error
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
@@ -68,6 +69,9 @@ func (s *Service) SetProjectAccessChecker(c ProjectAccessChecker) { s.projects =
 
 // SetTodoProvider 注入待办只读桥接；未注入时 list_my_todos 返回 ErrUpstream。
 func (s *Service) SetTodoProvider(p TodoProvider) { s.todos = p }
+
+// SetAlertReporter 由 main 注入（告警中心），待审批写工具登记后提醒，避免无人处理。
+func (s *Service) SetAlertReporter(fn func(title, detail string) error) { s.alertFn = fn }
 
 func (s *Service) Create(ctx context.Context, userID string, req CreateSessionRequest) (*Session, error) {
 	var projectID *string
@@ -271,7 +275,17 @@ func (s *Service) ProposeLog(ctx context.Context, userID, projectID, content, ru
 		return "", ErrForbidden
 	}
 	params, _ := json.Marshal(map[string]string{"content": content, "project_id": projectID})
-	return s.repo.InsertPendingToolCall(ctx, runID, "propose_log_entry", string(params))
+	id, err := s.repo.InsertPendingToolCall(ctx, runID, "propose_log_entry", string(params))
+	if err != nil {
+		return "", err
+	}
+	// 待审批写工具需要 maintainer/admin 处理；登记成功后报一条 info 到告警中心，
+	// 避免提议一直无人看到（告警失败不影响提议本身）。
+	if s.alertFn != nil {
+		_ = s.alertFn("AI 助手有待审批的写操作",
+			fmt.Sprintf("tool_call=%s project=%s run=%s 来源用户=%s", id, projectID, runID, userID))
+	}
+	return id, nil
 }
 
 func (s *Service) ToolCalls(ctx context.Context, userID, sessionID string) ([]ToolCall, error) {
