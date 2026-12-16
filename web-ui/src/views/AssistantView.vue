@@ -32,6 +32,9 @@
       </el-checkbox>
       <div v-if="usage" class="assistant-usage">
         {{ t('assistant.usage', { used: usage.runs, limit: usage.run_limit }) }}
+        <span class="assistant-usage-tokens">
+          {{ t('assistant.usageTokens', { input: usage.input_tokens, output: usage.output_tokens }) }}
+        </span>
       </div>
       <div v-if="isAdmin && stats" class="assistant-stats">
         <div class="assistant-stats-title">{{ t('assistant.statsTitle', { days: stats.window_days }) }}</div>
@@ -46,6 +49,9 @@
             {{ t('assistant.statsPending') }} {{ stats.pending_tool_calls }}
           </span>
           <span>{{ t('assistant.statsExpired') }} {{ stats.expired_tool_calls }}</span>
+        </div>
+        <div class="assistant-stats-row">
+          <span>{{ t('assistant.statsTokens') }} {{ stats.input_tokens }}/{{ stats.output_tokens }}</span>
         </div>
       </div>
       <div v-if="loadingSessions" v-loading="true" class="assistant-loading" />

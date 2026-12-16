@@ -401,10 +401,13 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
 
         def gen():
             try:
+                usage = {}
                 for chunk in assistant.reply_stream(validated, data.get("user_id", ""),
                                                     data.get("project_id", ""), data.get("run_id", ""),
-                                                    data.get("session_summary", "")):
+                                                    data.get("session_summary", ""), usage=usage):
                     yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
+                if usage.get("input_tokens") or usage.get("output_tokens"):
+                    yield f"event: usage\ndata: {json.dumps(usage)}\n\n"
                 yield "event: done\ndata: {}\n\n"
             except Exception:
                 yield 'event: error\ndata: {"message":"assistant_reply_failed"}\n\n'

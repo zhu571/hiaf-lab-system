@@ -76,6 +76,8 @@ export type AssistantStats = {
   rejected_tool_calls: number
   failed_tool_calls: number
   expired_tool_calls: number
+  input_tokens: number
+  output_tokens: number
 }
 
 export function listAssistantSessions(params: { status?: string; limit?: number; q?: string } = {}) {

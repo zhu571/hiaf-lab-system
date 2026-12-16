@@ -77,6 +77,49 @@ func TestHTTPReplierSendsSummaryAndFiltersRoles(t *testing.T) {
 	}
 }
 
+func TestHTTPReplierReplyStreamCapturesUsage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"delta\":\"你\"}\n\n")
+		fmt.Fprint(w, "event: usage\ndata: {\"input_tokens\":9,\"output_tokens\":2}\n\n")
+		fmt.Fprint(w, "event: done\ndata: {}\n\n")
+	}))
+	defer srv.Close()
+
+	sink := &TokenUsage{}
+	ctx := WithUsageSink(context.Background(), sink)
+	r := &httpReplier{client: srv.Client(), url: srv.URL}
+	answer, err := r.ReplyStream(ctx, []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer != "你" {
+		t.Fatalf("answer = %q", answer)
+	}
+	if sink.InputTokens != 9 || sink.OutputTokens != 2 {
+		t.Fatalf("usage = %d/%d, want 9/2", sink.InputTokens, sink.OutputTokens)
+	}
+}
+
+func TestHTTPReplierReplyCapturesUsage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"answer":"好的","usage":{"input_tokens":5,"output_tokens":7}}`)
+	}))
+	defer srv.Close()
+
+	sink := &TokenUsage{}
+	ctx := WithUsageSink(context.Background(), sink)
+	r := &httpReplier{client: srv.Client(), url: srv.URL}
+	answer, err := r.Reply(ctx, []Message{{Role: "user", Content: "hi"}})
+	if err != nil || answer != "好的" {
+		t.Fatalf("answer = %q, err = %v", answer, err)
+	}
+	if sink.InputTokens != 5 || sink.OutputTokens != 7 {
+		t.Fatalf("usage = %d/%d, want 5/7", sink.InputTokens, sink.OutputTokens)
+	}
+}
+
 func TestHTTPReplierReplyStreamErrorEvent(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "event: error\ndata: {\"message\":\"assistant_reply_failed\"}\n\n")

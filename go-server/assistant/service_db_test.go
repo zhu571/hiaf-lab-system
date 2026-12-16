@@ -324,6 +324,80 @@ func TestDBListAllToolCalls(t *testing.T) {
 	}
 }
 
+type usageStreamReplier struct{}
+
+func (usageStreamReplier) Reply(ctx context.Context, _ []Message) (string, error) {
+	if sink := usageSinkFromContext(ctx); sink != nil {
+		sink.InputTokens = 11
+		sink.OutputTokens = 22
+	}
+	return "ui", nil
+}
+
+func (usageStreamReplier) ReplyStream(ctx context.Context, _ []Message, onDelta func(string) error) (string, error) {
+	if sink := usageSinkFromContext(ctx); sink != nil {
+		sink.InputTokens = 11
+		sink.OutputTokens = 22
+	}
+	if onDelta != nil {
+		if err := onDelta("hi"); err != nil {
+			return "", err
+		}
+	}
+	return "hi", nil
+}
+
+func TestDBRunTokensPersisted(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	svc.SetReplier(usageStreamReplier{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "tokens"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	// 流式路径
+	streamed, err := svc.StartRunStream(ctx, dbTestUserID, sess.ID, "问题1", func(string) error { return nil })
+	if err != nil {
+		t.Fatalf("StartRunStream: %v", err)
+	}
+	if streamed.Run.InputTokens != 11 || streamed.Run.OutputTokens != 22 {
+		t.Fatalf("streamed run tokens = %d/%d, want 11/22", streamed.Run.InputTokens, streamed.Run.OutputTokens)
+	}
+	// 非流式路径（Reply）
+	plain, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "问题2")
+	if err != nil {
+		t.Fatalf("StartRun: %v", err)
+	}
+	if plain.Run.InputTokens != 11 || plain.Run.OutputTokens != 22 {
+		t.Fatalf("plain run tokens = %d/%d, want 11/22", plain.Run.InputTokens, plain.Run.OutputTokens)
+	}
+	// DB 落库：runs 行 + 当日 usage 累加
+	var in, out int
+	if err := db.QueryRow(`SELECT input_tokens, output_tokens FROM assistant_runs WHERE id=$1`, streamed.Run.ID).Scan(&in, &out); err != nil {
+		t.Fatalf("query run tokens: %v", err)
+	}
+	if in != 11 || out != 22 {
+		t.Fatalf("db run tokens = %d/%d", in, out)
+	}
+	usage, err := svc.Usage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.InputTokens != 22 || usage.OutputTokens != 44 {
+		t.Fatalf("usage tokens = %d/%d, want 22/44", usage.InputTokens, usage.OutputTokens)
+	}
+	stats, err := svc.Stats(ctx, "admin", 7)
+	if err != nil {
+		t.Fatalf("Stats: %v", err)
+	}
+	if stats.InputTokens < 22 || stats.OutputTokens < 44 {
+		t.Fatalf("stats tokens = %d/%d", stats.InputTokens, stats.OutputTokens)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

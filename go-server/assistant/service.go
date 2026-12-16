@@ -583,6 +583,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	}
 	reply := "AI 运行时尚未接入，你的问题已记录；接入后会在这里回答。"
 	var meta []byte
+	var tokenUsage TokenUsage
 	if s.replier != nil {
 		all, err := s.repo.ListMessagesBySession(ctx, sessionID)
 		if err != nil {
@@ -593,6 +594,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 		if summary != "" {
 			ctx = WithSessionSummary(ctx, summary)
 		}
+		ctx = WithUsageSink(ctx, &tokenUsage)
 		answer, err := s.reply(ctx, history, onDelta)
 		if err != nil {
 			_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
@@ -601,6 +603,8 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 		reply = answer
 		run.Model = "py-agent"
 		run.PromptVersion = "assistant-chat-v1"
+		run.InputTokens = int(tokenUsage.InputTokens)
+		run.OutputTokens = int(tokenUsage.OutputTokens)
 	}
 	if s.replier == nil {
 		meta, _ = json.Marshal(map[string]any{"placeholder": true})
@@ -612,6 +616,15 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	}
 	if err := s.repo.FinishRun(ctx, run.ID, "done", ""); err != nil {
 		return nil, err
+	}
+	if tokenUsage.InputTokens > 0 || tokenUsage.OutputTokens > 0 {
+		// 用量回传失败不影响本次回复（run 已 done）；只记日志便于排查。
+		if err := s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+			slog.Warn("assistant update run tokens failed", "run_id", run.ID, "error", err)
+		}
+		if err := s.repo.AddUsageTokens(ctx, userID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+			slog.Warn("assistant add usage tokens failed", "user_id", userID, "error", err)
+		}
 	}
 	finished := assistantMsg.CreatedAt
 	run.Status = "done"

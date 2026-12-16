@@ -259,11 +259,14 @@ func (r *Repository) Stats(ctx context.Context, since time.Time) (Stats, error) 
 		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'approved'),
 		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'rejected'),
 		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'failed'),
-		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'expired')`,
+		  (SELECT COUNT(*) FROM assistant_tool_calls WHERE created_at >= $1 AND status = 'expired'),
+		  (SELECT COALESCE(SUM(input_tokens), 0) FROM assistant_runs WHERE started_at >= $1),
+		  (SELECT COALESCE(SUM(output_tokens), 0) FROM assistant_runs WHERE started_at >= $1)`,
 		since,
 	).Scan(&st.Sessions, &st.ActiveSessions, &st.ProjectSessions, &st.Runs, &st.FailedRuns,
 		&st.AvgRunDurationMS, &st.PendingToolCalls, &st.ApprovedToolCalls,
-		&st.RejectedToolCalls, &st.FailedToolCalls, &st.ExpiredToolCalls)
+		&st.RejectedToolCalls, &st.FailedToolCalls, &st.ExpiredToolCalls,
+		&st.InputTokens, &st.OutputTokens)
 	return st, err
 }
 
@@ -284,6 +287,25 @@ func (r *Repository) IncrementRunUsage(ctx context.Context, userID string) error
 		 VALUES ($1::uuid, CURRENT_DATE, 1)
 		 ON CONFLICT (user_id, usage_date)
 		 DO UPDATE SET runs = assistant_usage.runs + 1`, userID)
+	return err
+}
+
+// UpdateRunTokens 回填一次 run 的 token 用量（input/output）。
+func (r *Repository) UpdateRunTokens(ctx context.Context, runID string, inputTokens, outputTokens int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE assistant_runs SET input_tokens = $2, output_tokens = $3 WHERE id = $1::uuid`,
+		runID, inputTokens, outputTokens)
+	return err
+}
+
+// AddUsageTokens 累加用户当日 token 用量（与 runs 配额同表）。
+func (r *Repository) AddUsageTokens(ctx context.Context, userID string, inputTokens, outputTokens int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO assistant_usage (user_id, usage_date, input_tokens, output_tokens)
+		 VALUES ($1::uuid, CURRENT_DATE, $2, $3)
+		 ON CONFLICT (user_id, usage_date)
+		 DO UPDATE SET input_tokens = assistant_usage.input_tokens + EXCLUDED.input_tokens,
+		               output_tokens = assistant_usage.output_tokens + EXCLUDED.output_tokens`, userID, inputTokens, outputTokens)
 	return err
 }
 
