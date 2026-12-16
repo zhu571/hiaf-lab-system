@@ -192,6 +192,11 @@
    `ASSISTANT_AUTO_SUMMARY_MESSAGES=24`；会话写入 24 条背景消息 + 1 次 run 后，约 5 秒内
    自动生成摘要并回填 `summary_upto`（当时 26 条消息），run 回复正常返回（1169/56 tokens）；
    测试会话已归档。
+9. **跨页引用「问 AI」（#373，生产 `29cc99e`）**：日志详情/Issue 抽屉新增「问 AI」按钮，
+   经 `sessionStorage` 一次性草稿带到助手页；助手页消费后自动新建「引用：…」会话并预填输入框；
+   生产已上线新静态 `index-CpcF2sCN.js`（entry 引用 `assistantQuote-DzEnK7jK.js`）；
+   `vue-tsc --noEmit` 通过，前端 87 文件 / 520 用例全绿（含 `assistantQuote` 4 用例、
+   AssistantView 引用消费用例、LogDetail/Issues「问 AI」用例）。
 
 ## 5. 回复链路
 
