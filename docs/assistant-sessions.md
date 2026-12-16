@@ -184,6 +184,10 @@
      `content_json={"cancelled":true}`；重复取消 400；测试会话已归档；
    - 已知：**中途取消的 run token 记 0**（流被中断，provider 的 usage 来不及回传）；
      需要计费精确可在后续用 provider 侧账单核对。
+8. **自动摘要（#371，生产 `eb673a4`）**：容器 env 透传 `ASSISTANT_AUTO_SUMMARY=true`、
+   `ASSISTANT_AUTO_SUMMARY_MESSAGES=24`；会话写入 24 条背景消息 + 1 次 run 后，约 5 秒内
+   自动生成摘要并回填 `summary_upto`（当时 26 条消息），run 回复正常返回（1169/56 tokens）；
+   测试会话已归档。
 
 ## 5. 回复链路
 
