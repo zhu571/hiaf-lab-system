@@ -16,6 +16,9 @@
 - 每日 run 配额与用量查询
 - 搜索、重命名、归档/恢复、Markdown 导出
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
+- 流式回答可停止：SSE `event: run` 下发 run_id，`POST /sessions/{id}/runs/{runID}/cancel`
+  由发起人或 maintainer/admin 取消；run 置 `cancelled`，已生成的部分回答保存
+  （`content_json.cancelled=true`），已消耗 token 照常回填
 - 会话摘要生成与持久化
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
@@ -80,7 +83,8 @@
 | GET | `/sessions/{id}/messages` | 消息列表 |
 | POST | `/sessions/{id}/messages` | 只追加 user 消息（兼容旧前端） |
 | POST | `/sessions/{id}/runs` | 提问并生成回复；返回 run + 本次消息 |
-| POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/delta/result/done/error` |
+| POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/run/delta/result/done/error`（`run` 下发 run_id） |
+| POST | `/sessions/{id}/runs/{runID}/cancel` | 取消正在运行的 run（发起人或 maintainer/admin；需 Idempotency-Key） |
 | POST | `/sessions/{id}/summary` | 生成并保存摘要 |
 | GET | `/sessions/{id}/export` | Markdown 附件 |
 | GET | `/sessions/{id}/tool-calls` | 会话内工具调用（含待审批） |
@@ -185,6 +189,12 @@ POST /sessions/{id}/runs
   -> run done；失败 run failed + 502 upstream_error
 ```
 
+- 流式接口（`/runs/stream`）事件：`start` → `run{run_id}` → 若干 `delta` → `result`/`error` → `done`；
+- 取消：`POST /sessions/{id}/runs/{runID}/cancel`（发起人本人或 maintainer/admin）触发
+  run 上下文取消 → run 置 `cancelled`，已收到的部分回答作为 assistant 消息保存并带
+  `content_json.cancelled=true`，已消耗 token 回填；handler 仍发 `result` 事件（不当作错误），
+  客户端据此收敛界面；取消仅对进行中的 run 有效，重复取消返回 400。
+
 py-agent 侧 `tools/assistant.py`：
 
 - 无工具、无技能、非 thinking 的 LightAgent；
@@ -219,7 +229,7 @@ py-agent 侧 `tools/assistant.py`：
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
-- 提问走 `/runs/stream`，逐字渲染助手回复。
+- 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要）。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
@@ -229,7 +239,8 @@ py-agent 侧 `tools/assistant.py`：
 
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
-  assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）。
+  assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、运行取消
+  （CancelRun 权限/部分回答保存/SSE result 而非 error）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
 - 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板与 admin 健康度面板）；

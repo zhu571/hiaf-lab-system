@@ -93,6 +93,14 @@ describe('assistant.ts', () => {
       params: { days: 7, status: 'pending_approval', limit: 50 }
     })
   })
+
+  it('cancelAssistantRun：POST /assistant/sessions/{sid}/runs/{rid}/cancel', async () => {
+    await assistantApi.cancelAssistantRun('s1', 'r1')
+    expect(lastRequestConfig()).toMatchObject({
+      url: '/assistant/sessions/s1/runs/r1/cancel',
+      method: 'POST'
+    })
+  })
 })
 
 describe('assembly.ts', () => {

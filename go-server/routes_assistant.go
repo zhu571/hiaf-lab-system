@@ -50,6 +50,7 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 					r.Post("/messages", assistantHandler.AddMessage)
 					r.Post("/runs", assistantHandler.StartRun)
 					r.Post("/runs/stream", assistantHandler.StartRunStream)
+					r.Post("/runs/{runID}/cancel", assistantHandler.CancelRun)
 					r.Post("/summary", assistantHandler.Summarize)
 				})
 			})

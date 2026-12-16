@@ -148,6 +148,14 @@
           <div class="assistant-compose-actions">
             <span class="assistant-hint">{{ t('assistant.runtimePending') }}</span>
             <el-button
+              v-if="sending"
+              :loading="stopping"
+              :disabled="!currentRunId || stopping"
+              @click="stopGeneration"
+            >
+              {{ stopping ? t('assistant.stopping') : t('assistant.stop') }}
+            </el-button>
+            <el-button
               type="primary"
               :loading="sending"
               :disabled="activeSession.status === 'archived' || !draft.trim()"
@@ -215,6 +223,7 @@ import {
   listAdminAssistantToolCalls,
   approveAssistantToolCall,
   rejectAssistantToolCall,
+  cancelAssistantRun,
   startAssistantRunStream,
   summarizeAssistantSession,
   updateAssistantSession,
@@ -259,6 +268,8 @@ const loadingSessions = ref(false)
 const loadingMessages = ref(false)
 const creating = ref(false)
 const sending = ref(false)
+const currentRunId = ref('')
+const stopping = ref(false)
 const archiving = ref(false)
 const restoring = ref(false)
 const renaming = ref(false)
@@ -446,10 +457,15 @@ async function sendMessage() {
   const content = draft.value.trim()
   if (!content || !activeId.value) return
   sending.value = true
+  currentRunId.value = ''
+  stopping.value = false
   const streamingId = '__streaming__'
   let streaming: AssistantMessage | null = null
   try {
     await startAssistantRunStream(activeId.value, content, {
+      onRun: (runId) => {
+        currentRunId.value = runId
+      },
       onDelta: (delta) => {
         if (!streaming) {
           streaming = {
@@ -466,6 +482,8 @@ async function sendMessage() {
       onResult: (result) => {
         messages.value = result.messages
         draft.value = ''
+        currentRunId.value = ''
+        stopping.value = false
         void loadUsage()
       },
       onError: (message) => {
@@ -478,6 +496,19 @@ async function sendMessage() {
     showApiError(err, t('assistant.sendFailed'))
   } finally {
     sending.value = false
+    currentRunId.value = ''
+    stopping.value = false
+  }
+}
+
+async function stopGeneration() {
+  if (!activeId.value || !currentRunId.value || stopping.value) return
+  stopping.value = true
+  try {
+    await cancelAssistantRun(activeId.value, currentRunId.value)
+  } catch (err) {
+    stopping.value = false
+    showApiError(err, t('assistant.stopFailed'))
   }
 }
 
