@@ -462,6 +462,71 @@ func TestDBToolCallUsageCounter(t *testing.T) {
 	}
 }
 
+type blockingReplier struct{ started chan struct{} }
+
+func (blockingReplier) Reply(context.Context, []Message) (string, error) { return "x", nil }
+
+func (b blockingReplier) ReplyStream(ctx context.Context, _ []Message, onDelta func(string) error) (string, error) {
+	if err := onDelta("部分回答"); err != nil {
+		return "", err
+	}
+	if b.started != nil {
+		close(b.started)
+	}
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+func TestDBCancelRun(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	started := make(chan struct{})
+	svc.SetReplier(blockingReplier{started: started})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "取消"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	type outcome struct {
+		r   *RunResult
+		err error
+	}
+	done := make(chan outcome, 1)
+	runIDs := make(chan string, 1)
+	go func() {
+		r, err := svc.StartRunStreamWithRun(ctx, dbTestUserID, sess.ID, "问题", func(id string) { runIDs <- id },
+			func(string) error { return nil })
+		done <- outcome{r: r, err: err}
+	}()
+	runID := <-runIDs
+	<-started
+
+	// 其他用户读不到私有会话 → 不能取消别人的 run。
+	if err := svc.CancelRun(ctx, dbTestOtherID, "member", sess.ID, runID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other user cancel err = %v, want ErrNotFound", err)
+	}
+	// 发起人取消成功。
+	if err := svc.CancelRun(ctx, dbTestUserID, "member", sess.ID, runID); err != nil {
+		t.Fatalf("owner cancel: %v", err)
+	}
+	out := <-done
+	if !errors.Is(out.err, ErrCancelled) || out.r == nil || out.r.Run.Status != "cancelled" {
+		t.Fatalf("outcome = r=%+v err=%v", out.r, out.err)
+	}
+	if len(out.r.Messages) != 2 || out.r.Messages[1].Content != "部分回答" {
+		t.Fatalf("messages = %+v", out.r.Messages)
+	}
+	msgs, err := svc.Messages(ctx, dbTestUserID, sess.ID)
+	if err != nil || len(msgs) != 2 || msgs[1].Content != "部分回答" {
+		t.Fatalf("persisted messages = %v, %v", msgs, err)
+	}
+	// 已结束的 run 再次取消 → ErrInvalid。
+	if err := svc.CancelRun(ctx, dbTestUserID, "member", sess.ID, runID); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("second cancel err = %v, want ErrInvalid", err)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

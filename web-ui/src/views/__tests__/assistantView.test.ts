@@ -18,6 +18,7 @@ vi.mock('@/api/assistant', () => ({
   listAdminAssistantToolCalls: vi.fn(),
   approveAssistantToolCall: vi.fn(),
   rejectAssistantToolCall: vi.fn(),
+  cancelAssistantRun: vi.fn(),
   startAssistantRunStream: vi.fn(),
   summarizeAssistantSession: vi.fn(),
   exportAssistantSession: vi.fn()
@@ -34,7 +35,8 @@ import {
   getAssistantStats,
   listAssistantToolCalls,
   listAdminAssistantToolCalls,
-  startAssistantRunStream
+  startAssistantRunStream,
+  cancelAssistantRun
 } from '@/api/assistant'
 
 function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
@@ -91,6 +93,7 @@ beforeEach(() => {
   vi.mocked(startAssistantRunStream).mockReset()
   vi.mocked(listAssistantToolCalls).mockReset()
   vi.mocked(listAdminAssistantToolCalls).mockReset()
+  vi.mocked(cancelAssistantRun).mockReset()
 })
 
 afterEach(() => {
@@ -308,5 +311,69 @@ describe('AssistantView', () => {
     expect(listAdminAssistantToolCalls).toHaveBeenCalledWith({ days: 7, status: '', limit: 50 })
     expect(adminWrapper.text()).toContain('跨用户提议内容')
     expect(adminWrapper.text()).toContain('propose_log_entry')
+  })
+
+  it('停止生成：点击停止调用取消接口，服务端结果回来保留部分回答', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(cancelAssistantRun).mockResolvedValue({ cancelled: true })
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation((_id, _content, handlers) => {
+      handlers.onRun?.('run_01')
+      handlers.onDelta?.('部分回答')
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          handlers.onResult({
+            run: {
+              id: 'run_01',
+              session_id: 'sess_01',
+              user_id: 'user_01',
+              status: 'cancelled',
+              model: 'py-agent',
+              prompt_version: 'assistant-chat-v1',
+              input_tokens: 0,
+              output_tokens: 0,
+              started_at: '2026-12-01T10:00:00+08:00'
+            },
+            messages: [
+              makeMessage({ id: 'msg_01' }),
+              makeMessage({
+                id: 'msg_02',
+                role: 'assistant',
+                content: '部分回答',
+                content_json: { cancelled: true }
+              })
+            ]
+          })
+          resolve()
+        }
+      })
+    })
+
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('长问题')
+    const sendBtn = wrapper.findAll('button').find((b) => b.text().includes('发送'))!
+    await sendBtn.trigger('click')
+    await flushPromises()
+
+    const stopBtn = wrapper.findAll('button').find((b) => b.text().includes('停止'))
+    expect(stopBtn).toBeTruthy()
+    await stopBtn!.trigger('click')
+    await flushPromises()
+    expect(cancelAssistantRun).toHaveBeenCalledWith('sess_01', 'run_01')
+
+    finish()
+    await flushPromises()
+    expect(wrapper.text()).toContain('部分回答')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('停止'))).toBeFalsy()
   })
 })

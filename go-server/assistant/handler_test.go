@@ -16,6 +16,7 @@ type fakeService struct {
 	listErr    error
 	createErr  error
 	startErr   error
+	cancelled  bool
 	lastUser   string
 	lastQuery  string
 	lastStatus string
@@ -72,6 +73,25 @@ func (f *fakeService) StartRunStream(ctx context.Context, userID, sessionID, con
 		return nil, err
 	}
 	return f.StartRun(ctx, userID, sessionID, content)
+}
+
+func (f *fakeService) StartRunStreamWithRun(ctx context.Context, userID, sessionID, content string, onRun func(string), onDelta func(string) error) (*RunResult, error) {
+	if f.cancelled {
+		if onRun != nil {
+			onRun("r1")
+		}
+		return &RunResult{Run: Run{ID: "r1", SessionID: sessionID, UserID: userID, Status: "cancelled"}}, ErrCancelled
+	}
+	if onRun != nil {
+		onRun("r1")
+	}
+	return f.StartRunStream(ctx, userID, sessionID, content, onDelta)
+}
+
+func (f *fakeService) CancelRun(_ context.Context, userID, role, sessionID, runID string) error {
+	f.lastUser = userID
+	f.lastStatus = role
+	return nil
 }
 
 func (f *fakeService) Usage(_ context.Context, userID string) (Usage, error) {
@@ -291,13 +311,43 @@ func TestHandlerStartRunStreamEmitsResult(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.StartRunStream(w, req)
 	body := w.Body.String()
-	for _, want := range []string{"event: start", "event: delta", "event: result", "event: done"} {
+	for _, want := range []string{"event: start", "event: run", "event: delta", "event: result", "event: done"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("stream missing %q:\n%s", want, body)
 		}
 	}
 	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/event-stream") {
 		t.Fatalf("content-type = %q", ct)
+	}
+}
+
+func TestHandlerStartRunStreamCancelledEmitsResultNotError(t *testing.T) {
+	h := NewHandler(&fakeService{cancelled: true})
+	req := withParam(authedRequest(http.MethodPost, "/assistant/sessions/s1/runs/stream", `{"content":"hi"}`), "id", "s1")
+	w := httptest.NewRecorder()
+	h.StartRunStream(w, req)
+	body := w.Body.String()
+	for _, want := range []string{"event: run", "event: result", "event: done"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("stream missing %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "event: error") {
+		t.Fatalf("cancelled run must not emit error event: %s", body)
+	}
+}
+
+func TestHandlerCancelRun(t *testing.T) {
+	svc := &fakeService{}
+	h := NewHandler(svc)
+	req := withParam(withParam(authedRequest(http.MethodPost, "/assistant/sessions/s1/runs/r1/cancel", ""), "id", "s1"), "runID", "r1")
+	w := httptest.NewRecorder()
+	h.CancelRun(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if svc.lastUser != "u1" {
+		t.Fatalf("cancel user = %q", svc.lastUser)
 	}
 }
 

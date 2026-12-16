@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zhu571/hiaf-lab-system/go-server/auth"
@@ -20,8 +21,12 @@ var (
 	ErrInvalid            = errors.New("invalid assistant request")
 	ErrProjectUnsupported = errors.New("project sessions are not enabled yet")
 	ErrUpstream           = errors.New("assistant upstream unavailable")
+	ErrCancelled          = errors.New("assistant run cancelled")
 	ErrQuota              = errors.New("assistant daily quota exceeded")
 )
+
+// errRunCancelled 是 context.CancelCauseFunc 的取消原因，用来区分用户取消与上游失败。
+var errRunCancelled = errors.New("run cancelled by user")
 
 const defaultDailyRuns = 100
 
@@ -53,6 +58,31 @@ type Service struct {
 	alertFn  func(title, detail string) error
 	// dailyRunLimit 每日每用户 run 上限；0 表示用 defaultDailyRuns。
 	dailyRunLimit int
+
+	// running 保存进行中的 run 取消句柄（单实例内存态；多副本时取消只在命中的实例生效）。
+	runMu   sync.Mutex
+	running map[string]runHandle
+}
+
+type runHandle struct {
+	sessionID string
+	userID    string
+	cancel    context.CancelCauseFunc
+}
+
+func (s *Service) trackRun(runID string, h runHandle) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	if s.running == nil {
+		s.running = make(map[string]runHandle)
+	}
+	s.running[runID] = h
+}
+
+func (s *Service) untrackRun(runID string) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	delete(s.running, runID)
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
@@ -525,12 +555,44 @@ func (s *Service) AddMessage(ctx context.Context, userID, id, content string) (*
 // StartRun 记录一次用户提问并返回一条明确的占位 assistant 回复。
 // 真实 LLM/tool 循环接入后替换本方法内部实现，API 形状保持不变。
 func (s *Service) StartRun(ctx context.Context, userID, sessionID, content string) (*RunResult, error) {
-	return s.startRun(ctx, userID, sessionID, content, nil)
+	return s.startRun(ctx, userID, sessionID, content, nil, nil)
 }
 
 // StartRunStream 与 StartRun 相同，但把增量文本回调给调用方。
 func (s *Service) StartRunStream(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
-	return s.startRun(ctx, userID, sessionID, content, onDelta)
+	return s.startRun(ctx, userID, sessionID, content, nil, onDelta)
+}
+
+// StartRunStreamWithRun 额外在 run 创建并登记后回调 onRun（SSE 用它下发 run_id 供取消）。
+func (s *Service) StartRunStreamWithRun(ctx context.Context, userID, sessionID, content string, onRun func(string), onDelta func(string) error) (*RunResult, error) {
+	return s.startRun(ctx, userID, sessionID, content, onRun, onDelta)
+}
+
+// CancelRun 取消一个正在运行的 run；仅发起人本人或 maintainer/admin 可取消。
+// run 已结束/不存在/与会话不匹配时返回 ErrInvalid。
+func (s *Service) CancelRun(ctx context.Context, userID, role, sessionID, runID string) error {
+	if _, err := s.Get(ctx, userID, sessionID); err != nil {
+		return err
+	}
+	s.runMu.Lock()
+	h, ok := s.running[runID]
+	if ok && h.sessionID != sessionID {
+		ok = false
+	}
+	if ok {
+		allowed := h.userID == userID || role == auth.RoleMaintainer || role == auth.RoleAdmin
+		if !allowed {
+			s.runMu.Unlock()
+			return ErrForbidden
+		}
+		delete(s.running, runID)
+	}
+	s.runMu.Unlock()
+	if !ok {
+		return ErrInvalid
+	}
+	h.cancel(errRunCancelled)
+	return nil
 }
 
 // buildHistory 组装发往模型的上下文：
@@ -570,7 +632,7 @@ func (s *Service) reply(ctx context.Context, history []Message, onDelta func(str
 	return answer, err
 }
 
-func (s *Service) startRun(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error) {
+func (s *Service) startRun(ctx context.Context, userID, sessionID, content string, onRun func(string), onDelta func(string) error) (*RunResult, error) {
 	ctx = WithUserID(ctx, userID)
 	sess, err := s.Get(ctx, userID, sessionID)
 	if err != nil {
@@ -597,6 +659,13 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	if err := s.repo.IncrementRunUsage(ctx, userID); err != nil {
 		return nil, err
 	}
+	runCtx, cancelRun := context.WithCancelCause(ctx)
+	defer cancelRun(nil)
+	s.trackRun(run.ID, runHandle{sessionID: sessionID, userID: userID, cancel: cancelRun})
+	defer s.untrackRun(run.ID)
+	if onRun != nil {
+		onRun(run.ID)
+	}
 	reply := "AI 运行时尚未接入，你的问题已记录；接入后会在这里回答。"
 	var meta []byte
 	var tokenUsage TokenUsage
@@ -607,12 +676,24 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 			return nil, err
 		}
 		history, summary := buildHistory(all, sess.Summary, sess.SummaryUpto)
+		replyCtx := runCtx
 		if summary != "" {
-			ctx = WithSessionSummary(ctx, summary)
+			replyCtx = WithSessionSummary(replyCtx, summary)
 		}
-		ctx = WithUsageSink(ctx, &tokenUsage)
-		answer, err := s.reply(ctx, history, onDelta)
+		replyCtx = WithUsageSink(replyCtx, &tokenUsage)
+		var partial strings.Builder
+		var collect func(string) error
+		if onDelta != nil {
+			collect = func(delta string) error {
+				partial.WriteString(delta)
+				return onDelta(delta)
+			}
+		}
+		answer, err := s.reply(replyCtx, history, collect)
 		if err != nil {
+			if errors.Is(context.Cause(runCtx), errRunCancelled) {
+				return s.finishCancelledRun(ctx, sessionID, run, userMsg, partial.String(), tokenUsage)
+			}
 			_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
 			return nil, ErrUpstream
 		}
@@ -646,4 +727,29 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	run.Status = "done"
 	run.FinishedAt = &finished
 	return &RunResult{Run: *run, Messages: []Message{*userMsg, *assistantMsg}}, nil
+}
+
+// finishCancelledRun 记录用户取消：run 置 cancelled，保留已生成的部分文本（若有），
+// 回填已消耗 token；返回 ErrCancelled 供 handler 仍下发 result 事件。
+func (s *Service) finishCancelledRun(ctx context.Context, sessionID string, run *Run, userMsg *Message, partial string, tokenUsage TokenUsage) (*RunResult, error) {
+	msgs := []Message{*userMsg}
+	if text := strings.TrimSpace(partial); text != "" {
+		meta, _ := json.Marshal(map[string]any{"cancelled": true})
+		if assistantMsg, err := s.repo.AddAssistantMessage(ctx, sessionID, run.ID, text, meta); err == nil && assistantMsg != nil {
+			msgs = append(msgs, *assistantMsg)
+		}
+	}
+	_ = s.repo.FinishRun(ctx, run.ID, "cancelled", "cancelled by user")
+	if tokenUsage.InputTokens > 0 || tokenUsage.OutputTokens > 0 {
+		_ = s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens)
+		_ = s.repo.AddUsageTokens(ctx, run.UserID, tokenUsage.InputTokens, tokenUsage.OutputTokens)
+	}
+	run.Status = "cancelled"
+	run.Model = "py-agent"
+	run.PromptVersion = "assistant-chat-v1"
+	run.InputTokens = int(tokenUsage.InputTokens)
+	run.OutputTokens = int(tokenUsage.OutputTokens)
+	finished := time.Now()
+	run.FinishedAt = &finished
+	return &RunResult{Run: *run, Messages: msgs}, ErrCancelled
 }

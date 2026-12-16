@@ -25,6 +25,8 @@ type serviceAPI interface {
 	AddMessage(ctx context.Context, userID, id, content string) (*Message, error)
 	StartRun(ctx context.Context, userID, sessionID, content string) (*RunResult, error)
 	StartRunStream(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error)
+	StartRunStreamWithRun(ctx context.Context, userID, sessionID, content string, onRun func(string), onDelta func(string) error) (*RunResult, error)
+	CancelRun(ctx context.Context, userID, role, sessionID, runID string) error
 	Usage(ctx context.Context, userID string) (Usage, error)
 	Export(ctx context.Context, userID, id string) (string, error)
 	Summarize(ctx context.Context, userID, id string) (*Session, error)
@@ -219,17 +221,25 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 	}
 	done := make(chan outcome, 1)
 	deltas := make(chan string, 32)
+	runIDs := make(chan string, 1)
 	streamCtx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
 	go func() {
-		result, err := h.svc.StartRunStream(streamCtx, userID, chi.URLParam(r, "id"), req.Content, func(delta string) error {
-			select {
-			case deltas <- delta:
-				return nil
-			case <-streamCtx.Done():
-				return streamCtx.Err()
-			}
-		})
+		result, err := h.svc.StartRunStreamWithRun(streamCtx, userID, chi.URLParam(r, "id"), req.Content,
+			func(runID string) {
+				select {
+				case runIDs <- runID:
+				case <-streamCtx.Done():
+				}
+			},
+			func(delta string) error {
+				select {
+				case deltas <- delta:
+					return nil
+				case <-streamCtx.Done():
+					return streamCtx.Err()
+				}
+			})
 		done <- outcome{result: result, err: err}
 	}()
 
@@ -240,6 +250,11 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
+		case runID := <-runIDs:
+			fmt.Fprint(w, "event: run\ndata: ")
+			_ = enc.Encode(map[string]string{"run_id": runID})
+			fmt.Fprint(w, "\n")
+			flusher.Flush()
 		case delta := <-deltas:
 			fmt.Fprint(w, "event: delta\ndata: ")
 			_ = enc.Encode(map[string]string{"delta": delta})
@@ -249,7 +264,20 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, ": heartbeat\n\n")
 			flusher.Flush()
 		case out := <-done:
-			if out.err != nil {
+			// 先把缓冲区内未发送的增量发完，避免 result 抢先导致尾部 delta 丢失。
+		drainDeltas:
+			for {
+				select {
+				case delta := <-deltas:
+					fmt.Fprint(w, "event: delta\ndata: ")
+					_ = enc.Encode(map[string]string{"delta": delta})
+					fmt.Fprint(w, "\n")
+					flusher.Flush()
+				default:
+					break drainDeltas
+				}
+			}
+			if out.err != nil && !errors.Is(out.err, ErrCancelled) {
 				code, message := streamError(out.err)
 				fmt.Fprint(w, "event: error\ndata: ")
 				_ = enc.Encode(map[string]string{"code": code, "message": message})
@@ -257,9 +285,11 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 				flusher.Flush()
 				return
 			}
-			fmt.Fprint(w, "event: result\ndata: ")
-			_ = enc.Encode(out.result)
-			fmt.Fprint(w, "\n")
+			if out.result != nil {
+				fmt.Fprint(w, "event: result\ndata: ")
+				_ = enc.Encode(out.result)
+				fmt.Fprint(w, "\n")
+			}
 			fmt.Fprint(w, "event: done\ndata: {}\n\n")
 			flusher.Flush()
 			return
@@ -267,8 +297,20 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// CancelRun 取消会话内正在运行的 run（仅发起人本人或 maintainer/admin）。
+func (h *Handler) CancelRun(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	if err := h.svc.CancelRun(r.Context(), claims.UserID, claims.Role, chi.URLParam(r, "id"), chi.URLParam(r, "runID")); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]bool{"cancelled": true})
+}
+
 func streamError(err error) (string, string) {
 	switch {
+	case errors.Is(err, ErrCancelled):
+		return "cancelled", "已停止生成"
 	case errors.Is(err, ErrQuota):
 		return "quota_exceeded", "今日 AI 助手次数已用完"
 	case errors.Is(err, ErrUpstream):

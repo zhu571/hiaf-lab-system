@@ -156,8 +156,18 @@ export function listAdminAssistantToolCalls(params: { days?: number; status?: st
   return request<{ items: AssistantToolCall[] }>({ url: '/admin/assistant/tool-calls', params })
 }
 
+// cancelAssistantRun 取消正在运行的 run（服务端会停止模型流并落 cancelled 状态）。
+export function cancelAssistantRun(sessionId: string, runId: string) {
+  return request<{ cancelled: boolean }>({
+    url: `/assistant/sessions/${sessionId}/runs/${runId}/cancel`,
+    method: 'POST',
+    data: {}
+  })
+}
+
 export type AssistantStreamHandlers = {
   onStart?: () => void
+  onRun?: (runId: string) => void
   onDelta?: (delta: string) => void
   onResult: (result: AssistantRunResult) => void
   onError?: (message: string) => void
@@ -207,6 +217,14 @@ export async function startAssistantRunStream(
         .join('\n')
       const event = eventLine?.slice(7) || 'message'
       if (event === 'start') handlers.onStart?.()
+      if (event === 'run' && dataLine) {
+        try {
+          const runId = JSON.parse(dataLine)?.run_id
+          if (typeof runId === 'string' && runId) handlers.onRun?.(runId)
+        } catch {
+          // ignore malformed run event
+        }
+      }
       if ((event === 'delta' || event === 'message') && dataLine) {
         try {
           const delta = JSON.parse(dataLine)?.delta
