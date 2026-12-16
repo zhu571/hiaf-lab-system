@@ -310,8 +310,9 @@ py-agent 侧 `tools/assistant.py`：
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
-- E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`，随每日 02:00 定时任务跑）：
-  admin 能看到健康度面板与会话，member 看不到面板；日志「问 AI」跳到助手页并预填引用草稿。
+- E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`，
+  随每日 02:00 定时任务跑）：admin 能看到健康度面板与会话，member 看不到面板；
+  日志「问 AI」跳到助手页并预填引用草稿；会话分享链接公开页只读展示、撤销后不可用。
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
 

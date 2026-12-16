@@ -138,7 +138,7 @@ hiaf-lab-system/
 │   ├── src/styles/         # tokens/base/utilities/element-overrides/themes/dark.css
 │   ├── src/utils/          # datetime.ts/statusMeta.ts/chartTheme.ts/testDataPaste.ts
 │   ├── src/views/          # 33 个业务视图
-│   └── e2e/                # Playwright 冒烟（15 spec 20 用例；手动 + 每日 02:00 定时跑，见 ci.yml e2e-smoke）
+│   └── e2e/                # Playwright 冒烟（16 spec 21 用例；手动 + 每日 02:00 定时跑，见 ci.yml e2e-smoke）
 ├── migrations/             # PostgreSQL 迁移脚本
 ├── deploy/                 # Docker Compose、frp、Nginx、scan-ingest watcher
 ├── images/                 # 运行时图片附件目录
