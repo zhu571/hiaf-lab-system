@@ -295,8 +295,10 @@ describe('AssistantView', () => {
           seq: 1,
           tool_name: 'propose_log_entry',
           params: JSON.stringify({ content: '跨用户提议内容', project_id: 'p1' }),
+          result_digest: 'digest123',
+          audit_request_id: 'req_abc123',
           status: 'pending_approval',
-          duration_ms: 0,
+          duration_ms: 7,
           created_at: '2026-12-01T10:00:00+08:00'
         }
       ]
@@ -313,6 +315,13 @@ describe('AssistantView', () => {
     expect(listAdminAssistantToolCalls).toHaveBeenCalledWith({ days: 7, status: '', limit: 50 })
     expect(adminWrapper.text()).toContain('跨用户提议内容')
     expect(adminWrapper.text()).toContain('propose_log_entry')
+    const expandIcon = adminWrapper.find('.el-table__expand-icon')
+    expect(expandIcon.exists()).toBe(true)
+    await expandIcon.trigger('click')
+    await flushPromises()
+    expect(adminWrapper.text()).toContain('digest123')
+    expect(adminWrapper.text()).toContain('req_abc123')
+    expect(adminWrapper.text()).toContain('"content": "跨用户提议内容"')
   })
 
   it('停止生成：点击停止调用取消接口，服务端结果回来保留部分回答', async () => {
