@@ -198,6 +198,12 @@
    生产已上线新静态 `index-CpcF2sCN.js`（entry 引用 `assistantQuote-DzEnK7jK.js`）；
    `vue-tsc --noEmit` 通过，前端 87 文件 / 520 用例全绿（含 `assistantQuote` 4 用例、
    AssistantView 引用消费用例、LogDetail/Issues「问 AI」用例）。
+10. **管理员审计详情展开 + 引用 E2E（#375/#376，生产 `c665d35`）**：
+    - 弹窗行展开显示 run/session/user 全 ID、审计请求号、结果摘要、耗时、格式化参数
+      （vitest 断言展开后可见 `digest123`、`req_abc123` 与 `"content": "跨用户提议内容"`）；
+      生产静态 `index-Db5HJTHW.js`（引用 `AssistantView-CZmyhmUL.js`）；
+    - 新 E2E spec `assistant-quote.spec.ts` 在分支上 `workflow_dispatch` 通过（run 49734047995），
+      共 15 spec / 20 用例；AGENTS 计数与 §8 文档已更新，夜间 02:00 定时任务会持续覆盖。
 
 ## 5. 回复链路
 
