@@ -432,6 +432,36 @@ func TestDBDailyRunLimit(t *testing.T) {
 	}
 }
 
+func TestDBToolCallUsageCounter(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "计数"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	run := &Run{SessionID: sess.ID, UserID: dbTestUserID, Model: "test", PromptVersion: "test-v1"}
+	if err := repo.CreateRun(ctx, run); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	if err := repo.RecordToolCall(ctx, run.ID, "list_my_todos", []byte(`{"date":""}`), []byte(`[]`),
+		"success", 3, "req-1"); err != nil {
+		t.Fatalf("RecordToolCall: %v", err)
+	}
+	if _, err := repo.InsertPendingToolCall(ctx, run.ID, "propose_log_entry", `{"content":"x"}`); err != nil {
+		t.Fatalf("InsertPendingToolCall: %v", err)
+	}
+	usage, err := svc.Usage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.ToolCalls != 2 {
+		t.Fatalf("tool_calls = %d, want 2", usage.ToolCalls)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

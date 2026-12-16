@@ -330,6 +330,19 @@ func (r *Repository) RecordToolCall(ctx context.Context, runID, toolName string,
 		         (SELECT COALESCE(MAX(seq), 0) + 1 FROM assistant_tool_calls WHERE run_id = $1::uuid),
 		         $2, $3::jsonb, $4, $5, $6, $7)`,
 		runID, toolName, string(params), digest, status, durationMS, requestID)
+	if err != nil {
+		return err
+	}
+	return r.bumpToolCallUsage(ctx, runID)
+}
+
+// bumpToolCallUsage 累加该 run 所属用户当日 tool_calls 计数（assistant_usage）。
+func (r *Repository) bumpToolCallUsage(ctx context.Context, runID string) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO assistant_usage (user_id, usage_date, tool_calls)
+		 SELECT r.user_id, CURRENT_DATE, 1 FROM assistant_runs r WHERE r.id = $1::uuid
+		 ON CONFLICT (user_id, usage_date)
+		 DO UPDATE SET tool_calls = assistant_usage.tool_calls + 1`, runID)
 	return err
 }
 
@@ -343,7 +356,13 @@ func (r *Repository) InsertPendingToolCall(ctx context.Context, runID, toolName,
 		         $2, $3::jsonb, 'pending_approval')
 		 RETURNING id`,
 		runID, toolName, params).Scan(&id)
-	return id, err
+	if err != nil {
+		return "", err
+	}
+	if err := r.bumpToolCallUsage(ctx, runID); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 func (r *Repository) ListToolCallsBySession(ctx context.Context, sessionID string) ([]ToolCall, error) {

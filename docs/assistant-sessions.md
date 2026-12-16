@@ -38,13 +38,14 @@
 - 前端管理员审计弹窗：`/assistant` 侧栏「跨用户工具调用」，按状态（全部/待审批/已批准/已拒绝/
   失败/过期）与窗口（7/30/90 天）筛选，列出时间、状态、工具、用户/会话短 ID、参数摘要
 - 用量展示：侧栏「今日用量」带 Token 入/出；admin 健康度面板带「Token 入/出」
+- `assistant_usage.tool_calls` 按当日累加：每次写入 `assistant_tool_calls`（只读工具/待审批
+  写工具）都会给所属用户的当日计数 +1，`/usage` 返回今日 `tool_calls`
 
 未实现（后续）：
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
 - 附件、引用、分享链接
 - 管理员审计页面里的单条详情/跳转（当前列表已可见会话/用户短 ID 与参数摘要）
-- `assistant_usage.tool_calls` 未累加（`/usage` 返回恒 0；按 run 的调用明细在 `assistant_tool_calls`）
 
 ## 2. 数据表
 
