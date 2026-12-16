@@ -21,6 +21,7 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 		r.Use(middleware.AuthRequired)
 		r.Use(middleware.RequireRole(auth.RoleAdmin))
 		r.Get("/stats", assistantHandler.Stats)
+		r.Get("/tool-calls", assistantHandler.AdminToolCalls)
 	})
 	r.Route("/api/v1/assistant", func(r chi.Router) {
 		r.Use(middleware.AuthRequired)

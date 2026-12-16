@@ -98,6 +98,19 @@ func TestListMyTodosValidation(t *testing.T) {
 	}
 }
 
+func TestAllToolCallsValidation(t *testing.T) {
+	svc := NewService(nil)
+	ctx := context.Background()
+	for _, role := range []string{"member", "maintainer", ""} {
+		if _, err := svc.AllToolCalls(ctx, role, "", 7, 10); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("role %q err = %v, want ErrForbidden", role, err)
+		}
+	}
+	if _, err := svc.AllToolCalls(ctx, "admin", "bogus", 7, 10); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad status err = %v, want ErrInvalid", err)
+	}
+}
+
 func TestTruncateTitle(t *testing.T) {
 	long := ""
 	for i := 0; i < 50; i++ {

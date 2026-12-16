@@ -123,6 +123,16 @@ func (f *fakeService) ListMyTodos(_ context.Context, userID, date string, _ int)
 	return []ToolRecord{{Kind: "todo", ID: "td1", Title: "检查真空泵", Status: "pending"}}, nil
 }
 
+func (f *fakeService) AllToolCalls(_ context.Context, role, status string, days, limit int) ([]ToolCall, error) {
+	if role != "admin" {
+		return nil, ErrForbidden
+	}
+	if status != "" && status != "pending_approval" && status != "approved" {
+		return nil, ErrInvalid
+	}
+	return []ToolCall{{ID: "tc1", ToolName: "propose_log_entry", Status: "approved", SessionID: "s1"}}, nil
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}
@@ -176,6 +186,45 @@ func TestHandlerSearchSessionsToolRequiresService(t *testing.T) {
 	h.SearchSessionsTool(w, req)
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", w.Code)
+	}
+}
+
+func TestHandlerAdminToolCalls(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := authedRequest(http.MethodGet, "/api/v1/admin/assistant/tool-calls?days=30&status=approved&limit=10", "")
+	middleware.GetUserClaims(req.Context()).Role = "admin"
+	w := httptest.NewRecorder()
+	h.AdminToolCalls(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d", w.Code)
+	}
+	var body struct {
+		Data struct {
+			Items []ToolCall `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(body.Data.Items) != 1 || body.Data.Items[0].SessionID != "s1" {
+		t.Fatalf("unexpected items: %+v", body.Data.Items)
+	}
+
+	// 非 admin → 403
+	memberReq := authedRequest(http.MethodGet, "/api/v1/admin/assistant/tool-calls", "")
+	memberW := httptest.NewRecorder()
+	h.AdminToolCalls(memberW, memberReq)
+	if memberW.Code != http.StatusForbidden {
+		t.Fatalf("member status = %d, want 403", memberW.Code)
+	}
+
+	// 非法状态 → 400
+	badReq := authedRequest(http.MethodGet, "/api/v1/admin/assistant/tool-calls?status=bogus", "")
+	middleware.GetUserClaims(badReq.Context()).Role = "admin"
+	badW := httptest.NewRecorder()
+	h.AdminToolCalls(badW, badReq)
+	if badW.Code != http.StatusBadRequest {
+		t.Fatalf("bad status code = %d, want 400", badW.Code)
 	}
 }
 

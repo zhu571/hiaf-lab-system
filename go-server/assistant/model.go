@@ -72,6 +72,7 @@ type RunResult struct {
 type ToolCall struct {
 	ID             string `json:"id"`
 	RunID          string `json:"run_id"`
+	SessionID      string `json:"session_id,omitempty"`
 	UserID         string `json:"user_id"`
 	Seq            int    `json:"seq"`
 	ToolName       string `json:"tool_name"`
