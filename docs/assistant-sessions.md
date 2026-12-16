@@ -19,7 +19,7 @@
 - 会话摘要生成与持久化
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
-- 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描，模块 ACL）
+- 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描/实验批次，模块 ACL）
 - 工具调用写入 `assistant_tool_calls`（run_id/seq/status/duration/request_id）
 - 写工具 `propose_log_entry`：只登记 `pending_approval`，不写业务数据
 - 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
@@ -76,7 +76,7 @@
 | POST | `/sessions/{id}/tool-calls/{toolID}/approve` | 审批通过并执行写工具（maintainer/admin） |
 | POST | `/sessions/{id}/tool-calls/{toolID}/reject` | 拒绝待审批工具（maintainer/admin） |
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
-| POST | `/tools/project-search` | 内部只读工具：项目日志/Issue/经验/扫描（SERVICE_TOKEN） |
+| POST | `/tools/project-search` | 内部只读工具：项目日志/Issue/经验/扫描/实验批次（SERVICE_TOKEN） |
 | POST | `/tools/propose-log` | 内部写工具入口：登记待审批日志（SERVICE_TOKEN） |
 | POST | `/tools/my-todos` | 内部只读工具：某用户某天的未完成待办（SERVICE_TOKEN） |
 | GET | `/api/v1/admin/assistant/stats?days=7` | 管理员健康度汇总（窗口 1..90 天，默认 7） |
@@ -156,7 +156,7 @@ py-agent 侧 `tools/assistant.py`：
 - `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
-- 项目会话额外注册 `search_project_records`（只读）与 `propose_log_entry`（待审批）；
+- 项目会话额外注册 `search_project_records`（只读，覆盖日志/Issue/经验/扫描/实验批次）与 `propose_log_entry`（待审批）；
 - 写工具不直接写数据，模型要求写操作时提示走人工审批；
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
 

@@ -136,6 +136,10 @@ func (s *Service) List(projectID, userID, userRole string, params RunListParams)
 	params.Campaign = strings.TrimSpace(params.Campaign)
 	params.Status = strings.TrimSpace(params.Status)
 	params.RunType = strings.TrimSpace(params.RunType)
+	params.Keyword = strings.TrimSpace(params.Keyword)
+	if len([]rune(params.Keyword)) > 100 {
+		return nil, ErrInvalidInput
+	}
 	if params.Status != "" && !validStatus(params.Status) || params.RunType != "" && !validRunType(params.RunType) {
 		return nil, ErrInvalidInput
 	}

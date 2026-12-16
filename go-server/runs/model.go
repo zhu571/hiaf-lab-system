@@ -89,8 +89,10 @@ type RunListParams struct {
 	Campaign  string
 	Status    string
 	RunType   string
-	Page      int
-	PerPage   int
+	// Keyword 对 name/description/campaign 做不区分大小写的包含匹配（助手项目检索用）。
+	Keyword string
+	Page    int
+	PerPage int
 }
 
 type RunListResult struct {

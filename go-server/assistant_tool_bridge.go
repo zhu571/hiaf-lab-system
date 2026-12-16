@@ -13,6 +13,7 @@ import (
 	"github.com/zhu571/hiaf-lab-system/go-server/issues"
 	"github.com/zhu571/hiaf-lab-system/go-server/logs"
 	"github.com/zhu571/hiaf-lab-system/go-server/middleware"
+	"github.com/zhu571/hiaf-lab-system/go-server/runs"
 	"github.com/zhu571/hiaf-lab-system/go-server/scans"
 	"github.com/zhu571/hiaf-lab-system/go-server/todos"
 )
@@ -25,6 +26,7 @@ type assistantToolProvider struct {
 	issues      *issues.Service
 	experiences *experiences.Service
 	scans       *scans.Service
+	runs        *runs.Service
 }
 
 func (p assistantToolProvider) SearchProject(ctx context.Context, userID, projectID, query string, limit int) ([]assistant.ToolRecord, error) {
@@ -99,6 +101,29 @@ func (p assistantToolProvider) SearchProject(ctx context.Context, userID, projec
 			out = append(out, assistant.ToolRecord{
 				Kind: "scan", ID: item.ID, Title: item.Filename,
 				Snippet:   truncate(strings.Join(item.Tags, ", "), 240),
+				CreatedAt: item.CreatedAt.Format(time.RFC3339),
+			})
+		}
+	}
+
+	runRes, err := p.runs.List(projectID, userID, role, runs.RunListParams{Keyword: query, Page: 1, PerPage: limit})
+	if err != nil {
+		if firstErr == nil {
+			firstErr = err
+		}
+	} else {
+		for _, item := range runRes.Items {
+			snippet := item.Description
+			if item.Campaign != nil && *item.Campaign != "" {
+				if snippet != "" {
+					snippet = *item.Campaign + " · " + snippet
+				} else {
+					snippet = *item.Campaign
+				}
+			}
+			out = append(out, assistant.ToolRecord{
+				Kind: "run", ID: item.ID, Title: item.Name,
+				Snippet: truncate(snippet, 240), Status: item.Status,
 				CreatedAt: item.CreatedAt.Format(time.RFC3339),
 			})
 		}

@@ -408,7 +408,7 @@ Body：`{content}`。响应 201：`Comment`。错误：403 `comments_disabled`�
 
 ### `GET /api/v1/projects/{id}/experiment-runs`
 
-参数：`campaign`、`status`、`run_type`、`page`、`per_page`。响应：`{items, total, page, per_page}`。权限：`PermRead`。
+参数：`campaign`、`status`、`run_type`、`q`（按 name/description/campaign 不区分大小写包含匹配，≤100 字）、`page`、`per_page`。响应：`{items, total, page, per_page}`。权限：`PermRead`。
 
 ### `POST /api/v1/projects/{id}/experiment-runs`
 

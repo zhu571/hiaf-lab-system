@@ -64,6 +64,12 @@ func (r *Repository) List(params RunListParams) ([]ExperimentRun, int, error) {
 			parts = append(parts, fmt.Sprintf("%s = $%d", filter.column, len(args)))
 		}
 	}
+	if kw := params.Keyword; kw != "" {
+		args = append(args, "%"+kw+"%")
+		n := len(args)
+		parts = append(parts, fmt.Sprintf(
+			"(name ILIKE $%d OR COALESCE(description, '') ILIKE $%d OR COALESCE(campaign, '') ILIKE $%d)", n, n, n))
+	}
 	where := " WHERE " + strings.Join(parts, " AND ")
 	var total int
 	if err := r.db.QueryRow(`SELECT COUNT(*) FROM experiment_runs`+where, args...).Scan(&total); err != nil {

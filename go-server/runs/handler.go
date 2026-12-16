@@ -47,7 +47,8 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	params := RunListParams{
 		Campaign: r.URL.Query().Get("campaign"), Status: r.URL.Query().Get("status"),
-		RunType: r.URL.Query().Get("run_type"), Page: queryInt(r, "page", 1), PerPage: queryInt(r, "per_page", 20),
+		RunType: r.URL.Query().Get("run_type"), Keyword: r.URL.Query().Get("q"),
+		Page: queryInt(r, "page", 1), PerPage: queryInt(r, "per_page", 20),
 	}
 	result, err := h.svc.List(projectID(r), middleware.EffectiveUserID(r.Context()), claims.Role, params)
 	if err != nil {

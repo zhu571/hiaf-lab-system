@@ -95,7 +95,7 @@ func main() {
 	attachmentsHandler := storage.attachmentsHandler
 	assistantSvc.SetToolProvider(assistantToolProvider{
 		db: db, auth: authSvc, logs: logsSvc, issues: issuesSvc,
-		experiences: experiencesSvc, scans: storage.scansSvc,
+		experiences: experiencesSvc, scans: storage.scansSvc, runs: runsSvc,
 	})
 	assistantSvc.SetToolWriter(assistantToolWriter{auth: authSvc, logs: logsSvc})
 	agentSvc.SetExecutor(candidateExecutor{issues: issuesSvc, experiences: experiencesSvc})
