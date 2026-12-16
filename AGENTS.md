@@ -32,9 +32,9 @@ HIAF 低温气体靶实验室的多人协作日志管理平台。系统已完成
 
 - `docs/`：API、权限审计、仪器安全、项目设计、Agent 策略、维护策略等设计文档。
 - `go-server/`：Go 后端，20+ 个模块包（含 automation、steptemplates、todos、testdata 等）。
-- `web-ui/`：Vue 3 + Element Plus 前端，32 个业务视图 + 4 个布局壳 + base/business 分层组件，目录结构与约定见 §5/§6。
+- `web-ui/`：Vue 3 + Element Plus 前端，33 个业务视图 + 4 个布局壳 + base/business 分层组件，目录结构与约定见 §5/§6。
 - `py-agent/`：Python LightAgent 服务 + EPICS 虚拟 IOC。
-- `migrations/`：PostgreSQL 迁移脚本（54 个版本）。
+- `migrations/`：PostgreSQL 迁移脚本（55 个版本）。
 - `deploy/`：Docker Compose（10 个服务）、Dockerfile、secrets。
 - `.github/workflows/ci.yml`：Go、前端、Python Agent 三个 CI job。
 
@@ -137,7 +137,7 @@ hiaf-lab-system/
 │   ├── src/stores/         # 仅 auth/project 两个全局 store（业务数据保持页面本地态）
 │   ├── src/styles/         # tokens/base/utilities/element-overrides/themes/dark.css
 │   ├── src/utils/          # datetime.ts/statusMeta.ts/chartTheme.ts/testDataPaste.ts
-│   ├── src/views/          # 32 个业务视图
+│   ├── src/views/          # 33 个业务视图
 │   └── e2e/                # Playwright 冒烟（15 spec 20 用例；手动 + 每日 02:00 定时跑，见 ci.yml e2e-smoke）
 ├── migrations/             # PostgreSQL 迁移脚本
 ├── deploy/                 # Docker Compose、frp、Nginx、scan-ingest watcher

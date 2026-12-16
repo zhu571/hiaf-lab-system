@@ -87,6 +87,13 @@
             <span v-if="activeSession.status === 'archived'" class="assistant-shared">{{ t('assistant.archived') }}</span>
           </strong>
           <div class="assistant-main-actions">
+            <el-button
+              v-if="activeSession.status !== 'archived'"
+              size="small"
+              @click="openShareDialog"
+            >
+              {{ t('assistant.share') }}
+            </el-button>
             <el-button size="small" :loading="renaming" @click="renameActive">
               {{ t('assistant.rename') }}
             </el-button>
@@ -220,19 +227,58 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+    <el-dialog v-model="shareDialog" :title="t('assistant.shareTitle')" width="620px">
+      <div class="assistant-share-create">
+        <el-select v-model="shareDays" size="small">
+          <el-option :label="t('assistant.shareDays1')" :value="1" />
+          <el-option :label="t('assistant.shareDays7')" :value="7" />
+          <el-option :label="t('assistant.shareDays30')" :value="30" />
+        </el-select>
+        <el-button type="primary" size="small" :loading="creatingShare" @click="createShare">
+          {{ t('assistant.shareCreate') }}
+        </el-button>
+      </div>
+      <div v-if="createdShareUrl" class="assistant-share-link">
+        <el-input :model-value="createdShareUrl" readonly size="small" />
+        <el-button size="small" @click="copyShareUrl">{{ t('assistant.shareCopy') }}</el-button>
+        <p class="assistant-share-hint">{{ t('assistant.shareLinkHint') }}</p>
+      </div>
+      <el-table v-loading="sharesLoading" :data="shares" size="small" :empty-text="t('assistant.shareEmpty')">
+        <el-table-column :label="t('assistant.shareColCreated')" width="170">
+          <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('assistant.shareColExpires')" width="170">
+          <template #default="{ row }">{{ formatDate(row.expires_at) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('assistant.shareColStatus')" width="90">
+          <template #default="{ row }">{{ shareStatusLabel(row) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('assistant.shareColAction')" min-width="90">
+          <template #default="{ row }">
+            <el-button v-if="shareIsActive(row)" link type="danger" size="small" @click="revokeShare(row)">
+              {{ t('assistant.shareRevoke') }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   archiveAssistantSession,
   createAssistantSession,
+  createAssistantShare,
   exportAssistantSession,
   listAssistantMessages,
   listAssistantSessions,
+  listAssistantShares,
+  revokeAssistantShare,
+  type AssistantShare,
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
@@ -292,6 +338,12 @@ const restoring = ref(false)
 const renaming = ref(false)
 const exporting = ref(false)
 const summarizing = ref(false)
+const shareDialog = ref(false)
+const shares = ref<AssistantShare[]>([])
+const sharesLoading = ref(false)
+const creatingShare = ref(false)
+const shareDays = ref(7)
+const createdShareUrl = ref('')
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
 
@@ -538,6 +590,71 @@ async function stopGeneration() {
   }
 }
 
+async function openShareDialog() {
+  createdShareUrl.value = ''
+  shareDays.value = 7
+  shareDialog.value = true
+  await loadShares()
+}
+
+async function loadShares() {
+  if (!activeId.value) return
+  sharesLoading.value = true
+  try {
+    const res = await listAssistantShares(activeId.value)
+    shares.value = res.items
+  } catch (err) {
+    showApiError(err, t('assistant.shareLoadFailed'))
+  } finally {
+    sharesLoading.value = false
+  }
+}
+
+async function createShare() {
+  if (!activeId.value || creatingShare.value) return
+  creatingShare.value = true
+  try {
+    const res = await createAssistantShare(activeId.value, shareDays.value)
+    createdShareUrl.value = `${window.location.origin}/share/${res.token}`
+    await loadShares()
+  } catch (err) {
+    showApiError(err, t('assistant.shareCreateFailed'))
+  } finally {
+    creatingShare.value = false
+  }
+}
+
+async function copyShareUrl() {
+  if (!createdShareUrl.value) return
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(createdShareUrl.value)
+    ElMessage.success(t('assistant.shareCopied'))
+  } catch {
+    showApiError(new Error('copy failed'), t('assistant.shareCopyFailed'))
+  }
+}
+
+async function revokeShare(share: AssistantShare) {
+  if (!activeId.value) return
+  try {
+    await revokeAssistantShare(activeId.value, share.id)
+    await loadShares()
+  } catch (err) {
+    showApiError(err, t('assistant.shareRevokeFailed'))
+  }
+}
+
+function shareIsActive(share: AssistantShare) {
+  return !share.revoked_at && new Date(share.expires_at).getTime() > Date.now()
+}
+
+function shareStatusLabel(share: AssistantShare) {
+  if (share.revoked_at) return t('assistant.shareStatusRevoked')
+  if (new Date(share.expires_at).getTime() <= Date.now()) return t('assistant.shareStatusExpired')
+  return t('assistant.shareStatusActive')
+}
+
 async function archiveActive() {
   if (!activeId.value) return
   archiving.value = true
@@ -729,6 +846,21 @@ async function startQuotedSession(quote: AssistantQuote) {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
+}
+.assistant-share-create {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.assistant-share-link {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.assistant-share-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
 }
 .assistant-call-detail {
   display: grid;

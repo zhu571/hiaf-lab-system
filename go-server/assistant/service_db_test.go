@@ -527,6 +527,84 @@ func TestDBCancelRun(t *testing.T) {
 	}
 }
 
+func TestDBShareLifecycle(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	svc.SetReplier(fakeReplier{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "分享会话"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "问题"); err != nil {
+		t.Fatalf("AddMessage: %v", err)
+	}
+	run := &Run{SessionID: sess.ID, UserID: dbTestUserID, Model: "test", PromptVersion: "test-v1"}
+	if err := repo.CreateRun(ctx, run); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	if _, err := repo.AddAssistantMessage(ctx, sess.ID, run.ID, "回答", nil); err != nil {
+		t.Fatalf("AddAssistantMessage: %v", err)
+	}
+
+	created, err := svc.CreateShare(ctx, dbTestUserID, sess.ID, 1)
+	if err != nil || created == nil || len(created.Token) < 40 {
+		t.Fatalf("CreateShare: %+v, %v", created, err)
+	}
+	// 库里只存 SHA-256 哈希，不存 token 明文。
+	var stored string
+	if err := db.QueryRowContext(ctx, `SELECT token_hash FROM assistant_shares WHERE id = $1::uuid`, created.ID).Scan(&stored); err != nil {
+		t.Fatalf("query token_hash: %v", err)
+	}
+	if stored == created.Token || len(stored) != 64 {
+		t.Fatalf("token_hash stored = %q", stored)
+	}
+
+	shares, err := svc.ListShares(ctx, dbTestUserID, sess.ID)
+	if err != nil || len(shares) != 1 || shares[0].ID != created.ID {
+		t.Fatalf("ListShares = %+v, %v", shares, err)
+	}
+	// 公开快照无需身份，只含 user/assistant 消息。
+	pub, err := svc.GetPublicShare(ctx, created.Token)
+	if err != nil {
+		t.Fatalf("GetPublicShare: %v", err)
+	}
+	if pub.Title != "分享会话" || len(pub.Messages) != 2 || pub.Messages[1].Role != "assistant" {
+		t.Fatalf("public share = %+v", pub)
+	}
+
+	if _, err := svc.CreateShare(ctx, dbTestUserID, sess.ID, 91); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("ttl 91 err = %v, want ErrInvalid", err)
+	}
+	// 读不到私有会话的其他用户不能撤销。
+	if err := svc.RevokeShare(ctx, dbTestOtherID, "member", sess.ID, created.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other user revoke err = %v, want ErrNotFound", err)
+	}
+	if err := svc.RevokeShare(ctx, dbTestUserID, "member", sess.ID, created.ID); err != nil {
+		t.Fatalf("owner revoke: %v", err)
+	}
+	if _, err := svc.GetPublicShare(ctx, created.Token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("revoked share err = %v, want ErrNotFound", err)
+	}
+
+	// 过期链接：把 expires_at 改到过去 → 404。
+	expired, err := svc.CreateShare(ctx, dbTestUserID, sess.ID, 1)
+	if err != nil {
+		t.Fatalf("CreateShare expired: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE assistant_shares SET expires_at = now() - interval '1 hour' WHERE id = $1::uuid`, expired.ID); err != nil {
+		t.Fatalf("expire share: %v", err)
+	}
+	if _, err := svc.GetPublicShare(ctx, expired.Token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expired share err = %v, want ErrNotFound", err)
+	}
+	if _, err := svc.GetPublicShare(ctx, "not-a-real-token-0123456789"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("invalid token err = %v, want ErrNotFound", err)
+	}
+}
+
 type countingReplier struct{ calls int }
 
 func (c *countingReplier) Reply(context.Context, []Message) (string, error) {

@@ -94,6 +94,23 @@ func (f *fakeService) CancelRun(_ context.Context, userID, role, sessionID, runI
 	return nil
 }
 
+func (f *fakeService) CreateShare(_ context.Context, userID, sessionID string, _ int) (*ShareCreated, error) {
+	return &ShareCreated{Share: Share{ID: "share_1", SessionID: sessionID, CreatedBy: userID}, Token: "tok"}, nil
+}
+
+func (f *fakeService) ListShares(_ context.Context, _, _ string) ([]Share, error) {
+	return []Share{}, nil
+}
+
+func (f *fakeService) RevokeShare(_ context.Context, _, _, _, _ string) error { return nil }
+
+func (f *fakeService) GetPublicShare(_ context.Context, token string) (*SharedSession, error) {
+	if token == "bad" {
+		return nil, ErrNotFound
+	}
+	return &SharedSession{Title: "分享会话", Summary: "摘要", Messages: []SharedMessage{{Role: "user", Content: "问题"}}}, nil
+}
+
 func (f *fakeService) Usage(_ context.Context, userID string) (Usage, error) {
 	return Usage{Date: "2026-11-26", Runs: 1, RunLimit: 100}, nil
 }
@@ -348,6 +365,35 @@ func TestHandlerCancelRun(t *testing.T) {
 	}
 	if svc.lastUser != "u1" {
 		t.Fatalf("cancel user = %q", svc.lastUser)
+	}
+}
+
+func TestHandlerCreateShare(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := withParam(authedRequest(http.MethodPost, "/assistant/sessions/s1/shares", `{"expires_in_days":7}`), "id", "s1")
+	w := httptest.NewRecorder()
+	h.CreateShare(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"token":"tok"`) {
+		t.Fatalf("body = %s", w.Body.String())
+	}
+}
+
+func TestHandlerGetPublicShare(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := withParam(httptest.NewRequest(http.MethodGet, "/assistant/shares/good-token-0123456789", nil), "token", "good-token-0123456789")
+	w := httptest.NewRecorder()
+	h.GetPublicShare(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "分享会话") {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	req2 := withParam(httptest.NewRequest(http.MethodGet, "/assistant/shares/bad", nil), "token", "bad")
+	w2 := httptest.NewRecorder()
+	h.GetPublicShare(w2, req2)
+	if w2.Code != http.StatusNotFound {
+		t.Fatalf("bad token status = %d body=%s", w2.Code, w2.Body.String())
 	}
 }
 

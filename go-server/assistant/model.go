@@ -110,3 +110,40 @@ type Stats struct {
 	InputTokens       int64 `json:"input_tokens"`
 	OutputTokens      int64 `json:"output_tokens"`
 }
+
+// Share 是 assistant_shares 的对外元数据（不含 token 明文）。
+type Share struct {
+	ID        string     `json:"id"`
+	SessionID string     `json:"session_id"`
+	CreatedBy string     `json:"created_by"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+// CreateShareRequest 是创建只读分享链接的请求体；ExpiresInDays 缺省 7，范围 1..90。
+type CreateShareRequest struct {
+	ExpiresInDays int `json:"expires_in_days"`
+}
+
+// ShareCreated 仅创建时返回一次 token 明文（库里只存哈希）。
+type ShareCreated struct {
+	Share
+	Token string `json:"token"`
+}
+
+// SharedMessage 是公开分享页可见的消息子集（仅 user/assistant）。
+type SharedMessage struct {
+	Role      string    `json:"role"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// SharedSession 是公开分享页的只读快照（无用户 ID、无工具调用明细）。
+type SharedSession struct {
+	Title     string          `json:"title"`
+	Summary   string          `json:"summary"`
+	CreatedAt time.Time       `json:"created_at"`
+	ExpiresAt time.Time       `json:"expires_at"`
+	Messages  []SharedMessage `json:"messages"`
+}
