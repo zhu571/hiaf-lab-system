@@ -221,6 +221,9 @@ services:
       # 多人助手（assistant）：每用户每日 run 配额（1..10000）与待审批写工具保留天数（1..365）。
       ASSISTANT_DAILY_RUN_LIMIT: ${ASSISTANT_DAILY_RUN_LIMIT:-100}
       ASSISTANT_PENDING_TTL_DAYS: ${ASSISTANT_PENDING_TTL_DAYS:-14}
+      # 自动摘要：run 结束后新消息达到阈值即后台更新会话摘要（默认开启，阈值 8..200）。
+      ASSISTANT_AUTO_SUMMARY: ${ASSISTANT_AUTO_SUMMARY:-true}
+      ASSISTANT_AUTO_SUMMARY_MESSAGES: ${ASSISTANT_AUTO_SUMMARY_MESSAGES:-24}
       KEYSIGHT_33210A_ADDR: ${KEYSIGHT_33210A_ADDR:-}
       # R6：仓库宿主路径单一来源（gascell 实际在 /home/gascell/hiaf-lab-system，
       # 在 .env 设 REPO_ROOT 即整体生效，server/runner 同路径挂载）。

@@ -527,6 +527,61 @@ func TestDBCancelRun(t *testing.T) {
 	}
 }
 
+type countingReplier struct{ calls int }
+
+func (c *countingReplier) Reply(context.Context, []Message) (string, error) {
+	c.calls++
+	return "auto summary", nil
+}
+
+func TestDBAutoSummarize(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	rep := &countingReplier{}
+	svc.SetReplier(rep)
+	svc.SetAutoSummary(true, 3)
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "自动摘要"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "消息"); err != nil {
+			t.Fatalf("AddMessage: %v", err)
+		}
+	}
+	updated, err := svc.AutoSummarizeIfNeeded(ctx, sess.ID)
+	if err != nil || !updated {
+		t.Fatalf("first auto summary: updated=%v err=%v", updated, err)
+	}
+	got, err := svc.Get(ctx, dbTestUserID, sess.ID)
+	if err != nil || got.Summary != "auto summary" || got.SummaryUpto == nil {
+		t.Fatalf("summary = %+v, err=%v", got, err)
+	}
+	if rep.calls != 1 {
+		t.Fatalf("calls = %d, want 1", rep.calls)
+	}
+	// 没有新消息：不再触发。
+	if updated, err := svc.AutoSummarizeIfNeeded(ctx, sess.ID); updated || err != nil || rep.calls != 1 {
+		t.Fatalf("no new messages: updated=%v err=%v calls=%d", updated, err, rep.calls)
+	}
+	// 又有 3 条新消息：触发第二次。
+	for i := 0; i < 3; i++ {
+		if _, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "新消息"); err != nil {
+			t.Fatalf("AddMessage: %v", err)
+		}
+	}
+	if updated, err := svc.AutoSummarizeIfNeeded(ctx, sess.ID); !updated || err != nil || rep.calls != 2 {
+		t.Fatalf("second auto summary: updated=%v err=%v calls=%d", updated, err, rep.calls)
+	}
+	// 关闭后不再调用 LLM。
+	svc.SetAutoSummary(false, 3)
+	if updated, err := svc.AutoSummarizeIfNeeded(ctx, sess.ID); updated || err != nil || rep.calls != 2 {
+		t.Fatalf("disabled: updated=%v err=%v calls=%d", updated, err, rep.calls)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

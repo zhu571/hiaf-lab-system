@@ -18,6 +18,7 @@ func clearEnv(t *testing.T) {
 		"E5063A_ADDR", "HIOKI_IM3536_ADDR", "KEYSIGHT_33210A_ADDR",
 		"TODOS_SCHEDULER_ENABLED", "WEEKLY_SCHEDULER_ENABLED", "WEEKLY_SUMMARY_AUTHOR_ID",
 		"ASSISTANT_PENDING_TTL_DAYS", "ASSISTANT_DAILY_RUN_LIMIT",
+		"ASSISTANT_AUTO_SUMMARY", "ASSISTANT_AUTO_SUMMARY_MESSAGES",
 		"IDEMPOTENCY_V2", "RECOVERER_ENABLED", "HTTP_TIMEOUTS_ENABLED", "REQUEST_ID_PROPAGATION",
 	}
 	for _, key := range keys {
@@ -133,6 +134,40 @@ func TestLoadAssistantDailyRunLimit(t *testing.T) {
 		if _, err := Load(); err == nil {
 			t.Fatalf("ASSISTANT_DAILY_RUN_LIMIT=%s must fail", bad)
 		}
+	}
+}
+
+func TestLoadAssistantAutoSummary(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !cfg.Scheduler.AssistantAutoSummary || cfg.Scheduler.AssistantAutoSummaryMessages != 24 {
+		t.Errorf("default auto summary = %v/%d", cfg.Scheduler.AssistantAutoSummary, cfg.Scheduler.AssistantAutoSummaryMessages)
+	}
+
+	clearEnv(t)
+	t.Setenv("ASSISTANT_AUTO_SUMMARY", "false")
+	t.Setenv("ASSISTANT_AUTO_SUMMARY_MESSAGES", "40")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantAutoSummary || cfg.Scheduler.AssistantAutoSummaryMessages != 40 {
+		t.Errorf("override auto summary = %v/%d", cfg.Scheduler.AssistantAutoSummary, cfg.Scheduler.AssistantAutoSummaryMessages)
+	}
+	for _, bad := range []string{"7", "201", "abc"} {
+		clearEnv(t)
+		t.Setenv("ASSISTANT_AUTO_SUMMARY_MESSAGES", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("ASSISTANT_AUTO_SUMMARY_MESSAGES=%s must fail", bad)
+		}
+	}
+	clearEnv(t)
+	t.Setenv("ASSISTANT_AUTO_SUMMARY", "maybe")
+	if _, err := Load(); err == nil {
+		t.Fatal("ASSISTANT_AUTO_SUMMARY=maybe must fail")
 	}
 }
 
