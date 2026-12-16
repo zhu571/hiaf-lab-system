@@ -133,6 +133,17 @@
 4. 一次 run 在 `py-agent` 侧最多 4 轮工具往返，`done` 且模型为 `py-agent`；
 5. py-agent-interpret 重启不再出现 `FileExistsError: 'logs'`（镜像内预建目录）。
 
+后续改进验收（2026-12-16，生产 `8000db6`）：
+
+1. **工具调用状态对成员可见 + 待审批提醒（#357）**：`POST /tools/propose-log` 后
+   `assistant_tool_calls` 新增 `pending_approval`，告警中心出现
+   `info / source=agent / "AI 助手有待审批的写操作"`（detail 含 tool_call/project/run/用户）；
+   随后 `reject` 200，告警 `resolve` 200；前端面板与角色按钮由 vitest 覆盖。
+2. **项目检索纳入实验批次（#358）**：临时建一个 run（name/description 含「助手检索冒烟」）→
+   `POST /tools/project-search` 返回 `kinds=['run']`，标题/状态/摘要正确 → 删除 run 200。
+3. **管理员跨用户工具调用审计（#359）**：`GET /api/v1/admin/assistant/tool-calls?days=30` 返回
+   跨用户/跨会话记录（含 `session_id`、`user_id`、`status`）；maintainer 令牌 → 403。
+
 ## 5. 回复链路
 
 ```text

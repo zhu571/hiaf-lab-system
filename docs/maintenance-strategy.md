@@ -318,6 +318,11 @@ migrations/
 >   `deploy/scripts/backup.sh` 的 `RCLONE_REMOTE`。在此之前只有单机副本，磁盘故障会同时
 >   丢失业务库与本地备份。
 > - 恢复演练：`deploy/scripts/restore-check.sh` 可用（恢复到临时库校验表数、迁移版本、关键行）。
+> - 恢复演练记录（2026-12-16，生产）：`restore-check.sh` 取最新备份
+>   `/opt/lab-backups/lab-20261216.dump` 恢复到临时库 `lab_restore_check`：
+>   表数 72/72、迁移 v54/54、`scans` 424/424、`daily_reports` 29 行（最新 2026-11-25），通过；
+>   结束后临时库已 drop。注意本地备份只含数据库 `pg_dump`，无附件/Influx（脚本按缺失跳过），
+>   所以这次演练只验证了 DB 可恢复性。
 
 生产数据库备份要求：
 
