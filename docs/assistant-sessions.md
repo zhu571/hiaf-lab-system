@@ -224,6 +224,9 @@
     无 Cookie 公开 GET 200，仅标题/摘要/user+assistant 正文（无 user_id/tool_calls/run_id）；
     未登录创建被拒（403）；撤销后公开访问 404；会话归档后分享 404；非法 token 404；
     生产静态 `index-CMIsFhwc.js`，`/share/<任意路径>` SPA 路由 200。
+12. **分享链接 E2E（#380）**：新 spec `assistant-share.spec.ts` 在分支上 `workflow_dispatch` 通过
+    （run 49744306786）：创建会话/消息/分享 → 公开页断言标题、消息与「只读分享」、无输入框/撤销入口 →
+    撤销后刷新页面显示「分享链接不存在」；E2E 共 16 spec / 21 用例，AGENTS 与 §8 已同步。
 
 ## 5. 回复链路
 
