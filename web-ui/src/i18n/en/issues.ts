@@ -7,6 +7,7 @@ export default {
     detail: 'Issue Detail',
     reasonPlaceholder: 'Reason for status change',
     updateStatus: 'Update Status',
+    askAssistant: 'Ask AI',
     fieldTitle: 'Title',
     severity: 'Severity',
     description: 'Description',

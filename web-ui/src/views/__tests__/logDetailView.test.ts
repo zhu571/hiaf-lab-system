@@ -26,9 +26,11 @@ vi.mock('@/api/projects', () => ({
   ])
 }))
 
+const routerPush = vi.hoisted(() => vi.fn())
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'log_01' } }),
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() })
+  useRouter: () => ({ push: routerPush, back: vi.fn() })
 }))
 
 import { getLog } from '@/api/logs'
@@ -65,6 +67,35 @@ describe('LogDetailView 挂载冒烟', () => {
     expect(wrapper.text()).toContain('低温') // category i18n
     expect(wrapper.text()).toContain('低温靶项目') // 项目名解析 + 跳转入口
     expect(wrapper.text()).toContain('已确认')
+  })
+
+  it('「问 AI」把日志写成引用并跳到 /assistant', async () => {
+    vi.mocked(getLog).mockResolvedValueOnce({
+      id: 'log_01',
+      project_id: 'proj_01',
+      author_id: 'user_01',
+      occurred_at: '2026-08-14T09:00:00+08:00',
+      category: 'cryo',
+      content: '降温到 4K 并稳定',
+      raw_snippet: '4K 稳定',
+      source: 'agent',
+      content_status: 'confirmed',
+      created_at: '2026-08-14T09:05:00+08:00'
+    })
+    sessionStorage.clear()
+    const wrapper = mountView()
+    await flushPromises()
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('问 AI'))
+    expect(btn).toBeTruthy()
+    await btn!.trigger('click')
+    const raw = sessionStorage.getItem('assistant_quote')
+    expect(raw).toBeTruthy()
+    const quote = JSON.parse(raw!) as { title: string; text: string }
+    expect(quote.title).toContain('日志')
+    expect(quote.text).toContain('降温到 4K 并稳定')
+    expect(quote.text).toContain('低温')
+    expect(routerPush).toHaveBeenCalledWith('/assistant')
+    sessionStorage.clear()
   })
 
   it('404 归 notFound 空态；网络错误走错误态 + 重试', async () => {

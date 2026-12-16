@@ -19,6 +19,7 @@ export default {
   logDetail: {
     title: '日志详情',
     back: '返回',
+    askAssistant: '问 AI',
     project: '项目',
     occurredAt: '发生时间',
     category: '分类',

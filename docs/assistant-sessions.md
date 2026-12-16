@@ -24,6 +24,10 @@
   `ASSISTANT_AUTO_SUMMARY_MESSAGES`（默认 24）时自动生成/更新摘要
   （`ASSISTANT_AUTO_SUMMARY` 默认 true 可关）；全服务串行、失败只记日志、不阻塞回复；
   手动「生成摘要」按钮保留
+- **跨页引用（问 AI）**：日志详情 / Issue 抽屉的「问 AI」把当前记录整理成带分隔线的引用文本，
+  经 `sessionStorage` 一次性传草稿到 `/assistant`；助手页挂载时消费后自动新建
+  「引用：日志 xxxxxxxx」/「引用：Issue xxxxxxxx」会话并预填输入框（文本截断到 6000 字，
+  取走即清，不会误发）
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描/实验批次，模块 ACL）
@@ -51,7 +55,7 @@
 未实现（后续）：
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
-- 附件、引用、分享链接
+- 附件、会话内引用与分享链接（跨页「问 AI」引用已实现：日志/Issue → 助手草稿）
 - 管理员审计页面里的单条详情/跳转（当前列表已可见会话/用户短 ID 与参数摘要）
 
 ## 2. 数据表
@@ -254,6 +258,8 @@ py-agent 侧 `tools/assistant.py`：
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要）。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
   maintainer/admin 的待审批项显示，其他成员只读可见。
+- 日志详情/Issue 抽屉提供「问 AI」：带入引用草稿后助手页自动新建「引用：…」会话并预填输入框，
+  用户确认后再发送。
 
 ## 8. 测试
 
@@ -264,7 +270,9 @@ py-agent 侧 `tools/assistant.py`：
   关闭不调用 LLM）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
-- 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板与 admin 健康度面板）；
+- 前端：assistant API SSE 解析（含 `run` 事件）、取消接口契约、AssistantView 页面测试
+  （待审批面板、admin 健康度面板、停止生成、引用草稿消费）、`assistantQuote` 工具测试、
+  LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`，随每日 02:00 定时任务跑）：
   admin 能看到健康度面板与会话，member 看不到面板。
 - CI 迁移 up/down 覆盖 052/053。

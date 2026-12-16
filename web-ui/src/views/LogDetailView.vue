@@ -2,7 +2,10 @@
   <div class="page">
     <div class="toolbar">
       <h2>{{ t('logDetail.title') }}</h2>
-      <el-button @click="goBack">{{ t('logDetail.back') }}</el-button>
+      <div class="toolbar-actions">
+        <el-button :disabled="!log" @click="askAssistant">{{ t('logDetail.askAssistant') }}</el-button>
+        <el-button @click="goBack">{{ t('logDetail.back') }}</el-button>
+      </div>
     </div>
     <StateBlock
       :loading="loading"
@@ -89,6 +92,7 @@ import { resolveLocalizedText } from '@/utils/contentLanguage'
 import { getLog, listReportsByLog, type DailyReportRef, type LogItem } from '@/api/logs'
 import { listIssuesByLog, type Issue } from '@/api/issues'
 import { useProjectStore } from '@/stores/project'
+import { setAssistantQuote } from '@/utils/assistantQuote'
 
 const route = useRoute()
 const router = useRouter()
@@ -145,6 +149,26 @@ function goBack() {
   else router.push('/projects')
 }
 
+// askAssistant：把当前日志整理成引用文本，带到 AI 助手页新建会话并预填输入框。
+function askAssistant() {
+  const item = log.value
+  if (!item) return
+  const text = [
+    '请基于下面的日志内容回答我的问题：',
+    '',
+    '---',
+    `类别：${categoryLabel(item.category)}`,
+    `发生时间：${formatDateTime(item.occurred_at)}`,
+    '内容：',
+    item.content,
+    '---',
+    '',
+    '我的问题：'
+  ].join('\n')
+  setAssistantQuote({ title: `日志 ${String(item.id).slice(0, 8)}`, text })
+  void router.push('/assistant')
+}
+
 function goProject() {
   if (log.value?.project_id) router.push(`/projects/${log.value.project_id}/logs`)
 }
@@ -155,6 +179,10 @@ function openIssue(issue: Issue) {
 </script>
 
 <style scoped>
+.toolbar-actions {
+  display: flex;
+  gap: var(--space-2);
+}
 .panel {
   align-content: start;
   display: grid;
