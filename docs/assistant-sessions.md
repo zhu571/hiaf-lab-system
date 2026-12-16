@@ -280,8 +280,8 @@ py-agent 侧 `tools/assistant.py`：
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费）、`assistantQuote` 工具测试、
   LogDetailView「问 AI」用例；
-- E2E（`web-ui/e2e/assistant-admin.spec.ts`，随每日 02:00 定时任务跑）：
-  admin 能看到健康度面板与会话，member 看不到面板。
+- E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`，随每日 02:00 定时任务跑）：
+  admin 能看到健康度面板与会话，member 看不到面板；日志「问 AI」跳到助手页并预填引用草稿。
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
 
