@@ -430,6 +430,33 @@ func (s *Service) StartPendingExpiry(ctx context.Context, ttl time.Duration) {
 	}
 }
 
+// AllToolCalls 管理员跨用户审计视图：窗口内全部工具调用（可按状态过滤）。
+func (s *Service) AllToolCalls(ctx context.Context, role, status string, days, limit int) ([]ToolCall, error) {
+	if role != auth.RoleAdmin {
+		return nil, ErrForbidden
+	}
+	status = strings.TrimSpace(status)
+	switch status {
+	case "", "pending_approval", "approved", "rejected", "failed", "expired":
+	default:
+		return nil, ErrInvalid
+	}
+	if days <= 0 || days > 90 {
+		days = 7
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	calls, err := s.repo.ListAllToolCalls(ctx, time.Now().AddDate(0, 0, -days), status, limit)
+	if err != nil {
+		return nil, err
+	}
+	if calls == nil {
+		calls = []ToolCall{}
+	}
+	return calls, nil
+}
+
 // Stats 返回管理员可见的助手健康度汇总；days 为统计窗口（1..90 天，缺省 7）。
 func (s *Service) Stats(ctx context.Context, role string, days int) (Stats, error) {
 	if role != auth.RoleAdmin {

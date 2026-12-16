@@ -265,6 +265,65 @@ func TestDBProposeLogNotifiesAlert(t *testing.T) {
 	}
 }
 
+func TestDBListAllToolCalls(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	ctx := context.Background()
+
+	sess1, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "审计-a"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	sess2, err := svc.Create(ctx, dbTestOtherID, CreateSessionRequest{Title: "审计-b"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	run1 := &Run{SessionID: sess1.ID, UserID: dbTestUserID, Model: "test", PromptVersion: "test-v1"}
+	run2 := &Run{SessionID: sess2.ID, UserID: dbTestOtherID, Model: "test", PromptVersion: "test-v1"}
+	for _, run := range []*Run{run1, run2} {
+		if err := repo.CreateRun(ctx, run); err != nil {
+			t.Fatalf("CreateRun: %v", err)
+		}
+	}
+	pendingID := insertPendingToolCall(t, db, run1.ID, 0)
+	approvedID := insertPendingToolCall(t, db, run2.ID, 0)
+	if err := repo.SetToolCallStatus(ctx, approvedID, "approved", "digest"); err != nil {
+		t.Fatalf("SetToolCallStatus: %v", err)
+	}
+
+	// admin 可跨用户看到两条，session_id 已回填。
+	all, err := svc.AllToolCalls(ctx, "admin", "", 7, 50)
+	if err != nil {
+		t.Fatalf("AllToolCalls: %v", err)
+	}
+	byID := map[string]ToolCall{}
+	for _, tc := range all {
+		byID[tc.ID] = tc
+	}
+	if byID[pendingID].SessionID != sess1.ID || byID[pendingID].UserID != dbTestUserID {
+		t.Fatalf("pending row = %+v", byID[pendingID])
+	}
+	if byID[approvedID].SessionID != sess2.ID || byID[approvedID].UserID != dbTestOtherID {
+		t.Fatalf("approved row = %+v", byID[approvedID])
+	}
+
+	// 状态过滤
+	pendingOnly, err := svc.AllToolCalls(ctx, "admin", "pending_approval", 7, 50)
+	if err != nil {
+		t.Fatalf("AllToolCalls pending: %v", err)
+	}
+	for _, tc := range pendingOnly {
+		if tc.Status != "pending_approval" {
+			t.Fatalf("unexpected status %q", tc.Status)
+		}
+	}
+	// 非 admin 拒绝
+	if _, err := svc.AllToolCalls(ctx, "maintainer", "", 7, 50); err != ErrForbidden {
+		t.Fatalf("maintainer err = %v, want ErrForbidden", err)
+	}
+}
+
 type fakeStreamReplier struct{}
 
 func (fakeStreamReplier) Reply(context.Context, []Message) (string, error) {

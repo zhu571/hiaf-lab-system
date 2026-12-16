@@ -34,7 +34,7 @@
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
 - 附件、引用、分享链接
-- 管理员跨用户审计接口（当前工具调用只能按会话查；审计链已有请求级记录）
+- 管理员跨用户审计**页面**（接口已有 `GET /api/v1/admin/assistant/tool-calls`）
 - token 用量回传（`assistant_runs.input_tokens/output_tokens` 目前恒为 0）
 
 ## 2. 数据表
@@ -81,6 +81,7 @@
 | POST | `/tools/propose-log` | 内部写工具入口：登记待审批日志（SERVICE_TOKEN） |
 | POST | `/tools/my-todos` | 内部只读工具：某用户某天的未完成待办（SERVICE_TOKEN） |
 | GET | `/api/v1/admin/assistant/stats?days=7` | 管理员健康度汇总（窗口 1..90 天，默认 7） |
+| GET | `/api/v1/admin/assistant/tool-calls?days=&status=&limit=` | 管理员跨用户工具调用列表（状态过滤、窗口 ≤90 天、limit ≤200） |
 
 ## 4. 权限
 
@@ -211,6 +212,10 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 
 - 生产观测（2026-12-11）：`sessions=5, runs=5, failed_runs=0, avg_run_duration_ms≈6.4s`，
   工具审批 `approved=1, rejected=1, pending=0`。
+- `GET /api/v1/admin/assistant/tool-calls?days=7&status=pending_approval&limit=50`（admin-only）：
+  跨用户列出工具调用（含 `session_id`、`user_id`、`tool_name`、参数、状态、`result_digest`），
+  `status` 取 `pending_approval/approved/rejected/failed/expired` 或留空；`days` 默认 7（1..90），
+  `limit` 默认 50（≤200）。只读 `assistant_*` 表，不写审计；暂无前端页面。
 
 ## 10. 运维
 - 迁移：`052_assistant_sessions`、`053_assistant_message_author`。

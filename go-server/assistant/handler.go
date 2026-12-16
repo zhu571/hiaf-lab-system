@@ -36,6 +36,7 @@ type serviceAPI interface {
 	ApproveToolCall(ctx context.Context, approverID, role, sessionID, toolID string) (*ToolCall, error)
 	RejectToolCall(ctx context.Context, approverID, role, sessionID, toolID string) error
 	Stats(ctx context.Context, role string, days int) (Stats, error)
+	AllToolCalls(ctx context.Context, role, status string, days, limit int) ([]ToolCall, error)
 	ListMyTodos(ctx context.Context, userID, date string, limit int) ([]ToolRecord, error)
 }
 
@@ -153,6 +154,19 @@ func (h *Handler) Usage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	common.WriteSuccess(w, r, usage)
+}
+
+// AdminToolCalls 管理员跨用户工具调用列表（可按 status / days / limit 过滤）。
+func (h *Handler) AdminToolCalls(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	items, err := h.svc.AllToolCalls(r.Context(), claims.Role, r.URL.Query().Get("status"), days, limit)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]any{"items": items})
 }
 
 // Stats 返回管理员视角的助手汇总（窗口内会话/run/工具审批计数）。
