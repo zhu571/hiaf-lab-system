@@ -40,23 +40,24 @@ class AssistantReplier:
         self.agent.loaded_tools = {}
 
     def reply(self, messages, user_id="", project_id="", run_id="", session_summary=""):
-        """messages: [{role: user|assistant, content: str}]，返回 {answer, model}。"""
-        query = self._query(messages, session_summary)
-        result = self.agent.run(
-            query,
-            tools=self._tools(user_id, project_id, run_id),
-            use_skills=False,
-            max_retry=self.MAX_TOOL_ROUNDS,
-            result_format="str",
-            metadata={"extra_body": {"thinking": {"type": "disabled"}}},
-        )
-        answer = str(result).strip()
+        """messages: [{role: user|assistant, content: str}]，返回 {answer, model, usage}。
+
+        非流式接口内部复用流式收集（LightAgent 0.9.4 非流式路径不暴露 usage）。
+        """
+        usage = {}
+        answer = "".join(
+            self.reply_stream(messages, user_id, project_id, run_id, session_summary, usage=usage)
+        ).strip()
         if not answer:
             raise ValueError("empty assistant reply")
-        return {"answer": answer[:8000], "model": MODEL}
+        return {"answer": answer[:8000], "model": MODEL, "usage": usage}
 
-    def reply_stream(self, messages, user_id="", project_id="", run_id="", session_summary=""):
-        """流式版本：逐块 yield 文本；结束时校验非空并限制总长度。"""
+    def reply_stream(self, messages, user_id="", project_id="", run_id="", session_summary="", usage=None):
+        """流式版本：逐块 yield 文本；结束时校验非空并限制总长度。
+
+        usage 传入 dict 时，结束时回填 {"input_tokens", "output_tokens"}（按轮累计；
+        SiliconFlow/DeepSeek 流式 usage 为累计快照，每轮在 finish_reason 处取最后一次快照）。
+        """
         query = self._query(messages, session_summary)
         stream = self.agent.run(
             query,
@@ -64,10 +65,15 @@ class AssistantReplier:
             use_skills=False,
             max_retry=self.MAX_TOOL_ROUNDS,
             stream=True,
-            metadata={"extra_body": {"thinking": {"type": "disabled"}}},
+            metadata={"extra_body": {
+                "thinking": {"type": "disabled"},
+                "stream_options": {"include_usage": True},
+            }},
         )
         total = 0
+        acc = _UsageAccumulator()
         for chunk in stream:
+            acc.feed(chunk)
             text = _chunk_text(chunk)
             if not text:
                 continue
@@ -77,6 +83,9 @@ class AssistantReplier:
             text = text[:remaining]
             total += len(text)
             yield text
+        acc.close()
+        if usage is not None:
+            usage.update(acc.result())
         if total == 0:
             raise ValueError("empty assistant reply")
 
@@ -229,6 +238,93 @@ def _chunk_text(chunk):
         if content:
             return content
     return ""
+
+
+def _chunk_has_choices(chunk):
+    if isinstance(chunk, str):
+        return False
+    if isinstance(chunk, dict):
+        return bool(chunk.get("choices"))
+    return bool(getattr(chunk, "choices", None))
+
+
+def _chunk_finish_reason(chunk):
+    if isinstance(chunk, str):
+        return None
+    if isinstance(chunk, dict):
+        choices = chunk.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            return None
+        return choices[0].get("finish_reason")
+    choices = getattr(chunk, "choices", None) or []
+    if not choices:
+        return None
+    return getattr(choices[0], "finish_reason", None)
+
+
+def _chunk_usage(chunk):
+    """取 chunk 上的 usage 快照 (prompt_tokens, completion_tokens)；无则 None。"""
+    if isinstance(chunk, str):
+        return None
+    usage = chunk.get("usage") if isinstance(chunk, dict) else getattr(chunk, "usage", None)
+    if not usage:
+        return None
+    if isinstance(usage, dict):
+        prompt = usage.get("prompt_tokens")
+        completion = usage.get("completion_tokens")
+    else:
+        prompt = getattr(usage, "prompt_tokens", None)
+        completion = getattr(usage, "completion_tokens", None)
+    if prompt is None and completion is None:
+        return None
+    return int(prompt or 0), int(completion or 0)
+
+
+class _UsageAccumulator:
+    """累计一次提问的 token 用量（兼容不同 provider 的流式 usage 形态）。
+
+    - SiliconFlow/DeepSeek：每个 chunk 都带 usage，且 completion_tokens 是**累计增量**，
+      因此不能逐 chunk 相加，只能在 finish_reason 处取该轮最后一次快照；
+    - 部分 provider：只在最后一个空 choices 的 chunk 带 usage，此时在轮次结束后补取；
+    - 多轮工具循环：每轮各取一次快照并累加。
+    """
+
+    def __init__(self):
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self._snap = None
+        self._fallback = None
+        self._closed = False
+
+    def feed(self, chunk):
+        usage = _chunk_usage(chunk)
+        if _chunk_has_choices(chunk):
+            # 上一轮以「空 choices 的 usage 尾块」收尾时，先结算上一轮
+            if not self._closed and self._fallback is not None:
+                self._flush()
+            self._closed = False
+            if usage is not None:
+                self._snap = usage
+            if _chunk_finish_reason(chunk) is not None:
+                self._flush()
+        elif usage is not None:
+            self._fallback = usage
+
+    def _flush(self):
+        snap = self._snap or self._fallback
+        if snap is not None:
+            self.input_tokens += snap[0]
+            self.output_tokens += snap[1]
+            self._closed = True
+        self._snap = None
+        self._fallback = None
+
+    def close(self):
+        if not self._closed:
+            self._flush()
+
+    def result(self):
+        return {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens}
 
 
 def validate_assistant_reply(data):

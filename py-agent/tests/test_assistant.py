@@ -124,6 +124,127 @@ class AssistantReplyStreamTest(unittest.TestCase):
         self.assertEqual(_chunk_text("plain"), "plain")
         self.assertEqual(_chunk_text(object()), "")
 
+    def test_stream_usage_cumulative_snapshot_per_round(self):
+        """SiliconFlow/DeepSeek：每块都带累计 usage，只能取 finish 处快照，不能相加。"""
+        from tools.assistant import AssistantReplier
+
+        class Usage:
+            def __init__(self, prompt, completion):
+                self.prompt_tokens = prompt
+                self.completion_tokens = completion
+
+        class Delta:
+            def __init__(self, content):
+                self.content = content
+
+        class Choice:
+            def __init__(self, content, finish_reason=None):
+                self.delta = Delta(content)
+                self.finish_reason = finish_reason
+
+        class Chunk:
+            def __init__(self, choices, usage=None):
+                self.choices = choices
+                self.usage = usage
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                yield Chunk([Choice("你")], Usage(9, 1))
+                yield Chunk([Choice("好", "stop")], Usage(9, 2))
+                yield Chunk([], Usage(9, 2))  # 尾随空 choices 的最终 usage 快照
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        chunks = list(replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage))
+        self.assertEqual("".join(chunks), "你好")
+        self.assertEqual(usage, {"input_tokens": 9, "output_tokens": 2})
+
+    def test_stream_usage_sums_across_tool_rounds(self):
+        from tools.assistant import AssistantReplier
+
+        class Delta:
+            content = "x"
+
+        class Choice:
+            def __init__(self, finish_reason=None):
+                self.delta = Delta()
+                self.finish_reason = finish_reason
+
+        class Chunk:
+            def __init__(self, choices, usage):
+                self.choices = choices
+                self.usage = {"prompt_tokens": usage[0], "completion_tokens": usage[1]}
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                yield Chunk([Choice(None)], (5, 1))
+                yield Chunk([Choice("tool_calls")], (5, 3))
+                yield Chunk([Choice(None)], (7, 2))
+                yield Chunk([Choice("stop")], (7, 4))
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        list(replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage))
+        self.assertEqual(usage, {"input_tokens": 12, "output_tokens": 7})
+
+    def test_stream_usage_only_trailing_chunk(self):
+        from tools.assistant import AssistantReplier
+
+        class Delta:
+            content = "ok"
+
+        class Choice:
+            finish_reason = "stop"
+            delta = Delta()
+
+        class Chunk:
+            def __init__(self, choices, usage=None):
+                self.choices = choices
+                self.usage = usage
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                yield Chunk([Choice()])
+                yield Chunk([], {"prompt_tokens": 3, "completion_tokens": 4})
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        list(replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage))
+        self.assertEqual(usage, {"input_tokens": 3, "output_tokens": 4})
+
+    def test_reply_returns_usage_and_enables_stream_usage(self):
+        from tools.assistant import AssistantReplier
+
+        class Delta:
+            content = "好"
+
+        class Choice:
+            finish_reason = "stop"
+            delta = Delta()
+
+        class Chunk:
+            choices = [Choice()]
+            usage = {"prompt_tokens": 4, "completion_tokens": 1}
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                self.kwargs = kwargs
+                yield Chunk()
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        from tools.parse import MODEL as _MODEL
+        result = replier.reply([{"role": "user", "content": "hi"}])
+        self.assertEqual(result["answer"], "好")
+        self.assertEqual(result["model"], _MODEL)
+        self.assertEqual(result["usage"], {"input_tokens": 4, "output_tokens": 1})
+        self.assertTrue(replier.agent.kwargs.get("stream"))
+        extra = replier.agent.kwargs["metadata"]["extra_body"]
+        self.assertEqual(extra["stream_options"], {"include_usage": True})
+
 
 if __name__ == "__main__":
     unittest.main()

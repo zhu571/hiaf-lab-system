@@ -39,6 +39,24 @@ func userIDFromContext(ctx context.Context) string {
 type projectIDKey struct{}
 type runIDKey struct{}
 type sessionSummaryKey struct{}
+type usageSinkKey struct{}
+
+// TokenUsage 是一次回复的 token 用量（由 py-agent 的 usage 事件/字段回传）。
+type TokenUsage struct {
+	InputTokens  int64
+	OutputTokens int64
+}
+
+// WithUsageSink 注入一个可变用量槽；Replier 实现对 usage 回传时写入该槽。
+// 用 context 传槽而不是改 Replier/StreamingReplier 签名，保持既有测试与调用方不变。
+func WithUsageSink(ctx context.Context, sink *TokenUsage) context.Context {
+	return context.WithValue(ctx, usageSinkKey{}, sink)
+}
+
+func usageSinkFromContext(ctx context.Context) *TokenUsage {
+	v, _ := ctx.Value(usageSinkKey{}).(*TokenUsage)
+	return v
+}
 
 func WithProjectID(ctx context.Context, projectID string) context.Context {
 	return context.WithValue(ctx, projectIDKey{}, projectID)
@@ -163,6 +181,19 @@ func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDel
 			if event == "done" {
 				continue
 			}
+			if event == "usage" {
+				var u struct {
+					InputTokens  int64 `json:"input_tokens"`
+					OutputTokens int64 `json:"output_tokens"`
+				}
+				if err := json.Unmarshal([]byte(data), &u); err == nil {
+					if sink := usageSinkFromContext(ctx); sink != nil {
+						sink.InputTokens = u.InputTokens
+						sink.OutputTokens = u.OutputTokens
+					}
+				}
+				continue
+			}
 			var chunk struct {
 				Delta string `json:"delta"`
 			}
@@ -214,9 +245,19 @@ func (r *httpReplier) Reply(ctx context.Context, messages []Message) (string, er
 	}
 	var out struct {
 		Answer string `json:"answer"`
+		Usage  *struct {
+			InputTokens  int64 `json:"input_tokens"`
+			OutputTokens int64 `json:"output_tokens"`
+		} `json:"usage"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		return "", fmt.Errorf("decode assistant reply: %w", err)
+	}
+	if out.Usage != nil {
+		if sink := usageSinkFromContext(ctx); sink != nil {
+			sink.InputTokens = out.Usage.InputTokens
+			sink.OutputTokens = out.Usage.OutputTokens
+		}
 	}
 	if strings.TrimSpace(out.Answer) == "" {
 		return "", fmt.Errorf("empty assistant reply")

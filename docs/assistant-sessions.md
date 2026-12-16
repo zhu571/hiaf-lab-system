@@ -29,13 +29,16 @@
 - 待审批写工具登记成功后向告警中心报一条 `info`（source=agent），避免提议长期无人处理
 - 待审批超期治理：超过 `ASSISTANT_PENDING_TTL_DAYS`（默认 14 天）仍未审批的工具置
   `status=expired`，不会被执行
+- token 用量回传：py-agent 流式请求携带 `stream_options.include_usage`，按轮取 usage
+  快照（兼容 SiliconFlow 每块累计快照与 OpenAI 仅尾块 usage 两种形态；多轮工具循环逐轮累加）；
+  SSE 末尾发 `event: usage`、非流式响应带 `usage` 字段；Go 写入
+  `assistant_runs.input_tokens/output_tokens` 并累加 `assistant_usage`；stats 汇总窗口内总量
 
 未实现（后续）：
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
 - 附件、引用、分享链接
 - 管理员跨用户审计**页面**（接口已有 `GET /api/v1/admin/assistant/tool-calls`）
-- token 用量回传（`assistant_runs.input_tokens/output_tokens` 目前恒为 0）
 
 ## 2. 数据表
 
@@ -155,7 +158,9 @@ POST /sessions/{id}/runs
   -> 读消息：摘要覆盖部分折叠成 session_summary，原文最多 12 条
   -> 调 py-agent POST /v1/assistant-reply
        {messages:[{role,content}...], session_summary?}（单条 ≤4000 字）
+       SSE 额外发 event: usage；非流式响应带 usage
   -> 写 assistant 消息（content_json 可选）
+  -> 回填 assistant_runs.input_tokens/output_tokens 并累加 assistant_usage
   -> run done；失败 run failed + 502 upstream_error
 ```
 
@@ -167,6 +172,9 @@ py-agent 侧 `tools/assistant.py`：
 - 一次提问允许最多 4 轮模型/工具往返回合（`AssistantReplier.MAX_TOOL_ROUNDS`），
   避免「先检索再回答」被两轮上限截断；
 - `reply_stream` 用 `run(stream=True)`，Go 消费 py-agent SSE 后转发 `delta`；
+- 流式请求带 `stream_options.include_usage`（放在 `metadata.extra_body`），`reply`（非流式）
+  内部也走流式收集以拿到 usage；`_UsageAccumulator` 按轮取 usage 快照并累加
+  （每轮 finish_reason 处取最后一次快照；仅尾块带 usage 的 provider 在尾块结算）；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
 - 项目会话额外注册 `search_project_records`（只读，覆盖日志/Issue/经验/扫描/实验批次）与 `propose_log_entry`（待审批）；
@@ -178,7 +186,7 @@ py-agent 侧 `tools/assistant.py`：
 - 默认每用户每日 100 次 run（`defaultDailyRuns`）。
 - run 创建时计数，失败尝试也计入，防止刷接口。
 - 超限返回 `429 quota_exceeded`。
-- `GET /usage` 返回 `runs/run_limit`，前端显示“今日用量”。
+- `GET /usage` 返回 `runs/input_tokens/output_tokens/run_limit`，前端显示“今日用量”与 Token 入/出。
 
 ## 7. 前端
 
@@ -195,9 +203,10 @@ py-agent 侧 `tools/assistant.py`：
 ## 8. 测试
 
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
-  只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总。
+  只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
+  assistant_runs/assistant_usage → stats）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
-  工具注册（含 `list_my_todos`）、工具轮次上限。
+  工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
 - 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板与 admin 健康度面板）；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`，随每日 02:00 定时任务跑）：
   admin 能看到健康度面板与会话，member 看不到面板。
@@ -208,7 +217,8 @@ py-agent 侧 `tools/assistant.py`：
 
 - `GET /api/v1/admin/assistant/stats?days=N`（admin-only）返回窗口内计数：
   `sessions/active_sessions/project_sessions`、`runs/failed_runs/avg_run_duration_ms`、
-  `pending_tool_calls/approved_tool_calls/rejected_tool_calls/failed_tool_calls/expired_tool_calls`；
+  `pending_tool_calls/approved_tool_calls/rejected_tool_calls/failed_tool_calls/expired_tool_calls`、
+  `input_tokens/output_tokens`（窗口内 run 的 token 合计）；
 - 数据来源只有 `assistant_*` 五张表，不做跨模块查询，也不读取日志正文；
 - run 耗时取 `assistant_runs.started_at → finished_at`，失败 run 计入 `failed_runs`；
 - `pending_tool_calls` 是当前存量（不限窗口），用于发现长期未处理的人工审批；

@@ -112,6 +112,7 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('泵的真空度上不去')
     expect(wrapper.text()).toContain('3')
     expect(wrapper.text()).toContain('100')
+    expect(wrapper.text()).toContain('Token 入 10 / 出 20')
   })
 
   it('发送消息：SSE result 追加消息并清空输入', async () => {
@@ -179,7 +180,9 @@ describe('AssistantView', () => {
       approved_tool_calls: 2,
       rejected_tool_calls: 1,
       failed_tool_calls: 0,
-      expired_tool_calls: 4
+      expired_tool_calls: 4,
+      input_tokens: 1200,
+      output_tokens: 3400
     })
 
     const memberWrapper = await mountView('member')
@@ -192,6 +195,7 @@ describe('AssistantView', () => {
     expect(adminWrapper.text()).toContain('待审批 3')
     expect(adminWrapper.text()).toContain('已过期 4')
     expect(adminWrapper.text()).toContain('6400ms')
+    expect(adminWrapper.text()).toContain('Token 入/出 1200/3400')
     expect(adminWrapper.find('.assistant-stats-warn').exists()).toBe(true)
   })
 
