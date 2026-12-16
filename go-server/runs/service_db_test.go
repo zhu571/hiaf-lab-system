@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	_ "github.com/lib/pq"
@@ -267,6 +268,33 @@ func TestDBListRuns(t *testing.T) {
 	}
 	if norm.PerPage != 100 {
 		t.Fatalf("per_page clamp: %d", norm.PerPage)
+	}
+}
+
+func TestDBListRunsKeyword(t *testing.T) {
+	db := openRunsTestDB(t)
+	svc := newRunsDBService(db)
+	createDBRun(t, db, "keyword-真空检漏-a")
+	createDBRun(t, db, "keyword-其他批次")
+
+	// name 命中（中文关键词）
+	res, err := svc.List(runTestProjectID, runOwnerUserID, auth.RoleMember, RunListParams{Keyword: "真空检漏"})
+	if err != nil || res.Total != 1 || res.Items[0].Name != "keyword-真空检漏-a" {
+		t.Fatalf("keyword name: res=%+v err=%v", res, err)
+	}
+	// campaign 命中且大小写不敏感（createDBRun 写入 campaign=camp-1）
+	res, err = svc.List(runTestProjectID, runOwnerUserID, auth.RoleMember, RunListParams{Keyword: "CAMP-1"})
+	if err != nil || res.Total != 2 {
+		t.Fatalf("keyword campaign: res=%+v err=%v", res, err)
+	}
+	// 无命中
+	res, err = svc.List(runTestProjectID, runOwnerUserID, auth.RoleMember, RunListParams{Keyword: "不存在的关键词xyz"})
+	if err != nil || res.Total != 0 {
+		t.Fatalf("keyword miss: res=%+v err=%v", res, err)
+	}
+	// 过长关键词 → 400
+	if _, err := svc.List(runTestProjectID, runOwnerUserID, auth.RoleMember, RunListParams{Keyword: strings.Repeat("x", 101)}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("long keyword: got %v, want ErrInvalidInput", err)
 	}
 }
 

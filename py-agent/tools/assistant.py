@@ -139,7 +139,7 @@ class AssistantReplier:
         search_project_records.tool_info = {
             "tool_name": "search_project_records",
             "tool_title": "搜索项目记录",
-            "tool_description": "按关键词搜索当前项目内的日志、Issue、经验库和扫描记录，只读。",
+            "tool_description": "按关键词搜索当前项目内的日志、Issue、经验库、扫描记录和实验批次，只读。",
             "tool_params": [
                 {"name": "query", "description": "搜索关键词", "type": "string", "required": True},
             ],
