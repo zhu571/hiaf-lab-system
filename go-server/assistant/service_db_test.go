@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -395,6 +396,39 @@ func TestDBRunTokensPersisted(t *testing.T) {
 	}
 	if stats.InputTokens < 22 || stats.OutputTokens < 44 {
 		t.Fatalf("stats tokens = %d/%d", stats.InputTokens, stats.OutputTokens)
+	}
+}
+
+func TestDBDailyRunLimit(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeReplier{})
+	svc.SetDailyRunLimit(2)
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "配额"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "问题"); err != nil {
+			t.Fatalf("run %d: %v", i+1, err)
+		}
+	}
+	if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "第三次"); !errors.Is(err, ErrQuota) {
+		t.Fatalf("third run err = %v, want ErrQuota", err)
+	}
+	usage, err := svc.Usage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.RunLimit != 2 || usage.Runs != 2 {
+		t.Fatalf("usage = %+v, want runs=2 limit=2", usage)
+	}
+	// 未设置时回退默认 100。
+	fresh := NewService(NewRepository(db))
+	if usage, err := fresh.Usage(ctx, dbTestOtherID); err != nil || usage.RunLimit != defaultDailyRuns {
+		t.Fatalf("default limit usage = %+v, err = %v", usage, err)
 	}
 }
 

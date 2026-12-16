@@ -51,6 +51,8 @@ type Service struct {
 	writer   ToolWriter
 	todos    TodoProvider
 	alertFn  func(title, detail string) error
+	// dailyRunLimit 每日每用户 run 上限；0 表示用 defaultDailyRuns。
+	dailyRunLimit int
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
@@ -72,6 +74,20 @@ func (s *Service) SetTodoProvider(p TodoProvider) { s.todos = p }
 
 // SetAlertReporter 由 main 注入（告警中心），待审批写工具登记后提醒，避免无人处理。
 func (s *Service) SetAlertReporter(fn func(title, detail string) error) { s.alertFn = fn }
+
+// SetDailyRunLimit 由 main 注入每用户每日 run 配额（<=0 用默认 100）。
+func (s *Service) SetDailyRunLimit(limit int) {
+	if limit > 0 {
+		s.dailyRunLimit = limit
+	}
+}
+
+func (s *Service) runLimit() int {
+	if s.dailyRunLimit > 0 {
+		return s.dailyRunLimit
+	}
+	return defaultDailyRuns
+}
 
 func (s *Service) Create(ctx context.Context, userID string, req CreateSessionRequest) (*Session, error) {
 	var projectID *string
@@ -201,7 +217,7 @@ func (s *Service) Usage(ctx context.Context, userID string) (Usage, error) {
 	if err != nil {
 		return Usage{}, err
 	}
-	usage.RunLimit = defaultDailyRuns
+	usage.RunLimit = s.runLimit()
 	return usage, nil
 }
 
@@ -563,7 +579,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	if sess.Status != statusActive {
 		return nil, ErrInvalid
 	}
-	if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= defaultDailyRuns {
+	if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= s.runLimit() {
 		return nil, ErrQuota
 	}
 	userMsg, err := s.AddMessage(ctx, userID, sessionID, content)

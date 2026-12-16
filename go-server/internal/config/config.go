@@ -75,6 +75,8 @@ type Scheduler struct {
 	WeeklyAuthorID string
 	// AssistantPendingTTLDays 是 assistant 待审批写工具的保留天数，超过即置 expired。
 	AssistantPendingTTLDays int
+	// AssistantDailyRunLimit 是 assistant 每用户每日 run 配额（默认 100）。
+	AssistantDailyRunLimit int
 }
 
 // Features 是渐进式改造的开关：默认开启新行为，保留 false 回滚路径。
@@ -148,6 +150,13 @@ func Load() (*Config, error) {
 	if assistantPendingTTL < 1 || assistantPendingTTL > 365 {
 		return nil, fmt.Errorf("config: ASSISTANT_PENDING_TTL_DAYS invalid (%d)", assistantPendingTTL)
 	}
+	assistantDailyLimit, err := envInt("ASSISTANT_DAILY_RUN_LIMIT", 100)
+	if err != nil {
+		return nil, fmt.Errorf("config: ASSISTANT_DAILY_RUN_LIMIT: %w", err)
+	}
+	if assistantDailyLimit < 1 || assistantDailyLimit > 10000 {
+		return nil, fmt.Errorf("config: ASSISTANT_DAILY_RUN_LIMIT invalid (%d)", assistantDailyLimit)
+	}
 
 	selfBase := env("SELF_BASE_URL", "http://127.0.0.1:"+port)
 
@@ -195,6 +204,7 @@ func Load() (*Config, error) {
 			WeeklyEnabled:           weeklyEnabled,
 			WeeklyAuthorID:          env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
 			AssistantPendingTTLDays: assistantPendingTTL,
+			AssistantDailyRunLimit:  assistantDailyLimit,
 		},
 		Features: Features{
 			IdempotencyV2:        idempotencyV2,

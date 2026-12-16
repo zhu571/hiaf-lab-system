@@ -17,7 +17,7 @@ func clearEnv(t *testing.T) {
 		"SELF_BASE_URL", "ATTACHMENT_DIR", "REPO_ROOT",
 		"E5063A_ADDR", "HIOKI_IM3536_ADDR", "KEYSIGHT_33210A_ADDR",
 		"TODOS_SCHEDULER_ENABLED", "WEEKLY_SCHEDULER_ENABLED", "WEEKLY_SUMMARY_AUTHOR_ID",
-		"ASSISTANT_PENDING_TTL_DAYS",
+		"ASSISTANT_PENDING_TTL_DAYS", "ASSISTANT_DAILY_RUN_LIMIT",
 		"IDEMPOTENCY_V2", "RECOVERER_ENABLED", "HTTP_TIMEOUTS_ENABLED", "REQUEST_ID_PROPAGATION",
 	}
 	for _, key := range keys {
@@ -104,6 +104,34 @@ func TestLoadAssistantPendingTTL(t *testing.T) {
 		t.Setenv("ASSISTANT_PENDING_TTL_DAYS", bad)
 		if _, err := Load(); err == nil {
 			t.Fatalf("ASSISTANT_PENDING_TTL_DAYS=%s must fail", bad)
+		}
+	}
+}
+
+func TestLoadAssistantDailyRunLimit(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantDailyRunLimit != 100 {
+		t.Errorf("default daily limit = %d, want 100", cfg.Scheduler.AssistantDailyRunLimit)
+	}
+
+	clearEnv(t)
+	t.Setenv("ASSISTANT_DAILY_RUN_LIMIT", "20")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantDailyRunLimit != 20 {
+		t.Errorf("override daily limit = %d, want 20", cfg.Scheduler.AssistantDailyRunLimit)
+	}
+	for _, bad := range []string{"0", "-1", "10001", "abc"} {
+		clearEnv(t)
+		t.Setenv("ASSISTANT_DAILY_RUN_LIMIT", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("ASSISTANT_DAILY_RUN_LIMIT=%s must fail", bad)
 		}
 	}
 }
