@@ -45,6 +45,7 @@ export type AssistantRunResult = {
 export type AssistantToolCall = {
   id: string
   run_id: string
+  session_id?: string
   user_id?: string
   seq: number
   tool_name: string
@@ -148,6 +149,11 @@ export function rejectAssistantToolCall(sessionId: string, toolCallId: string) {
     method: 'POST',
     data: {}
   })
+}
+
+// listAdminAssistantToolCalls 管理员跨用户工具调用列表（仅 admin；status 留空=全部）。
+export function listAdminAssistantToolCalls(params: { days?: number; status?: string; limit?: number } = {}) {
+  return request<{ items: AssistantToolCall[] }>({ url: '/admin/assistant/tool-calls', params })
 }
 
 export type AssistantStreamHandlers = {

@@ -54,6 +54,9 @@
           <span>{{ t('assistant.statsTokens') }} {{ stats.input_tokens }}/{{ stats.output_tokens }}</span>
         </div>
       </div>
+      <div v-if="isAdmin" class="assistant-admin-actions">
+        <el-button size="small" @click="openAdminCalls">{{ t('assistant.adminCalls') }}</el-button>
+      </div>
       <div v-if="loadingSessions" v-loading="true" class="assistant-loading" />
       <el-empty v-else-if="!sessions.length" :description="t('assistant.emptySessions')" />
       <ul v-else class="assistant-sessions">
@@ -156,6 +159,43 @@
         </div>
       </template>
     </section>
+    <el-dialog v-model="callsDialog" :title="t('assistant.adminCallsTitle')" width="780px">
+      <div class="assistant-calls-filters">
+        <el-select v-model="callsStatus" size="small" @change="loadAdminCalls">
+          <el-option :label="t('assistant.callsAllStatus')" value="" />
+          <el-option :label="t('assistant.toolStatus.pending')" value="pending_approval" />
+          <el-option :label="t('assistant.toolStatus.approved')" value="approved" />
+          <el-option :label="t('assistant.toolStatus.rejected')" value="rejected" />
+          <el-option :label="t('assistant.toolStatus.failed')" value="failed" />
+          <el-option :label="t('assistant.toolStatus.expired')" value="expired" />
+        </el-select>
+        <el-select v-model="callsDays" size="small" @change="loadAdminCalls">
+          <el-option :label="t('assistant.callsDays', { days: 7 })" :value="7" />
+          <el-option :label="t('assistant.callsDays', { days: 30 })" :value="30" />
+          <el-option :label="t('assistant.callsDays', { days: 90 })" :value="90" />
+        </el-select>
+      </div>
+      <el-table v-loading="loadingCalls" :data="adminCalls" size="small" :empty-text="t('assistant.callsEmpty')">
+        <el-table-column :label="t('assistant.callsColTime')" width="170">
+          <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('assistant.callsColStatus')" width="90">
+          <template #default="{ row }">
+            <span :class="['assistant-toolcall-status', row.status]">{{ toolStatusLabel(row.status) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="tool_name" :label="t('assistant.callsColTool')" width="140" />
+        <el-table-column :label="t('assistant.callsColUser')" width="90">
+          <template #default="{ row }"><span :title="row.user_id">{{ shortId(row.user_id) }}</span></template>
+        </el-table-column>
+        <el-table-column :label="t('assistant.callsColSession')" width="90">
+          <template #default="{ row }"><span :title="row.session_id">{{ shortId(row.session_id) }}</span></template>
+        </el-table-column>
+        <el-table-column :label="t('assistant.callsColParams')" min-width="160">
+          <template #default="{ row }"><span :title="row.params">{{ toolCallSummary(row) }}</span></template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -172,6 +212,7 @@ import {
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
+  listAdminAssistantToolCalls,
   approveAssistantToolCall,
   rejectAssistantToolCall,
   startAssistantRunStream,
@@ -197,6 +238,11 @@ const isAdmin = computed(() => auth.user?.role === 'admin')
 const projects = ref<Project[]>([])
 const usage = ref<AssistantUsage | null>(null)
 const stats = ref<AssistantStats | null>(null)
+const callsDialog = ref(false)
+const callsStatus = ref('')
+const callsDays = ref(7)
+const loadingCalls = ref(false)
+const adminCalls = ref<AssistantToolCall[]>([])
 const toolStatusKeys: Record<string, string> = {
   pending_approval: 'assistant.toolStatus.pending',
   approved: 'assistant.toolStatus.approved',
@@ -254,6 +300,33 @@ function toolCallSummary(tc: AssistantToolCall) {
     // 参数字符串不是 JSON 时直接显示原文
   }
   return tc.params.length > 60 ? `${tc.params.slice(0, 60)}…` : tc.params
+}
+
+function shortId(value?: string) {
+  return value ? value.slice(0, 8) : '—'
+}
+
+function openAdminCalls() {
+  callsDialog.value = true
+  void loadAdminCalls()
+}
+
+async function loadAdminCalls() {
+  if (!isAdmin.value) return
+  loadingCalls.value = true
+  try {
+    const res = await listAdminAssistantToolCalls({
+      days: callsDays.value,
+      status: callsStatus.value,
+      limit: 50
+    })
+    adminCalls.value = res.items
+  } catch (err) {
+    adminCalls.value = []
+    showApiError(err, t('assistant.adminCallsFailed'))
+  } finally {
+    loadingCalls.value = false
+  }
 }
 
 async function loadSessions() {
@@ -571,6 +644,14 @@ onMounted(() => {
 .assistant-stats-warn {
   color: var(--warn);
   font-weight: 600;
+}
+.assistant-admin-actions {
+  margin-top: var(--space-2);
+}
+.assistant-calls-filters {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 .assistant-shared {
   margin-left: var(--space-1);
