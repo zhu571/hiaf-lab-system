@@ -196,7 +196,9 @@ py-agent 侧 `tools/assistant.py`：
 
 ## 6. 配额
 
-- 默认每用户每日 100 次 run（`defaultDailyRuns`）。
+- 每用户每日 run 上限默认 100（`defaultDailyRuns`），由环境变量
+  `ASSISTANT_DAILY_RUN_LIMIT`（1..10000）配置，`config.Load` 校验后 `main` 通过
+  `SetDailyRunLimit` 注入。
 - run 创建时计数，失败尝试也计入，防止刷接口。
 - 超限返回 `429 quota_exceeded`。
 - `GET /usage` 返回 `runs/input_tokens/output_tokens/run_limit`，前端显示“今日用量”与 Token 入/出。
@@ -218,7 +220,7 @@ py-agent 侧 `tools/assistant.py`：
 
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
-  assistant_runs/assistant_usage → stats）。
+  assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
 - 前端：assistant API SSE 解析、AssistantView 页面测试（含待审批面板与 admin 健康度面板）；
@@ -258,6 +260,8 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - 回滚：先停前端入口，再按迁移 down；`assistant_*` 表可整体删除。
 - 用量表按日增长，后续可加 180 天清理任务。
 - 若 py-agent 不可用：assistant 返回 502，其他业务不受影响。
+- 配额与超期配置：`ASSISTANT_DAILY_RUN_LIMIT`（默认 100，1..10000）、
+  `ASSISTANT_PENDING_TTL_DAYS`（默认 14，1..365）；改环境变量后重建/重启 `server` 生效。
 - 待审批记录超期自动置 `expired`（`ASSISTANT_PENDING_TTL_DAYS`，默认 14 天；启动即清理一次、
   之后每 6 小时一次）。需要提前处理可手工执行：
 
