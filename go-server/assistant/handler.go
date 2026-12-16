@@ -293,16 +293,24 @@ func (h *Handler) SearchSessionsTool(w http.ResponseWriter, r *http.Request) {
 		UserID string `json:"user_id"`
 		Query  string `json:"query"`
 		Limit  int    `json:"limit"`
+		RunID  string `json:"run_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
 		return
 	}
+	start := time.Now()
 	sessions, err := h.svc.SearchForTool(r.Context(), req.UserID, req.Query, req.Limit)
+	params, _ := json.Marshal(map[string]any{"query": req.Query, "limit": req.Limit})
 	if err != nil {
+		_ = h.svc.RecordToolCall(r.Context(), req.RunID, "search_my_sessions", params, []byte(`{"error":"tool_failed"}`),
+			"failed", int(time.Since(start).Milliseconds()), common.GetRequestID(r.Context()))
 		writeError(w, r, err)
 		return
 	}
+	result, _ := json.Marshal(sessions)
+	_ = h.svc.RecordToolCall(r.Context(), req.RunID, "search_my_sessions", params, result,
+		"success", int(time.Since(start).Milliseconds()), common.GetRequestID(r.Context()))
 	common.WriteSuccess(w, r, map[string]any{"items": sessions})
 }
 
@@ -372,16 +380,24 @@ func (h *Handler) MyTodosTool(w http.ResponseWriter, r *http.Request) {
 		UserID string `json:"user_id"`
 		Date   string `json:"date"`
 		Limit  int    `json:"limit"`
+		RunID  string `json:"run_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
 		return
 	}
+	start := time.Now()
 	items, err := h.svc.ListMyTodos(r.Context(), req.UserID, req.Date, req.Limit)
+	params, _ := json.Marshal(map[string]any{"date": req.Date, "limit": req.Limit})
 	if err != nil {
+		_ = h.svc.RecordToolCall(r.Context(), req.RunID, "list_my_todos", params, []byte(`{"error":"tool_failed"}`),
+			"failed", int(time.Since(start).Milliseconds()), common.GetRequestID(r.Context()))
 		writeError(w, r, err)
 		return
 	}
+	result, _ := json.Marshal(items)
+	_ = h.svc.RecordToolCall(r.Context(), req.RunID, "list_my_todos", params, result,
+		"success", int(time.Since(start).Milliseconds()), common.GetRequestID(r.Context()))
 	common.WriteSuccess(w, r, map[string]any{"items": items})
 }
 

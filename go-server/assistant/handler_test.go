@@ -19,6 +19,11 @@ type fakeService struct {
 	lastUser   string
 	lastQuery  string
 	lastStatus string
+	// 工具调用审计捕获
+	recordedRunID  string
+	recordedTool   string
+	recordedStatus string
+	recordedCount  int
 }
 
 func (f *fakeService) Create(_ context.Context, userID string, _ CreateSessionRequest) (*Session, error) {
@@ -89,7 +94,11 @@ func (f *fakeService) SearchProject(_ context.Context, _, _, query string, _ int
 	return []ToolRecord{{Kind: "log", ID: "l1", Title: query}}, nil
 }
 
-func (f *fakeService) RecordToolCall(context.Context, string, string, []byte, []byte, string, int, string) error {
+func (f *fakeService) RecordToolCall(_ context.Context, runID, toolName string, _ []byte, _ []byte, status string, _ int, _ string) error {
+	f.recordedRunID = runID
+	f.recordedTool = toolName
+	f.recordedStatus = status
+	f.recordedCount++
 	return nil
 }
 
@@ -225,6 +234,44 @@ func TestHandlerAdminToolCalls(t *testing.T) {
 	h.AdminToolCalls(badW, badReq)
 	if badW.Code != http.StatusBadRequest {
 		t.Fatalf("bad status code = %d, want 400", badW.Code)
+	}
+}
+
+func TestHandlerReadOnlyToolsRecordAudit(t *testing.T) {
+	middleware.SetServiceToken("svc-test-token")
+	t.Cleanup(func() { middleware.SetServiceToken("") })
+	for _, tc := range []struct {
+		name     string
+		path     string
+		body     string
+		runID    string
+		toolName string
+		call     func(*Handler, http.ResponseWriter, *http.Request)
+	}{
+		{"search_sessions", "/api/v1/assistant/tools/search-sessions",
+			`{"user_id":"u1","query":"真空","limit":5,"run_id":"run-1"}`, "run-1", "search_my_sessions", (*Handler).SearchSessionsTool},
+		{"my_todos", "/api/v1/assistant/tools/my-todos",
+			`{"user_id":"u1","date":"2026-12-16","limit":5,"run_id":"run-2"}`, "run-2", "list_my_todos", (*Handler).MyTodosTool},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &fakeService{}
+			h := NewHandler(svc)
+			chained := middleware.ServiceToken()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				tc.call(h, w, r)
+			}))
+			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.body))
+			req.Header.Set("Authorization", "Bearer svc-test-token")
+			w := httptest.NewRecorder()
+			chained.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+			}
+			if svc.recordedCount != 1 || svc.recordedRunID != tc.runID ||
+				svc.recordedTool != tc.toolName || svc.recordedStatus != "success" {
+				t.Fatalf("audit recorded = run=%q tool=%q status=%q count=%d",
+					svc.recordedRunID, svc.recordedTool, svc.recordedStatus, svc.recordedCount)
+			}
+		})
 	}
 }
 
