@@ -33,12 +33,15 @@
   快照（兼容 SiliconFlow 每块累计快照与 OpenAI 仅尾块 usage 两种形态；多轮工具循环逐轮累加）；
   SSE 末尾发 `event: usage`、非流式响应带 `usage` 字段；Go 写入
   `assistant_runs.input_tokens/output_tokens` 并累加 `assistant_usage`；stats 汇总窗口内总量
+- 前端管理员审计弹窗：`/assistant` 侧栏「跨用户工具调用」，按状态（全部/待审批/已批准/已拒绝/
+  失败/过期）与窗口（7/30/90 天）筛选，列出时间、状态、工具、用户/会话短 ID、参数摘要
+- 用量展示：侧栏「今日用量」带 Token 入/出；admin 健康度面板带「Token 入/出」
 
 未实现（后续）：
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
 - 附件、引用、分享链接
-- 管理员跨用户审计**页面**（接口已有 `GET /api/v1/admin/assistant/tool-calls`）
+- 管理员审计页面里的单条详情/跳转（当前列表已可见会话/用户短 ID 与参数摘要）
 
 ## 2. 数据表
 
@@ -196,7 +199,8 @@ py-agent 侧 `tools/assistant.py`：
 - 消息区显示“我/其他成员/助手”。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
 - 提问走 `/runs/stream`，逐字渲染助手回复。
-- admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期）。
+- admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
+  并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要）。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
   maintainer/admin 的待审批项显示，其他成员只读可见。
 
@@ -236,7 +240,8 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - `GET /api/v1/admin/assistant/tool-calls?days=7&status=pending_approval&limit=50`（admin-only）：
   跨用户列出工具调用（含 `session_id`、`user_id`、`tool_name`、参数、状态、`result_digest`），
   `status` 取 `pending_approval/approved/rejected/failed/expired` 或留空；`days` 默认 7（1..90），
-  `limit` 默认 50（≤200）。只读 `assistant_*` 表，不写审计；暂无前端页面。
+  `limit` 默认 50（≤200）。只读 `assistant_*` 表，不写审计；前端入口在 `/assistant` 侧栏
+  「跨用户工具调用」弹窗（先列已见字段；不提供详情/跳转）。
 
 ## 10. 运维
 - 迁移：`052_assistant_sessions`、`053_assistant_message_author`。

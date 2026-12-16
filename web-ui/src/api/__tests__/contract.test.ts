@@ -85,6 +85,14 @@ describe('assistant.ts', () => {
     await assistantApi.getAssistantStats(30)
     expect(lastRequestConfig()).toEqual({ url: '/admin/assistant/stats', params: { days: 30 } })
   })
+
+  it('listAdminAssistantToolCalls：GET /admin/assistant/tool-calls 带过滤参数', async () => {
+    await assistantApi.listAdminAssistantToolCalls({ days: 7, status: 'pending_approval', limit: 50 })
+    expect(lastRequestConfig()).toEqual({
+      url: '/admin/assistant/tool-calls',
+      params: { days: 7, status: 'pending_approval', limit: 50 }
+    })
+  })
 })
 
 describe('assembly.ts', () => {

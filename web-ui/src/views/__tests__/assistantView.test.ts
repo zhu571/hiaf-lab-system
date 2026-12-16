@@ -15,6 +15,7 @@ vi.mock('@/api/assistant', () => ({
   getAssistantUsage: vi.fn(),
   getAssistantStats: vi.fn(),
   listAssistantToolCalls: vi.fn(),
+  listAdminAssistantToolCalls: vi.fn(),
   approveAssistantToolCall: vi.fn(),
   rejectAssistantToolCall: vi.fn(),
   startAssistantRunStream: vi.fn(),
@@ -32,6 +33,7 @@ import {
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
+  listAdminAssistantToolCalls,
   startAssistantRunStream
 } from '@/api/assistant'
 
@@ -88,6 +90,7 @@ beforeEach(() => {
   vi.mocked(getAssistantUsage).mockReset()
   vi.mocked(startAssistantRunStream).mockReset()
   vi.mocked(listAssistantToolCalls).mockReset()
+  vi.mocked(listAdminAssistantToolCalls).mockReset()
 })
 
 afterEach(() => {
@@ -248,5 +251,62 @@ describe('AssistantView', () => {
     })
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('已定位为前级泵密封问题')
+  })
+
+  it('admin 可打开跨用户工具调用列表，member 没有入口', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(getAssistantStats).mockResolvedValue({
+      window_days: 7,
+      sessions: 0,
+      active_sessions: 0,
+      project_sessions: 0,
+      runs: 0,
+      failed_runs: 0,
+      avg_run_duration_ms: 0,
+      pending_tool_calls: 0,
+      approved_tool_calls: 0,
+      rejected_tool_calls: 0,
+      failed_tool_calls: 0,
+      expired_tool_calls: 0,
+      input_tokens: 0,
+      output_tokens: 0
+    })
+    vi.mocked(listAdminAssistantToolCalls).mockResolvedValue({
+      items: [
+        {
+          id: 'tc_x',
+          run_id: 'run_1',
+          session_id: 'sess_01',
+          user_id: 'user_01',
+          seq: 1,
+          tool_name: 'propose_log_entry',
+          params: JSON.stringify({ content: '跨用户提议内容', project_id: 'p1' }),
+          status: 'pending_approval',
+          duration_ms: 0,
+          created_at: '2026-12-01T10:00:00+08:00'
+        }
+      ]
+    })
+
+    const memberWrapper = await mountView('member')
+    expect(memberWrapper.text()).not.toContain('跨用户工具调用')
+
+    const adminWrapper = await mountView('admin')
+    const btn = adminWrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))
+    expect(btn).toBeTruthy()
+    await btn!.trigger('click')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenCalledWith({ days: 7, status: '', limit: 50 })
+    expect(adminWrapper.text()).toContain('跨用户提议内容')
+    expect(adminWrapper.text()).toContain('propose_log_entry')
   })
 })
