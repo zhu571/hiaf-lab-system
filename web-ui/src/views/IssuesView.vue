@@ -37,6 +37,7 @@
         </el-select>
         <el-input v-model="reason" :placeholder="t('issues.reasonPlaceholder')" />
         <el-button @click="transition">{{ t('issues.updateStatus') }}</el-button>
+        <el-button @click="askAssistant">{{ t('issues.askAssistant') }}</el-button>
         <CommentSection :comments="selected.comments || []" @submit="comment" />
       </div>
     </el-drawer>
@@ -50,7 +51,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { showApiError } from '../composables/useNotify'
@@ -64,8 +65,10 @@ import { useListPage } from '@/composables/useListPage'
 import { statusMetaFor } from '@/utils/statusMeta'
 import { addIssueComment, createIssue, getIssue, listIssues, transitionIssue, type Issue } from '../api/issues'
 import { useProjectStore } from '../stores/project'
+import { setAssistantQuote } from '@/utils/assistantQuote'
 
 const route = useRoute()
+const router = useRouter()
 const projects = useProjectStore()
 const { t } = useI18n()
 const selected = ref<Issue | null>(null)
@@ -126,6 +129,28 @@ async function open(id: string) {
   } catch (err) {
     showApiError(err, t('issues.statusUpdateFailed'))
   }
+}
+
+// askAssistant：把当前 Issue 整理成引用文本，带到 AI 助手页新建会话并预填输入框。
+function askAssistant() {
+  const item = selected.value
+  if (!item) return
+  const text = [
+    '请基于下面的 Issue 内容分析：',
+    '',
+    '---',
+    `标题：${item.title}`,
+    `严重度：${severityLabel(item.severity)}`,
+    `状态：${statusLabel(item.status)}`,
+    '描述：',
+    item.description || '（无）',
+    '---',
+    '',
+    '我的问题：'
+  ].join('\n')
+  setAssistantQuote({ title: `Issue ${String(item.id).slice(0, 8)}`, text })
+  drawer.value = false
+  void router.push('/assistant')
 }
 
 async function transition() {

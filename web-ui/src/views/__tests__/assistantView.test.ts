@@ -31,6 +31,7 @@ vi.mock('@/api/projects', () => ({
 import {
   listAssistantSessions,
   listAssistantMessages,
+  createAssistantSession,
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
@@ -94,6 +95,7 @@ beforeEach(() => {
   vi.mocked(listAssistantToolCalls).mockReset()
   vi.mocked(listAdminAssistantToolCalls).mockReset()
   vi.mocked(cancelAssistantRun).mockReset()
+  sessionStorage.clear()
 })
 
 afterEach(() => {
@@ -375,5 +377,35 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('部分回答')
     expect(wrapper.findAll('button').find((b) => b.text().includes('停止'))).toBeFalsy()
+  })
+
+  it('消费引用草稿：自动新建会话并预填输入框', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(createAssistantSession).mockResolvedValue(
+      makeSession({ id: 'sess_quote', title: '引用：日志 abc123' })
+    )
+    sessionStorage.setItem(
+      'assistant_quote',
+      JSON.stringify({
+        title: '日志 abc123',
+        text: '请基于下面的日志内容回答：\n---\n内容\n---\n\n我的问题：'
+      })
+    )
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(createAssistantSession).toHaveBeenCalledWith('引用：日志 abc123')
+    const ta = wrapper.find('textarea').element as HTMLTextAreaElement
+    expect(ta.value).toContain('请基于下面的日志内容回答')
+    expect(wrapper.text()).toContain('引用：日志 abc123')
+    expect(sessionStorage.getItem('assistant_quote')).toBeNull()
   })
 })

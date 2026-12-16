@@ -20,8 +20,11 @@ vi.mock('@/api/projects', () => ({
   listProjects: vi.fn().mockResolvedValue([])
 }))
 
+const routerPush = vi.hoisted(() => vi.fn())
+
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { id: 'proj_01' } })
+  useRoute: () => ({ params: { id: 'proj_01' } }),
+  useRouter: () => ({ push: routerPush, back: vi.fn() })
 }))
 
 import { listIssues, getIssue, transitionIssue } from '@/api/issues'
@@ -138,5 +141,24 @@ describe('IssuesView 详情与流转', () => {
     await flushPromises()
     expect(transitionIssue).toHaveBeenCalledWith('issue_01', 'open', '')
     expect(getIssue).toHaveBeenCalledTimes(2)
+  })
+
+  it('「问 AI」把 Issue 写成引用并跳 /assistant', async () => {
+    vi.mocked(listIssues).mockResolvedValue({ items: [makeIssue()], total: 1, page: 1 })
+    vi.mocked(getIssue).mockResolvedValue(makeIssue({ comments: [] }))
+    sessionStorage.clear()
+    const wrapper = await mountView()
+    await wrapper.find('.issue-card').trigger('click')
+    await flushPromises()
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('问 AI'))
+    expect(btn).toBeTruthy()
+    await btn!.trigger('click')
+    const raw = sessionStorage.getItem('assistant_quote')
+    expect(raw).toBeTruthy()
+    const quote = JSON.parse(raw!) as { title: string; text: string }
+    expect(quote.title).toContain('Issue')
+    expect(quote.text).toContain('真空度抖动')
+    expect(routerPush).toHaveBeenCalledWith('/assistant')
+    sessionStorage.clear()
   })
 })

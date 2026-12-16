@@ -236,6 +236,7 @@ import {
 import { listProjects, type Project } from '@/api/projects'
 import { showApiError } from '@/composables/useNotify'
 import { useAuthStore } from '@/stores/auth'
+import { consumeAssistantQuote, type AssistantQuote } from '@/utils/assistantQuote'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -602,11 +603,31 @@ async function restoreActive() {  if (!activeId.value) return
 }
 
 onMounted(() => {
+  void init()
+})
+
+// init：先加载会话，再消费从日志/Issue 页带来的引用草稿；有引用时自动新建会话并预填输入框。
+async function init() {
   void loadProjects()
-  void loadSessions()
   void loadUsage()
   void loadStats()
-})
+  await loadSessions()
+  const quote = consumeAssistantQuote()
+  if (quote) await startQuotedSession(quote)
+}
+
+async function startQuotedSession(quote: AssistantQuote) {
+  try {
+    const session = await createAssistantSession(`引用：${quote.title}`)
+    sessions.value = [session, ...sessions.value]
+    activeId.value = session.id
+    messages.value = []
+    toolCalls.value = []
+    draft.value = quote.text
+  } catch (err) {
+    showApiError(err, t('assistant.createFailed'))
+  }
+}
 </script>
 
 <style scoped>

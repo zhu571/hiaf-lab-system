@@ -19,6 +19,7 @@ export default {
   logDetail: {
     title: 'Log Detail',
     back: 'Back',
+    askAssistant: 'Ask AI',
     project: 'Project',
     occurredAt: 'Occurred At',
     category: 'Category',

@@ -6,6 +6,7 @@ export default {
     detail: '问题详情',
     reasonPlaceholder: '状态变更理由',
     updateStatus: '更新状态',
+    askAssistant: '问 AI',
     fieldTitle: '标题',
     severity: '严重程度',
     description: '描述',
