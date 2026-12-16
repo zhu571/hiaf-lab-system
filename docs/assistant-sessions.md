@@ -219,6 +219,11 @@
       生产静态 `index-Db5HJTHW.js`（引用 `AssistantView-CZmyhmUL.js`）；
     - 新 E2E spec `assistant-quote.spec.ts` 在分支上 `workflow_dispatch` 通过（run 49734047995），
       共 15 spec / 20 用例；AGENTS 计数与 §8 文档已更新，夜间 02:00 定时任务会持续覆盖。
+11. **只读分享链接（#378，生产 `85e35fc`）**：迁移 055 应用（`schema_migrations=55`、`assistant_shares` 存在）；
+    创建返回 43 位 token，列表不含 token 字段；库内 `token_hash` 为 64 位且与明文不等；
+    无 Cookie 公开 GET 200，仅标题/摘要/user+assistant 正文（无 user_id/tool_calls/run_id）；
+    未登录创建被拒（403）；撤销后公开访问 404；会话归档后分享 404；非法 token 404；
+    生产静态 `index-CMIsFhwc.js`，`/share/<任意路径>` SPA 路由 200。
 
 ## 5. 回复链路
 
