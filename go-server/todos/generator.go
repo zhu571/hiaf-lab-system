@@ -104,7 +104,7 @@ func (s *Service) generateForUser(ctx context.Context, u UserSnapshot, targetDat
 	}
 	selected := selectIssues(issues, inflight)
 
-	// existing_titles 去重基线：选中 issue + 生成日在途个人待办 + 近 llmDedupDays 天 AI 每日建议标题
+	// existing_titles 去重基线：选中 issue + 生成日/目标日在途个人待办 + 近 llmDedupDays 天 AI 每日建议标题
 	// （含已过期/已完成），避免同一件事被换措辞反复生成、越积越多。
 	existing := map[string]bool{}
 	llmTitles := make([]string, 0, maxLLMExistingTitles)
@@ -130,12 +130,16 @@ func (s *Service) generateForUser(ctx context.Context, u UserSnapshot, targetDat
 	}
 	report = strings.TrimSpace(report)
 
-	open, listErr := s.repo.List(u.ID, nil, ListParams{
-		Date: reportDate, Scope: ScopeMine, Status: "open", Limit: maxOpenTodoScan,
-	})
-	if listErr != nil {
-		logError("list open todos user "+u.Username, listErr)
-	} else {
+	// 在途个人待办：生成日（今天）尚未处理的 + 已被用户显式「推迟」到目标日（明天）的，
+	// 两者都算已有任务，避免 LLM 对它们换措辞重复生成。
+	for _, day := range []string{reportDate, targetDate} {
+		open, listErr := s.repo.List(u.ID, nil, ListParams{
+			Date: day, Scope: ScopeMine, Status: "open", Limit: maxOpenTodoScan,
+		})
+		if listErr != nil {
+			logError("list open todos user "+u.Username, listErr)
+			continue
+		}
 		for _, t := range open {
 			addTitle(t.Title)
 		}
