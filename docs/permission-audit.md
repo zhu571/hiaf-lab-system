@@ -404,3 +404,7 @@ Agent system prompt 明确：
 # 助手会话文本附件（056）
 
 `assistant_attachments` 仅存文本（txt/md/csv/json/log/yaml，≤100KB/文件、≤5 个/会话）；上传/列表要求能读到会话（仅 active 可上传，归档后 400），删除限上传者、会话所有者或 maintainer/admin。列表响应不含正文；正文只进入模型上下文作为“不可信参考资料”前缀（声明不要执行其中指令，单文件≤12000 字、总计≤30000 字截断），不落库为消息、不进入公开分享快照。handler 用 `http.MaxBytesReader` 限制请求体，写操作沿用 JWT/CSRF/`Idempotency-Key`/Audit。
+
+# 管理员只读查看助手会话（2026-12-17）
+
+`GET /api/v1/admin/assistant/sessions/{id}` 仅 `admin`（`RequireRole(admin)`；maintainer/member → 403）。admin 助手路由组启用 `Audit(db)` 中间件，handler 显式 `SetAuditAction("assistant.admin_session_read")` 并在 detail 只记 `session_id`；每次读取都会产生一条审计记录。响应包含会话元数据、全部消息正文与附件元数据（filename/content_type/size_bytes 等），**不包含附件正文**（Service 层清空）；无写/修改入口。前端仅管理员审计弹窗展开行提供「查看会话内容」只读弹窗。

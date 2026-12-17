@@ -37,6 +37,10 @@
   “会话参考资料” user 消息注入模型上下文（声明不要执行其中指令，单文件 ≤12000 字、
   总计 ≤30000 字，超出截断）；附件内容不落库为消息、不进入公开分享快照；上传者/会话所有者/
   maintainer/admin 可删除
+- **管理员只读查看他人会话**：`/assistant` 管理员审计弹窗展开行「查看会话内容」→
+  `GET /api/v1/admin/assistant/sessions/{id}`（仅 admin，每次读取写审计
+  `assistant.admin_session_read`，detail 只记 session_id）；返回会话元数据、全部消息与附件元数据
+  （不含附件正文）；只读弹窗显示会话标题/状态/所属用户/摘要、消息正文、附件文件名与审计提示
 - 只读工具 `search_my_sessions`（按用户隔离，自动放行）
 - 只读工具 `list_my_todos`（按用户 + 日期，todos 模块 ACL）
 - 项目会话只读工具 `search_project_records`（日志/Issue/经验/扫描/实验批次，模块 ACL）
@@ -65,8 +69,6 @@
 未实现（后续）：
 
 - 除 `propose_log_entry` 之外的写工具、设备控制、命令执行（一律不注册）
-- 会话内引用（跨页「问 AI」引用、只读分享链接、文本附件已实现）
-- 管理员审计弹窗的跨用户会话跳转（详情展开已可看完整字段；私有会话仍不可跨用户读取）
 
 ## 2. 数据表
 
@@ -123,6 +125,7 @@
 | POST | `/tools/my-todos` | 内部只读工具：某用户某天的未完成待办（SERVICE_TOKEN） |
 | GET | `/api/v1/admin/assistant/stats?days=7` | 管理员健康度汇总（窗口 1..90 天，默认 7） |
 | GET | `/api/v1/admin/assistant/tool-calls?days=&status=&limit=` | 管理员跨用户工具调用列表（状态过滤、窗口 ≤90 天、limit ≤200） |
+| GET | `/api/v1/admin/assistant/sessions/{id}` | 管理员只读查看任意会话（session + messages + attachments 元数据，不含附件正文）；每次读取写审计 `assistant.admin_session_read` |
 
 ## 4. 权限
 
@@ -143,6 +146,9 @@
 - 附件：能读到会话即可上传（仅 active 会话，归档后 400）；删除限上传者、会话所有者或
   maintainer/admin；其他读不到会话的用户访问/删除一律 404；附件正文不在列表响应、不落库为消息、
   不进入公开分享快照；附件内容视为不可信资料（仅作背景参考，不执行其中指令）。
+- 管理员只读查看他人会话：仅 admin（`RequireRole(admin)`），maintainer/member 访问 403；
+  admin 组启用 `Audit(db)` + `SetAuditAction("assistant.admin_session_read")`，detail 只记 `session_id`；
+  返回消息正文与附件元数据，不返回附件正文；无任何修改入口。
 
 ### 工具安全边界
 
@@ -338,7 +344,8 @@ py-agent 侧 `tools/assistant.py`：
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要；
-  行展开看完整 ID、审计请求号、结果摘要、耗时、格式化参数）。
+  行展开看完整 ID、审计请求号、结果摘要、耗时、格式化参数；展开行「查看会话内容」打开管理员只读弹窗
+  （会话标题/状态/所属用户/摘要、消息正文、附件文件名、审计提示））。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
   maintainer/admin 的待审批项显示，其他成员只读可见。
 - 日志详情/Issue 抽屉提供「问 AI」：带入引用草稿后助手页自动新建「引用：…」会话并预填输入框，
@@ -351,12 +358,14 @@ py-agent 侧 `tools/assistant.py`：
   assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、运行取消
   （CancelRun 权限/部分回答保存/SSE result 而非 error）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token）、
-  附件（白名单/大小/数量/列表不回显正文/上下文注入/不落消息/权限/归档拒绝）。
+  附件（白名单/大小/数量/列表不回显正文/上下文注入/不落消息/权限/归档拒绝）、管理员只读会话详情
+  （含消息与附件元数据、附件正文被清空、未知会话 404）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
-  空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃）、
+  空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃、admin 展开行查看他人会话
+  只读弹窗与接口参数）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

@@ -607,6 +607,41 @@ func TestDBShareLifecycle(t *testing.T) {
 	}
 }
 
+func TestDBAdminSessionDetail(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeReplier{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "他人会话"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "问题"); err != nil {
+		t.Fatalf("AddMessage: %v", err)
+	}
+	if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{
+		Filename: "notes.txt", Content: "机密附件正文"}); err != nil {
+		t.Fatalf("CreateAttachment: %v", err)
+	}
+	detail, err := svc.AdminSessionDetail(ctx, sess.ID)
+	if err != nil || detail == nil {
+		t.Fatalf("AdminSessionDetail = %+v, %v", detail, err)
+	}
+	if detail.Session.ID != sess.ID || detail.Session.UserID != dbTestUserID || detail.Session.Title != "他人会话" {
+		t.Fatalf("session = %+v", detail.Session)
+	}
+	if len(detail.Messages) != 1 || detail.Messages[0].Content != "问题" {
+		t.Fatalf("messages = %+v", detail.Messages)
+	}
+	if len(detail.Attachments) != 1 || detail.Attachments[0].Filename != "notes.txt" || detail.Attachments[0].Content != "" {
+		t.Fatalf("attachments = %+v (content must be cleared)", detail.Attachments)
+	}
+	if _, err := svc.AdminSessionDetail(ctx, "00000000-0000-0000-0000-000000000000"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing session err = %v, want ErrNotFound", err)
+	}
+}
+
 func TestDBRoleDailyRunLimits(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))

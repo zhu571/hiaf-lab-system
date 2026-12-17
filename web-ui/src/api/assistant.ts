@@ -335,3 +335,16 @@ export function deleteAssistantAttachment(sessionId: string, attachmentId: strin
     method: 'DELETE'
   })
 }
+
+export type AdminAssistantSessionDetail = {
+  session: AssistantSession
+  messages: AssistantMessage[]
+  attachments: AssistantAttachment[]
+}
+
+// getAdminAssistantSession：管理员只读查看任意会话（仅 admin；服务端每次读取写审计）。
+export function getAdminAssistantSession(sessionId: string) {
+  return request<AdminAssistantSessionDetail>({
+    url: `/admin/assistant/sessions/${sessionId}`
+  })
+}

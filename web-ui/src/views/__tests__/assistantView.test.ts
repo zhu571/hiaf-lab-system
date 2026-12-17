@@ -25,6 +25,7 @@ vi.mock('@/api/assistant', () => ({
   createAssistantAttachment: vi.fn(),
   listAssistantAttachments: vi.fn(),
   deleteAssistantAttachment: vi.fn(),
+  getAdminAssistantSession: vi.fn(),
   startAssistantRunStream: vi.fn(),
   summarizeAssistantSession: vi.fn(),
   exportAssistantSession: vi.fn()
@@ -49,7 +50,8 @@ import {
   revokeAssistantShare,
   createAssistantAttachment,
   listAssistantAttachments,
-  deleteAssistantAttachment
+  deleteAssistantAttachment,
+  getAdminAssistantSession
 } from '@/api/assistant'
 
 function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
@@ -113,6 +115,7 @@ beforeEach(() => {
   vi.mocked(createAssistantAttachment).mockReset()
   vi.mocked(listAssistantAttachments).mockReset()
   vi.mocked(deleteAssistantAttachment).mockReset()
+  vi.mocked(getAdminAssistantSession).mockReset()
   sessionStorage.clear()
 })
 
@@ -359,6 +362,36 @@ describe('AssistantView', () => {
     expect(adminWrapper.text()).toContain('digest123')
     expect(adminWrapper.text()).toContain('req_abc123')
     expect(adminWrapper.text()).toContain('"content": "跨用户提议内容"')
+
+    // 展开行内可只读查看他人会话内容（管理员专属接口）
+    vi.mocked(getAdminAssistantSession).mockResolvedValue({
+      session: makeSession({ id: 'sess_01', title: '他人的会话', user_id: 'user_other' }),
+      messages: [
+        makeMessage({ id: 'm_other_1', content: '他人的问题' }),
+        makeMessage({ id: 'm_other_2', role: 'assistant', content: '他人的回答' })
+      ],
+      attachments: [
+        {
+          id: 'att_1',
+          session_id: 'sess_01',
+          user_id: 'user_other',
+          filename: 'notes.txt',
+          content_type: 'text/plain',
+          size_bytes: 10,
+          created_at: '2026-12-01T10:00:00+08:00'
+        }
+      ]
+    })
+    const viewBtn = adminWrapper.findAll('button').find((b) => b.text().includes('查看会话内容'))
+    expect(viewBtn).toBeTruthy()
+    await viewBtn!.trigger('click')
+    await flushPromises()
+    expect(getAdminAssistantSession).toHaveBeenCalledWith('sess_01')
+    expect(adminWrapper.text()).toContain('他人的会话')
+    expect(adminWrapper.text()).toContain('他人的回答')
+    expect(adminWrapper.text()).toContain('user_other')
+    expect(adminWrapper.text()).toContain('notes.txt')
+    expect(adminWrapper.text()).toContain('本次访问已写入审计')
   })
 
   it('停止生成：点击停止调用取消接口，服务端结果回来保留部分回答', async () => {
