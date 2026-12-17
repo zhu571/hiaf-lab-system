@@ -1113,3 +1113,27 @@ func buildAttachmentContext(atts []Attachment) string {
 	}
 	return b.String()
 }
+
+// AdminSessionDetail 管理员只读查看任意会话：会话元数据、全部消息、附件元数据（不含附件正文）。
+// 权限由路由层 RequireRole(admin) 强校验；Handler 在调用前写审计 assistant.admin_session_read。
+func (s *Service) AdminSessionDetail(ctx context.Context, sessionID string) (*AdminSessionDetail, error) {
+	sess, err := s.repo.GetSessionAny(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if sess == nil {
+		return nil, ErrNotFound
+	}
+	msgs, err := s.repo.ListMessagesBySession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	atts, err := s.repo.ListAttachmentsBySession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range atts {
+		atts[i].Content = ""
+	}
+	return &AdminSessionDetail{Session: *sess, Messages: msgs, Attachments: atts}, nil
+}

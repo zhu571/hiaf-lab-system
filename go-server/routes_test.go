@@ -49,6 +49,7 @@ func TestRouteTable(t *testing.T) {
 		{"POST", "/api/v1/assistant/sessions/{id}/runs/stream"},
 		{"POST", "/api/v1/assistant/sessions/{id}/runs/{runID}/cancel"},
 		{"GET", "/api/v1/assistant/shares/{token}"},
+		{"GET", "/api/v1/admin/assistant/sessions/{id}"},
 		{"GET", "/api/v1/assistant/sessions/{id}/shares"},
 		{"POST", "/api/v1/assistant/sessions/{id}/shares"},
 		{"POST", "/api/v1/assistant/sessions/{id}/shares/{shareID}/revoke"},

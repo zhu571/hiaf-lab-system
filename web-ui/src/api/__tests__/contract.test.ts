@@ -150,6 +150,11 @@ describe('assistant.ts', () => {
       method: 'DELETE'
     })
   })
+
+  it('getAdminAssistantSession：GET /admin/assistant/sessions/{id}', async () => {
+    await assistantApi.getAdminAssistantSession('sess_other')
+    expect(lastRequestConfig()).toMatchObject({ url: '/admin/assistant/sessions/sess_other' })
+  })
 })
 
 describe('assembly.ts', () => {

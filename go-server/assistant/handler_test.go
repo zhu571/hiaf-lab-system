@@ -121,6 +121,17 @@ func (f *fakeService) ListAttachments(_ context.Context, _, _ string) ([]Attachm
 
 func (f *fakeService) DeleteAttachment(_ context.Context, _, _, _, _ string) error { return nil }
 
+func (f *fakeService) AdminSessionDetail(_ context.Context, sessionID string) (*AdminSessionDetail, error) {
+	if sessionID == "missing" {
+		return nil, ErrNotFound
+	}
+	return &AdminSessionDetail{
+		Session:     Session{ID: sessionID, UserID: "user_other", Title: "他人会话", Status: "active"},
+		Messages:    []Message{{ID: "m1", SessionID: sessionID, Role: "assistant", Content: "他人的回答"}},
+		Attachments: []Attachment{},
+	}, nil
+}
+
 func (f *fakeService) Usage(_ context.Context, userID string) (Usage, error) {
 	return Usage{Date: "2026-11-26", Runs: 1, RunLimit: 100}, nil
 }
@@ -431,6 +442,28 @@ func TestHandlerListAttachments(t *testing.T) {
 	h.ListAttachments(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"items"`) {
 		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestHandlerAdminSessionDetail(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := withParam(authedRequest(http.MethodGet, "/admin/assistant/sessions/sess_other", ""), "id", "sess_other")
+	w := httptest.NewRecorder()
+	h.AdminSessionDetail(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	for _, want := range []string{"他人会话", "user_other", "他人的回答"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("body missing %q: %s", want, body)
+		}
+	}
+	req2 := withParam(authedRequest(http.MethodGet, "/admin/assistant/sessions/missing", ""), "id", "missing")
+	w2 := httptest.NewRecorder()
+	h.AdminSessionDetail(w2, req2)
+	if w2.Code != http.StatusNotFound {
+		t.Fatalf("missing session status = %d body=%s", w2.Code, w2.Body.String())
 	}
 }
 

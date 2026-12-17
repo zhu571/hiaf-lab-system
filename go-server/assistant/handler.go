@@ -48,6 +48,7 @@ type serviceAPI interface {
 	CreateAttachment(ctx context.Context, userID, sessionID string, req CreateAttachmentRequest) (*Attachment, error)
 	ListAttachments(ctx context.Context, userID, sessionID string) ([]Attachment, error)
 	DeleteAttachment(ctx context.Context, userID, role, sessionID, attachmentID string) error
+	AdminSessionDetail(ctx context.Context, sessionID string) (*AdminSessionDetail, error)
 }
 
 type Handler struct {
@@ -533,6 +534,20 @@ func (h *Handler) DeleteAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	common.WriteSuccess(w, r, map[string]bool{"deleted": true})
+}
+
+// AdminSessionDetail 管理员只读查看任意会话（含消息与附件元数据，不含附件正文）。
+// 每次读取显式写审计（action=assistant.admin_session_read，detail 只记 session_id，不记消息内容）。
+func (h *Handler) AdminSessionDetail(w http.ResponseWriter, r *http.Request) {
+	sessionID := chi.URLParam(r, "id")
+	middleware.SetAuditAction(r.Context(), "assistant.admin_session_read")
+	middleware.SetAuditDetail(r.Context(), map[string]any{"session_id": sessionID})
+	detail, err := h.svc.AdminSessionDetail(r.Context(), sessionID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, detail)
 }
 
 func (h *Handler) ToolCalls(w http.ResponseWriter, r *http.Request) {

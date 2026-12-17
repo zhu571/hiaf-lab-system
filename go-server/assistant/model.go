@@ -148,6 +148,13 @@ type SharedSession struct {
 	Messages  []SharedMessage `json:"messages"`
 }
 
+// AdminSessionDetail 是管理员只读查看任意会话的详情（附件只含元数据、不含正文）。
+type AdminSessionDetail struct {
+	Session     Session      `json:"session"`
+	Messages    []Message    `json:"messages"`
+	Attachments []Attachment `json:"attachments"`
+}
+
 // Attachment 是会话参考资料附件（仅文本；Content 不对外返回，只用于模型上下文）。
 type Attachment struct {
 	ID          string    `json:"id"`

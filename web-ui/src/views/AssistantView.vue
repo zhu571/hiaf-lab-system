@@ -232,6 +232,17 @@
                 <span class="assistant-call-label">{{ t('assistant.callDetailParams') }}</span>
                 <pre class="assistant-call-params">{{ prettyParams(row.params) }}</pre>
               </div>
+              <div class="assistant-call-detail-actions">
+                <el-button
+                  v-if="row.session_id"
+                  size="small"
+                  type="primary"
+                  plain
+                  @click="openAdminSession(row.session_id)"
+                >
+                  {{ t('assistant.adminViewSession') }}
+                </el-button>
+              </div>
             </div>
           </template>
         </el-table-column>
@@ -290,6 +301,42 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+    <el-dialog v-model="adminSessionDialog" :title="t('assistant.adminSessionTitle')" width="720px">
+      <div v-loading="adminSessionLoading" class="assistant-admin-session">
+        <template v-if="adminSessionDetail">
+          <div class="assistant-admin-session-meta">
+            <strong>{{ adminSessionDetail.session.title || t('assistant.untitled') }}</strong>
+            <el-tag size="small" :type="adminSessionDetail.session.status === 'archived' ? 'info' : 'success'">
+              {{ adminSessionDetail.session.status }}
+            </el-tag>
+            <div class="assistant-admin-session-owner">
+              {{ t('assistant.adminSessionOwner') }}: <code>{{ adminSessionDetail.session.user_id }}</code>
+            </div>
+            <p v-if="adminSessionDetail.session.summary" class="assistant-admin-session-summary">
+              {{ t('assistant.summaryLabel') }}: {{ adminSessionDetail.session.summary }}
+            </p>
+            <div v-if="adminSessionDetail.attachments.length" class="assistant-admin-session-atts">
+              <span>{{ t('assistant.attach') }}:</span>
+              <el-tag v-for="att in adminSessionDetail.attachments" :key="att.id" size="small">
+                {{ att.filename }}
+              </el-tag>
+            </div>
+          </div>
+          <el-empty v-if="!adminSessionDetail.messages.length" :description="t('assistant.emptyMessages')" />
+          <div v-else class="assistant-admin-session-messages">
+            <div
+              v-for="m in adminSessionDetail.messages"
+              :key="m.id"
+              :class="['assistant-admin-session-message', m.role]"
+            >
+              <span class="assistant-admin-session-role">{{ roleLabel(m.role) }}</span>
+              <p class="assistant-admin-session-text">{{ m.content }}</p>
+            </div>
+          </div>
+          <p class="assistant-admin-session-note">{{ t('assistant.adminSessionNote') }}</p>
+        </template>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -315,6 +362,8 @@ import {
   getAssistantStats,
   listAssistantToolCalls,
   listAdminAssistantToolCalls,
+  getAdminAssistantSession,
+  type AdminAssistantSessionDetail,
   approveAssistantToolCall,
   rejectAssistantToolCall,
   cancelAssistantRun,
@@ -347,6 +396,9 @@ const callsStatus = ref('')
 const callsDays = ref(7)
 const loadingCalls = ref(false)
 const adminCalls = ref<AssistantToolCall[]>([])
+const adminSessionDialog = ref(false)
+const adminSessionLoading = ref(false)
+const adminSessionDetail = ref<AdminAssistantSessionDetail | null>(null)
 const toolStatusKeys: Record<string, string> = {
   pending_approval: 'assistant.toolStatus.pending',
   approved: 'assistant.toolStatus.approved',
@@ -682,6 +734,21 @@ async function stopGeneration() {
   }
 }
 
+// openAdminSession：管理员只读查看他人会话内容（服务端每次读取写审计；附件仅显示文件名）。
+async function openAdminSession(sessionId: string) {
+  adminSessionLoading.value = true
+  adminSessionDialog.value = true
+  adminSessionDetail.value = null
+  try {
+    adminSessionDetail.value = await getAdminAssistantSession(sessionId)
+  } catch (err) {
+    adminSessionDialog.value = false
+    showApiError(err, t('assistant.adminSessionLoadFailed'))
+  } finally {
+    adminSessionLoading.value = false
+  }
+}
+
 async function openShareDialog() {
   createdShareUrl.value = ''
   shareDays.value = 7
@@ -977,6 +1044,61 @@ async function startQuotedSession(quote: AssistantQuote) {
   overflow-wrap: anywhere;
   max-height: 240px;
   overflow: auto;
+}
+.assistant-call-detail-actions {
+  margin-top: var(--space-2);
+}
+.assistant-admin-session {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 120px;
+}
+.assistant-admin-session-meta {
+  display: grid;
+  gap: var(--space-1);
+}
+.assistant-admin-session-owner {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.assistant-admin-session-summary {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.assistant-admin-session-atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.assistant-admin-session-messages {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 360px;
+  overflow: auto;
+}
+.assistant-admin-session-message {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+}
+.assistant-admin-session-role {
+  color: var(--text-3);
+  display: inline-block;
+  font-size: 12px;
+  margin-bottom: var(--space-1);
+}
+.assistant-admin-session-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.assistant-admin-session-note {
+  color: var(--text-3);
+  font-size: 12px;
+  margin: 0;
 }
 .assistant-shared {
   margin-left: var(--space-1);
