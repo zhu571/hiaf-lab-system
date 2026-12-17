@@ -239,6 +239,11 @@
 12. **分享链接 E2E（#380）**：新 spec `assistant-share.spec.ts` 在分支上 `workflow_dispatch` 通过
     （run 49744306786）：创建会话/消息/分享 → 公开页断言标题、消息与「只读分享」、无输入框/撤销入口 →
     撤销后刷新页面显示「分享链接不存在」；E2E 共 16 spec / 21 用例，AGENTS 与 §8 已同步。
+13. **会话文本附件（#382，生产 `07ba821`）**：迁移 056 应用（`schema_migrations=56`、`assistant_attachments` 存在）；
+    上传 91B `sample-notes.txt`（text/plain）后列表 1 条且无 `content` 字段；带附件提问回复正确引用
+    「样品编号 HIAF-42 / 测试温度 4.2 K」（815/26 tokens），DB 消息 2 条且无「会话参考资料」前缀
+    （附件不落库为消息）；删除返回 200、列表 0；同题再问回复“当前会话中没有可供参考的资料”
+    （805/23 tokens）；非法扩展名 `evil.exe` 400；生产静态 `index-BgCAdpqH.js`；测试会话已归档。
 
 ## 5. 回复链路
 
