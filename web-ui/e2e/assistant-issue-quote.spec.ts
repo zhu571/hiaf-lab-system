@@ -20,6 +20,8 @@ test.describe('Issue「问 AI」引用', () => {
 
     // project code 上限 32 字符：'e2e-iq' + unique 后缀约 25 字符（'e2e-issue-quote' 会到 34）。
     const project = await createProjectViaApi(page, unique('e2e-iq'))
+    // Issue 只能在 active 项目创建：新建项目默认 draft，先 activate。
+    await api(page, 'POST', `/api/v1/projects/${project.id}/transition`, { action: 'activate' })
     const title = unique('e2e 引用 Issue：真空度偏低')
     const description = unique('e2e Issue 描述：离子泵电流升高，需检查密封')
     const issue = await api<IssueCreated>(page, 'POST', `/api/v1/projects/${project.id}/issues`, {
