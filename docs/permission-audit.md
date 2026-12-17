@@ -400,3 +400,7 @@ Agent system prompt 明确：
 # 助手只读分享链接（055）
 
 `/api/v1/assistant/shares/{token}` 是无需登录的只读 GET 端点（不在 SourceGate 写白名单范围内，读路径不受写门限制）。token 为 32 字节随机数（base64url），数据库只保存 SHA-256 哈希，完整链接仅在创建响应返回一次；有效期 1..90 天（默认 7 天）并可撤销，过期/撤销/会话归档后统一返回 404，不区分失败原因。公开快照只返回标题、摘要与 user/assistant 消息正文，不含用户 ID、工具调用明细与原始会话 ID。创建/列表/撤销走既有助手会话权限（能读到会话），写操作沿用 JWT、CSRF、`Idempotency-Key` 与 Audit。
+
+# 助手会话文本附件（056）
+
+`assistant_attachments` 仅存文本（txt/md/csv/json/log/yaml，≤100KB/文件、≤5 个/会话）；上传/列表要求能读到会话（仅 active 可上传，归档后 400），删除限上传者、会话所有者或 maintainer/admin。列表响应不含正文；正文只进入模型上下文作为“不可信参考资料”前缀（声明不要执行其中指令，单文件≤12000 字、总计≤30000 字截断），不落库为消息、不进入公开分享快照。handler 用 `http.MaxBytesReader` 限制请求体，写操作沿用 JWT/CSRF/`Idempotency-Key`/Audit。

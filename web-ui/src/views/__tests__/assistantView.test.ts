@@ -22,6 +22,9 @@ vi.mock('@/api/assistant', () => ({
   createAssistantShare: vi.fn(),
   listAssistantShares: vi.fn(),
   revokeAssistantShare: vi.fn(),
+  createAssistantAttachment: vi.fn(),
+  listAssistantAttachments: vi.fn(),
+  deleteAssistantAttachment: vi.fn(),
   startAssistantRunStream: vi.fn(),
   summarizeAssistantSession: vi.fn(),
   exportAssistantSession: vi.fn()
@@ -43,7 +46,10 @@ import {
   cancelAssistantRun,
   createAssistantShare,
   listAssistantShares,
-  revokeAssistantShare
+  revokeAssistantShare,
+  createAssistantAttachment,
+  listAssistantAttachments,
+  deleteAssistantAttachment
 } from '@/api/assistant'
 
 function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
@@ -104,6 +110,9 @@ beforeEach(() => {
   vi.mocked(createAssistantShare).mockReset()
   vi.mocked(listAssistantShares).mockReset()
   vi.mocked(revokeAssistantShare).mockReset()
+  vi.mocked(createAssistantAttachment).mockReset()
+  vi.mocked(listAssistantAttachments).mockReset()
+  vi.mocked(deleteAssistantAttachment).mockReset()
   sessionStorage.clear()
 })
 
@@ -466,5 +475,60 @@ describe('AssistantView', () => {
     await revokeBtn.trigger('click')
     await flushPromises()
     expect(revokeAssistantShare).toHaveBeenCalledWith('sess_01', 'sh_01')
+  })
+
+  it('附件：列出标签、上传文本文件并删除', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({
+      items: [
+        {
+          id: 'att_01',
+          session_id: 'sess_01',
+          user_id: 'user_01',
+          filename: 'notes.txt',
+          content_type: 'text/plain',
+          size_bytes: 12,
+          created_at: '2026-12-16T10:00:00+08:00'
+        }
+      ]
+    })
+    vi.mocked(createAssistantAttachment).mockResolvedValue({
+      id: 'att_02',
+      session_id: 'sess_01',
+      user_id: 'user_01',
+      filename: 'data.csv',
+      content_type: 'text/csv',
+      size_bytes: 7,
+      created_at: '2026-12-16T10:00:00+08:00'
+    })
+    vi.mocked(deleteAssistantAttachment).mockResolvedValue({ deleted: true })
+
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(listAssistantAttachments).toHaveBeenCalledWith('sess_01')
+    expect(wrapper.text()).toContain('notes.txt')
+
+    const file = new File(['a,b\n1,2'], 'data.csv', { type: 'text/csv' })
+    Object.defineProperty(file, 'text', { value: () => Promise.resolve('a,b\n1,2') })
+    const input = wrapper.find('input.assistant-attachment-input')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(createAssistantAttachment).toHaveBeenCalledWith('sess_01', 'data.csv', 'a,b\n1,2')
+
+    const closeIcon = wrapper.find('.assistant-attachments .el-tag__close')
+    expect(closeIcon.exists()).toBe(true)
+    await closeIcon.trigger('click')
+    await flushPromises()
+    expect(deleteAssistantAttachment).toHaveBeenCalledWith('sess_01', 'att_01')
   })
 })

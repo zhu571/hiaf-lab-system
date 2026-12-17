@@ -41,6 +41,7 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 				r.Get("/export", assistantHandler.Export)
 				r.Get("/tool-calls", assistantHandler.ToolCalls)
 				r.Get("/shares", assistantHandler.ListShares)
+				r.Get("/attachments", assistantHandler.ListAttachments)
 				r.Route("/tool-calls/{toolID}", func(r chi.Router) {
 					r.Use(middleware.RequireIdempotencyKey(db))
 					r.Post("/approve", assistantHandler.ApproveToolCall)
@@ -56,6 +57,8 @@ func registerAssistantRoutes(r chi.Router, db *sql.DB, assistantHandler *assista
 					r.Post("/runs/{runID}/cancel", assistantHandler.CancelRun)
 					r.Post("/shares", assistantHandler.CreateShare)
 					r.Post("/shares/{shareID}/revoke", assistantHandler.RevokeShare)
+					r.Post("/attachments", assistantHandler.CreateAttachment)
+					r.Delete("/attachments/{attachmentID}", assistantHandler.DeleteAttachment)
 					r.Post("/summary", assistantHandler.Summarize)
 				})
 			})

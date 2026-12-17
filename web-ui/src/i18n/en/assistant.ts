@@ -11,6 +11,12 @@ export default {
     stop: 'Stop',
     stopping: 'Stopping…',
     stopFailed: 'Failed to stop generation',
+    attach: 'Attach',
+    attachmentTip:
+      'Upload a text file as session reference material (≤100KB, up to 5); sent to the model with each question',
+    attachmentInvalid: 'Text files only (txt/md/csv/json/log/yaml), and no more than 100KB',
+    attachmentUploadFailed: 'Failed to upload attachment',
+    attachmentDeleteFailed: 'Failed to delete attachment',
     share: 'Share',
     shareTitle: 'Share read-only link',
     shareCreate: 'Create link',

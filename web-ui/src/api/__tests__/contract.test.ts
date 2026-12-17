@@ -128,6 +128,28 @@ describe('assistant.ts', () => {
     await assistantApi.getAssistantShare('tok_1')
     expect(lastRequestConfig()).toMatchObject({ url: '/assistant/shares/tok_1' })
   })
+
+  it('listAssistantAttachments：GET /assistant/sessions/{sid}/attachments', async () => {
+    await assistantApi.listAssistantAttachments('s1')
+    expect(lastRequestConfig()).toMatchObject({ url: '/assistant/sessions/s1/attachments' })
+  })
+
+  it('createAssistantAttachment：POST /assistant/sessions/{sid}/attachments', async () => {
+    await assistantApi.createAssistantAttachment('s1', 'notes.txt', 'hello')
+    expect(lastRequestConfig()).toEqual({
+      url: '/assistant/sessions/s1/attachments',
+      method: 'POST',
+      data: { filename: 'notes.txt', content: 'hello' }
+    })
+  })
+
+  it('deleteAssistantAttachment：DELETE /assistant/sessions/{sid}/attachments/{aid}', async () => {
+    await assistantApi.deleteAssistantAttachment('s1', 'a1')
+    expect(lastRequestConfig()).toMatchObject({
+      url: '/assistant/sessions/s1/attachments/a1',
+      method: 'DELETE'
+    })
+  })
 })
 
 describe('assembly.ts', () => {

@@ -303,3 +303,35 @@ export function getAssistantShare(token: string) {
     url: `/assistant/shares/${encodeURIComponent(token)}`
   })
 }
+
+export type AssistantAttachment = {
+  id: string
+  session_id: string
+  user_id: string
+  filename: string
+  content_type: string
+  size_bytes: number
+  created_at: string
+}
+
+export function listAssistantAttachments(sessionId: string) {
+  return request<{ items: AssistantAttachment[] }>({
+    url: `/assistant/sessions/${sessionId}/attachments`
+  })
+}
+
+// createAssistantAttachment：上传文本文件作为会话参考资料（正文不随列表回传）。
+export function createAssistantAttachment(sessionId: string, filename: string, content: string) {
+  return request<AssistantAttachment>({
+    url: `/assistant/sessions/${sessionId}/attachments`,
+    method: 'POST',
+    data: { filename, content }
+  })
+}
+
+export function deleteAssistantAttachment(sessionId: string, attachmentId: string) {
+  return request<{ deleted: boolean }>({
+    url: `/assistant/sessions/${sessionId}/attachments/${attachmentId}`,
+    method: 'DELETE'
+  })
+}
