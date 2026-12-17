@@ -255,6 +255,12 @@
    （run `49968396363`；此前 run `49967759235` 因 el-tag 过渡 clone 触发 strict mode，选择器改 `.first()`
    + count=0 断言）：API 上传附件 → 助手页会话显示文件名标签 → 点击关闭删除 → 标签消失且列表为空；
    E2E 共 17 spec / 22 用例，AGENTS 与 §8 已同步。
+16. **按角色差异化配额（#390，生产 `bae3c2c`）**：compose 透传三个变量并在生产 `deploy/.env`
+    追加 `ASSISTANT_DAILY_RUN_LIMIT_ADMIN=300`、`ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER=200`、
+    `ASSISTANT_DAILY_RUN_LIMIT_MEMBER=100`（原 `.env` 备份为 `.env.bak-rolequota-20261217-1`）；
+    容器 env 确认四项（基础 100 + 三角色）；`/usage`：admin `run_limit=300`、maintainer `run_limit=200`
+    （member 100 由配置/DB 测试覆盖，admin 超限 429 与回退语义由 `TestDBRoleDailyRunLimits` 验证）；
+    `lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
