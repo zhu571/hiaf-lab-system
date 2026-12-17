@@ -142,13 +142,13 @@ func (h *Handler) AddMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) StartRun(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserClaims(r.Context()).UserID
+	claims := middleware.GetUserClaims(r.Context())
 	var req CreateRunRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
 		return
 	}
-	result, err := h.svc.StartRun(r.Context(), userID, chi.URLParam(r, "id"), req.Content)
+	result, err := h.svc.StartRun(WithUserRole(r.Context(), claims.Role), claims.UserID, chi.URLParam(r, "id"), req.Content)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -157,8 +157,8 @@ func (h *Handler) StartRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Usage(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserClaims(r.Context()).UserID
-	usage, err := h.svc.Usage(r.Context(), userID)
+	claims := middleware.GetUserClaims(r.Context())
+	usage, err := h.svc.Usage(WithUserRole(r.Context(), claims.Role), claims.UserID)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -211,6 +211,7 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := middleware.GetUserClaims(r.Context()).UserID
+	role := middleware.GetUserClaims(r.Context()).Role
 	var req CreateRunRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
@@ -230,7 +231,7 @@ func (h *Handler) StartRunStream(w http.ResponseWriter, r *http.Request) {
 	done := make(chan outcome, 1)
 	deltas := make(chan string, 32)
 	runIDs := make(chan string, 1)
-	streamCtx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	streamCtx, cancel := context.WithCancel(WithUserRole(context.WithoutCancel(r.Context()), role))
 	defer cancel()
 	go func() {
 		result, err := h.svc.StartRunStreamWithRun(streamCtx, userID, chi.URLParam(r, "id"), req.Content,

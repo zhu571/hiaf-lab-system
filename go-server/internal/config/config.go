@@ -77,6 +77,10 @@ type Scheduler struct {
 	AssistantPendingTTLDays int
 	// AssistantDailyRunLimit 是 assistant 每用户每日 run 配额（默认 100）。
 	AssistantDailyRunLimit int
+	// 按角色覆盖的每日 run 配额（0 = 回退 AssistantDailyRunLimit）；范围 1..10000。
+	AssistantDailyRunLimitAdmin      int
+	AssistantDailyRunLimitMaintainer int
+	AssistantDailyRunLimitMember     int
 	// AssistantAutoSummary 控制 run 结束后是否后台自动生成/更新会话摘要。
 	AssistantAutoSummary bool
 	// AssistantAutoSummaryMessages 是自动摘要触发阈值（消息数，默认 24）。
@@ -161,6 +165,22 @@ func Load() (*Config, error) {
 	if assistantDailyLimit < 1 || assistantDailyLimit > 10000 {
 		return nil, fmt.Errorf("config: ASSISTANT_DAILY_RUN_LIMIT invalid (%d)", assistantDailyLimit)
 	}
+	var assistantDailyAdmin, assistantDailyMaintainer, assistantDailyMember int
+	assistantRoleDaily := map[string]*int{
+		"ASSISTANT_DAILY_RUN_LIMIT_ADMIN":      &assistantDailyAdmin,
+		"ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER": &assistantDailyMaintainer,
+		"ASSISTANT_DAILY_RUN_LIMIT_MEMBER":     &assistantDailyMember,
+	}
+	for key, target := range assistantRoleDaily {
+		v, err := envInt(key, 0) // 0 = 未设置，回退 ASSISTANT_DAILY_RUN_LIMIT
+		if err != nil {
+			return nil, fmt.Errorf("config: %s: %w", key, err)
+		}
+		if v < 0 || v > 10000 {
+			return nil, fmt.Errorf("config: %s invalid (%d)", key, v)
+		}
+		*target = v
+	}
 	assistantAutoSummary, err := envBool("ASSISTANT_AUTO_SUMMARY", true)
 	if err != nil {
 		return nil, fmt.Errorf("config: ASSISTANT_AUTO_SUMMARY: %w", err)
@@ -215,13 +235,16 @@ func Load() (*Config, error) {
 			Keysight33210AAddr: env("KEYSIGHT_33210A_ADDR", ""),
 		},
 		Scheduler: Scheduler{
-			TodosEnabled:                 todosEnabled,
-			WeeklyEnabled:                weeklyEnabled,
-			WeeklyAuthorID:               env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
-			AssistantPendingTTLDays:      assistantPendingTTL,
-			AssistantDailyRunLimit:       assistantDailyLimit,
-			AssistantAutoSummary:         assistantAutoSummary,
-			AssistantAutoSummaryMessages: assistantAutoSummaryMsgs,
+			TodosEnabled:                     todosEnabled,
+			WeeklyEnabled:                    weeklyEnabled,
+			WeeklyAuthorID:                   env("WEEKLY_SUMMARY_AUTHOR_ID", ""),
+			AssistantPendingTTLDays:          assistantPendingTTL,
+			AssistantDailyRunLimit:           assistantDailyLimit,
+			AssistantDailyRunLimitAdmin:      assistantDailyAdmin,
+			AssistantDailyRunLimitMaintainer: assistantDailyMaintainer,
+			AssistantDailyRunLimitMember:     assistantDailyMember,
+			AssistantAutoSummary:             assistantAutoSummary,
+			AssistantAutoSummaryMessages:     assistantAutoSummaryMsgs,
 		},
 		Features: Features{
 			IdempotencyV2:        idempotencyV2,

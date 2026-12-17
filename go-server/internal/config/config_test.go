@@ -18,6 +18,7 @@ func clearEnv(t *testing.T) {
 		"E5063A_ADDR", "HIOKI_IM3536_ADDR", "KEYSIGHT_33210A_ADDR",
 		"TODOS_SCHEDULER_ENABLED", "WEEKLY_SCHEDULER_ENABLED", "WEEKLY_SUMMARY_AUTHOR_ID",
 		"ASSISTANT_PENDING_TTL_DAYS", "ASSISTANT_DAILY_RUN_LIMIT",
+		"ASSISTANT_DAILY_RUN_LIMIT_ADMIN", "ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER", "ASSISTANT_DAILY_RUN_LIMIT_MEMBER",
 		"ASSISTANT_AUTO_SUMMARY", "ASSISTANT_AUTO_SUMMARY_MESSAGES",
 		"IDEMPOTENCY_V2", "RECOVERER_ENABLED", "HTTP_TIMEOUTS_ENABLED", "REQUEST_ID_PROPAGATION",
 	}
@@ -133,6 +134,41 @@ func TestLoadAssistantDailyRunLimit(t *testing.T) {
 		t.Setenv("ASSISTANT_DAILY_RUN_LIMIT", bad)
 		if _, err := Load(); err == nil {
 			t.Fatalf("ASSISTANT_DAILY_RUN_LIMIT=%s must fail", bad)
+		}
+	}
+}
+
+func TestLoadAssistantRoleRunLimits(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantDailyRunLimitAdmin != 0 || cfg.Scheduler.AssistantDailyRunLimitMaintainer != 0 || cfg.Scheduler.AssistantDailyRunLimitMember != 0 {
+		t.Errorf("role limits default must be 0 (fallback): %+v", cfg.Scheduler)
+	}
+
+	clearEnv(t)
+	t.Setenv("ASSISTANT_DAILY_RUN_LIMIT", "50")
+	t.Setenv("ASSISTANT_DAILY_RUN_LIMIT_ADMIN", "300")
+	t.Setenv("ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER", "200")
+	t.Setenv("ASSISTANT_DAILY_RUN_LIMIT_MEMBER", "80")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantDailyRunLimit != 50 || cfg.Scheduler.AssistantDailyRunLimitAdmin != 300 ||
+		cfg.Scheduler.AssistantDailyRunLimitMaintainer != 200 || cfg.Scheduler.AssistantDailyRunLimitMember != 80 {
+		t.Errorf("role limits not parsed: %+v", cfg.Scheduler)
+	}
+
+	for _, key := range []string{"ASSISTANT_DAILY_RUN_LIMIT_ADMIN", "ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER", "ASSISTANT_DAILY_RUN_LIMIT_MEMBER"} {
+		for _, bad := range []string{"-1", "10001", "abc"} {
+			clearEnv(t)
+			t.Setenv(key, bad)
+			if _, err := Load(); err == nil {
+				t.Fatalf("%s=%s must fail", key, bad)
+			}
 		}
 	}
 }

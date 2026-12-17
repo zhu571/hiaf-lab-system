@@ -10,6 +10,7 @@ import (
 	"time"
 
 	_ "github.com/lib/pq"
+	"github.com/zhu571/hiaf-lab-system/go-server/auth"
 )
 
 const (
@@ -603,6 +604,59 @@ func TestDBShareLifecycle(t *testing.T) {
 	}
 	if _, err := svc.GetPublicShare(ctx, "not-a-real-token-0123456789"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("invalid token err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestDBRoleDailyRunLimits(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeReplier{})
+	svc.SetDailyRunLimit(100)
+	svc.SetRoleDailyRunLimit(auth.RoleAdmin, 2)
+	svc.SetRoleDailyRunLimit(auth.RoleMaintainer, 3)
+	ctx := context.Background()
+	adminCtx := WithUserRole(ctx, auth.RoleAdmin)
+	memberCtx := WithUserRole(ctx, auth.RoleMember)
+
+	sess, err := svc.Create(adminCtx, dbTestUserID, CreateSessionRequest{Title: "角色配额"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	// admin 配额 2：前两次成功，第三次（上下文带 admin 角色）→ ErrQuota。
+	for i := 0; i < 2; i++ {
+		if _, err := svc.StartRun(adminCtx, dbTestUserID, sess.ID, "问题"); err != nil {
+			t.Fatalf("admin run %d: %v", i+1, err)
+		}
+	}
+	if _, err := svc.StartRun(adminCtx, dbTestUserID, sess.ID, "问题"); !errors.Is(err, ErrQuota) {
+		t.Fatalf("admin 3rd run err = %v, want ErrQuota", err)
+	}
+	// 同一用户以 member 角色（配额 100）仍可继续；未设置角色上下文也按 member。
+	if _, err := svc.StartRun(memberCtx, dbTestUserID, sess.ID, "问题"); err != nil {
+		t.Fatalf("member role run: %v", err)
+	}
+	if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "问题"); err != nil {
+		t.Fatalf("default-role run: %v", err)
+	}
+	usage, err := svc.Usage(adminCtx, dbTestUserID)
+	if err != nil || usage.RunLimit != 2 || usage.Runs != 4 {
+		t.Fatalf("admin usage = %+v, err=%v", usage, err)
+	}
+	usage, err = svc.Usage(memberCtx, dbTestUserID)
+	if err != nil || usage.RunLimit != 100 {
+		t.Fatalf("member usage = %+v, err=%v", usage, err)
+	}
+	// 未配置的角色回退基础配额；配置了的 maintainer 生效。
+	if got := svc.runLimitFor(auth.RoleMaintainer); got != 3 {
+		t.Fatalf("maintainer runLimitFor = %d, want 3", got)
+	}
+	if got := svc.runLimitFor(auth.RoleViewer); got != 100 {
+		t.Fatalf("viewer runLimitFor = %d, want fallback 100", got)
+	}
+	// 非正数不覆盖，仍回退基础配额。
+	svc.SetRoleDailyRunLimit(auth.RoleMember, 0)
+	if got := svc.runLimitFor(auth.RoleMember); got != 100 {
+		t.Fatalf("member limit after 0 override = %d, want 100", got)
 	}
 }
 
