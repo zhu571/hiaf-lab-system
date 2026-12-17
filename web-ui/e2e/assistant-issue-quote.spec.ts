@@ -33,9 +33,11 @@ test.describe('Issue「问 AI」引用', () => {
 
     await page.goto(`/projects/${project.id}/issues`)
     await page.locator('.issue-card', { hasText: title }).click()
-    await expect(page.locator('.el-drawer')).toBeVisible()
+    // 页面里可能有多份 el-drawer（其它抽屉常驻 DOM）：按标题定位当前打开的 Issue 抽屉。
+    const drawer = page.locator('.el-drawer', { hasText: title })
+    await expect(drawer).toBeVisible()
 
-    await page.getByRole('button', { name: '问 AI' }).click()
+    await drawer.getByRole('button', { name: '问 AI' }).click()
     await page.waitForURL((url) => url.pathname === '/assistant')
 
     await expect(page.locator('.assistant-main-head')).toContainText('引用：Issue')
