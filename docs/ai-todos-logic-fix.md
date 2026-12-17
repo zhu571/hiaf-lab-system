@@ -37,9 +37,9 @@
   - 普通来源（`manual`、用户确认的 `llm`、`issue`）继续照旧顺延；
   - 事务内两条 UPDATE；审计 `todos.rollover` 增加 `rolled`、`expired`，`count = rolled + expired`（兼容旧看板）。
 - **跨天去重**：传给 LLM 的 `existing_titles`（≤50）与 Go 侧二次去重基线 =
-  选中 issue 标题 + 生成日用户个人在途待办（`scope=mine, status=open`，≤200 条扫描）
-  + 近 14 天 `daily_llm` 标题（`RecentLLMTitles(userID, fromDate, toDate)`，含已取消/已完成）；
-  归一比较继续用 `normalizeTitle`。
+  选中 issue 标题 + 生成日与目标日用户个人在途待办（`scope=mine, status=open`，两日各 ≤200 条扫描；
+  目标日含已被用户显式「推迟」到明天的 `deferred` 项，见 PR #389）+ 近 14 天 `daily_llm` 标题
+  （`RecentLLMTitles(userID, fromDate, toDate)`，含已取消/已完成）；归一比较继续用 `normalizeTitle`。
 - 未改：issue 来源 ≤8 条、LLM 补充 ≤4 条、并发 4、23:00 生成 / 23:30 清理 / 09:00 推送的调度时刻。
 
 ## 4. 变更与测试

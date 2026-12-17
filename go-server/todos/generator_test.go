@@ -149,6 +149,11 @@ func TestGenerateForUserDedupAgainstOpenTodosAndRecentAI(t *testing.T) {
 		Source: SourceManual, CreatedBy: "u1", CreatedFor: "2026-08-07"}); err != nil {
 		t.Fatal(err)
 	}
+	// 已被用户「推迟」到目标日（明天）的在途待办（deferred 也属于 open 口径）
+	if _, err := d.repo.Create(&Todo{Title: "复测样品", Priority: PriorityMedium, Status: StatusDeferred,
+		Source: SourceManual, CreatedBy: "u1", CreatedFor: "2026-08-08"}); err != nil {
+		t.Fatal(err)
+	}
 	// 近期（14 天窗口内）已过期/取消的 AI 建议
 	if _, err := d.repo.Create(&Todo{Title: "撰写阶段报告", Priority: PriorityMedium, Status: StatusCancelled,
 		Source: SourceDailyLLM, CreatedBy: "u1", CreatedFor: "2026-08-06"}); err != nil {
@@ -158,6 +163,7 @@ func TestGenerateForUserDedupAgainstOpenTodosAndRecentAI(t *testing.T) {
 	d.llm.dailyResp = []LLMItem{
 		{Title: "整理测试数据", Priority: PriorityHigh},   // 与在途 manual 待办重复
 		{Title: "撰写阶段报告", Priority: PriorityMedium}, // 与近期 AI 建议重复
+		{Title: "复测样品", Priority: PriorityMedium},   // 与已推迟到明天的待办重复
 		{Title: "真正的新任务", Priority: PriorityLow},
 	}
 
@@ -172,8 +178,8 @@ func TestGenerateForUserDedupAgainstOpenTodosAndRecentAI(t *testing.T) {
 	for _, title := range d.llm.lastExisting {
 		existing[title] = true
 	}
-	if !existing["整理测试数据"] || !existing["撰写阶段报告"] {
-		t.Fatalf("existing_titles sent to LLM missing open/recent titles: %v", d.llm.lastExisting)
+	if !existing["整理测试数据"] || !existing["撰写阶段报告"] || !existing["复测样品"] {
+		t.Fatalf("existing_titles sent to LLM missing open/recent/deferred titles: %v", d.llm.lastExisting)
 	}
 	if len(d.llm.lastExisting) > maxLLMExistingTitles {
 		t.Fatalf("existing_titles must be capped at %d, got %d", maxLLMExistingTitles, len(d.llm.lastExisting))

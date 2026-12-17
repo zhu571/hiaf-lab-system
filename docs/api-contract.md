@@ -1045,9 +1045,9 @@ token 归属绑定（仅签发对象可兑换，冒用尝试即焚毁）；无�
   - AI 每日建议 `source=daily_llm` ≤4 条。**仅当生成日当天**（明天 − 1 天）存在非空日报
     （`daily_reports.report_date = 生成日`）时才调用 `/v1/todo-daily`；无当日日报只生成 issue 规则项，
     不再拉取无界“最新非空日报”，陈旧日报不再驱动生成；
-  - 传给 LLM 的 `existing_titles`（≤50）与 Go 侧二次去重基线 = 选中 issue 标题 + 生成日用户个人在途待办
-    （`scope=mine, status=open`）+ 近 14 天 `daily_llm` 标题（含已取消/过期），按 `normalizeTitle` 归一比较，
-    避免同一事项被换措辞反复生成。
+  - 传给 LLM 的 `existing_titles`（≤50）与 Go 侧二次去重基线 = 选中 issue 标题 + 生成日与目标日
+    （用户已显式「推迟」到明天，`deferred` 也属 `status=open`）用户个人在途待办 + 近 14 天 `daily_llm`
+    标题（含已取消/过期），按 `normalizeTitle` 归一比较，避免同一事项被换措辞反复生成。
 - **23:30**：清理 done/cancelled（`created_for` 早于 30 天前）与长期在途（`created_at` 早于 30 天前）。
 
 ## 3.16 Agent 模块（已实现）
