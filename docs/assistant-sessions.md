@@ -244,6 +244,17 @@
     「样品编号 HIAF-42 / 测试温度 4.2 K」（815/26 tokens），DB 消息 2 条且无「会话参考资料」前缀
     （附件不落库为消息）；删除返回 200、列表 0；同题再问回复“当前会话中没有可供参考的资料”
     （805/23 tokens）；非法扩展名 `evil.exe` 400；生产静态 `index-BgCAdpqH.js`；测试会话已归档。
+14. **空会话 items=null 渲染崩溃修复（#386，生产 `710b13a`）**：附件 E2E 首次运行（run `49965098885`）
+   在空会话打开助手页时稳定失败；Playwright trace 显示 `pageError: Cannot read properties of null
+   (reading 'length')`，根因是 `GET /sessions/{id}/messages` 对空会话返回 `{"items":null}`，
+   `loadMessages` 赋给 `messages` 后模板 `messages.length` 抛错（tool-calls/attachments/shares 等同类）。
+   Go `ListMessagesBySession` 初始化 `out := []Message{}`；前端 6 处列表赋值改 `res.items ?? []`；
+   新增 vitest（三类 items=null 仍渲染输入框/标题/空态），全量 88 文件 / 533 用例通过；
+   生产空会话实测 `messages` 返回 `{"items":[]}`，新静态 `index-O1US3nY1.js`，`/health` 200。
+15. **附件 E2E（#387）**：`assistant-attachments.spec.ts` 在分支上 `workflow_dispatch` 通过
+   （run `49968396363`；此前 run `49967759235` 因 el-tag 过渡 clone 触发 strict mode，选择器改 `.first()`
+   + count=0 断言）：API 上传附件 → 助手页会话显示文件名标签 → 点击关闭删除 → 标签消失且列表为空；
+   E2E 共 17 spec / 22 用例，AGENTS 与 §8 已同步。
 
 ## 5. 回复链路
 
