@@ -103,6 +103,9 @@ func main() {
 		return err
 	})
 	assistantSvc.SetDailyRunLimit(cfg.Scheduler.AssistantDailyRunLimit)
+	assistantSvc.SetRoleDailyRunLimit(auth.RoleAdmin, cfg.Scheduler.AssistantDailyRunLimitAdmin)
+	assistantSvc.SetRoleDailyRunLimit(auth.RoleMaintainer, cfg.Scheduler.AssistantDailyRunLimitMaintainer)
+	assistantSvc.SetRoleDailyRunLimit(auth.RoleMember, cfg.Scheduler.AssistantDailyRunLimitMember)
 	assistantSvc.SetAutoSummary(cfg.Scheduler.AssistantAutoSummary, cfg.Scheduler.AssistantAutoSummaryMessages)
 	agentSvc.SetExecutor(candidateExecutor{issues: issuesSvc, experiences: experiencesSvc})
 	// trace 端点（C8）的三个只读注入：日报当前值（logs）、审计行（audit）、

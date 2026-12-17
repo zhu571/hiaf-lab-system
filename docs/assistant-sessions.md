@@ -308,6 +308,11 @@ py-agent 侧 `tools/assistant.py`：
 - 每用户每日 run 上限默认 100（`defaultDailyRuns`），由环境变量
   `ASSISTANT_DAILY_RUN_LIMIT`（1..10000）配置，`config.Load` 校验后 `main` 通过
   `SetDailyRunLimit` 注入。
+- 按角色覆盖配额：`ASSISTANT_DAILY_RUN_LIMIT_ADMIN` / `ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER` /
+  `ASSISTANT_DAILY_RUN_LIMIT_MEMBER`（0 或未设置 = 回退基础配额，合法值 1..10000）；
+  `main` 通过 `SetRoleDailyRunLimit` 注入。Handler 把已认证角色写入上下文（`WithUserRole`），
+  `startRun` 的配额检查与 `/usage` 的 `run_limit` 都用 `runLimitFor(role)`；未带角色上下文按 member；
+  viewer/agent 等未配置角色回退基础配额。
 - run 创建时计数，失败尝试也计入，防止刷接口。
 - 超限返回 `429 quota_exceeded`。
 - `GET /usage` 返回 `runs/input_tokens/output_tokens/run_limit`，前端显示“今日用量”与 Token 入/出。
@@ -388,6 +393,8 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - 用量表按日增长，后续可加 180 天清理任务。
 - 若 py-agent 不可用：assistant 返回 502，其他业务不受影响。
 - 配额与超期/摘要配置：`ASSISTANT_DAILY_RUN_LIMIT`（默认 100，1..10000）、
+  `ASSISTANT_DAILY_RUN_LIMIT_ADMIN` / `ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER` /
+  `ASSISTANT_DAILY_RUN_LIMIT_MEMBER`（按角色覆盖，0/未设置回退基础配额，1..10000）、
   `ASSISTANT_PENDING_TTL_DAYS`（默认 14，1..365）、`ASSISTANT_AUTO_SUMMARY`（默认 true）、
   `ASSISTANT_AUTO_SUMMARY_MESSAGES`（默认 24，8..200）；改环境变量后重建/重启 `server` 生效。
 - 待审批记录超期自动置 `expired`（`ASSISTANT_PENDING_TTL_DAYS`，默认 14 天；启动即清理一次、

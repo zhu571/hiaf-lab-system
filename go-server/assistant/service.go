@@ -32,6 +32,21 @@ var (
 // errRunCancelled 是 context.CancelCauseFunc 的取消原因，用来区分用户取消与上游失败。
 var errRunCancelled = errors.New("run cancelled by user")
 
+type userRoleCtxKey struct{}
+
+// WithUserRole 由 Handler 把已认证请求的角色放入上下文；Service 据此取角色配额。
+// 未设置时按 member 处理（直接调用 Service 的测试/内部任务不受影响）。
+func WithUserRole(ctx context.Context, role string) context.Context {
+	return context.WithValue(ctx, userRoleCtxKey{}, strings.TrimSpace(role))
+}
+
+func userRoleFromContext(ctx context.Context) string {
+	if role, ok := ctx.Value(userRoleCtxKey{}).(string); ok && role != "" {
+		return role
+	}
+	return auth.RoleMember
+}
+
 const defaultDailyRuns = 100
 
 // defaultPendingTTL 是待审批写工具的默认保留期；超期置 expired（不执行写操作）。
@@ -83,6 +98,8 @@ type Service struct {
 	alertFn  func(title, detail string) error
 	// dailyRunLimit 每日每用户 run 上限；0 表示用 defaultDailyRuns。
 	dailyRunLimit int
+	// roleRunLimits 按角色覆盖每日 run 配额（admin/maintainer/member…）；未命中回退 dailyRunLimit。
+	roleRunLimits map[string]int
 	// autoSummary 控制 run 结束后是否后台自动生成/更新会话摘要；默认关闭，由 main 注入。
 	autoSummary         bool
 	autoSummaryMessages int
@@ -154,6 +171,26 @@ func (s *Service) runLimit() int {
 		return s.dailyRunLimit
 	}
 	return defaultDailyRuns
+}
+
+// SetRoleDailyRunLimit 按角色覆盖每日 run 配额（limit<=0 忽略 → 回退基础配额）；由 main 注入。
+func (s *Service) SetRoleDailyRunLimit(role string, limit int) {
+	role = strings.TrimSpace(role)
+	if role == "" || limit <= 0 {
+		return
+	}
+	if s.roleRunLimits == nil {
+		s.roleRunLimits = make(map[string]int)
+	}
+	s.roleRunLimits[role] = limit
+}
+
+// runLimitFor 取角色生效配额：角色覆盖优先，否则基础配额（默认 100）。
+func (s *Service) runLimitFor(role string) int {
+	if limit := s.roleRunLimits[role]; limit > 0 {
+		return limit
+	}
+	return s.runLimit()
 }
 
 func (s *Service) Create(ctx context.Context, userID string, req CreateSessionRequest) (*Session, error) {
@@ -284,7 +321,7 @@ func (s *Service) Usage(ctx context.Context, userID string) (Usage, error) {
 	if err != nil {
 		return Usage{}, err
 	}
-	usage.RunLimit = s.runLimit()
+	usage.RunLimit = s.runLimitFor(userRoleFromContext(ctx))
 	return usage, nil
 }
 
@@ -735,7 +772,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	if sess.Status != statusActive {
 		return nil, ErrInvalid
 	}
-	if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= s.runLimit() {
+	if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= s.runLimitFor(userRoleFromContext(ctx)) {
 		return nil, ErrQuota
 	}
 	userMsg, err := s.AddMessage(ctx, userID, sessionID, content)
