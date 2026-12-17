@@ -273,6 +273,11 @@
     （filename 有、content 字段无），响应不含附件正文明文；`audit_log` 新增
     `assistant.admin_session_read / user_id=admin / detail={"session_id":"…"}`；未知会话 **404**；
     生产静态 `index-hVSygBQ8.js`、`/health` 200；测试会话已归档。
+18. **Issue 引用 E2E（#394）**：`assistant-issue-quote.spec.ts` 在分支上 `workflow_dispatch` 通过
+    （run `49980178644`）：API 建项目并 activate → 建 Issue → 打开 `/projects/{id}/issues` 点卡片打开抽屉
+    → 抽屉内「问 AI」→ 跳 `/assistant` 出现「引用：Issue …」会话、输入框预填 Issue 描述与标题。
+    调试中处理：项目 code ≤32 字符（短前缀 `e2e-iq`）、Issue 只能在 active 项目创建、页面常驻多个
+    `.el-drawer` 按标题 scoped 定位；E2E 共 18 spec / 23 用例，AGENTS 与 §8 已同步。
 
 ## 5. 回复链路
 
