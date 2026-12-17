@@ -267,6 +267,12 @@
     容器 env 确认四项（基础 100 + 三角色）；`/usage`：admin `run_limit=300`、maintainer `run_limit=200`
     （member 100 由配置/DB 测试覆盖，admin 超限 429 与回退语义由 `TestDBRoleDailyRunLimits` 验证）；
     `lab-server` healthy、`/health` 200。
+17. **管理员只读查看他人会话（#392，生产 `eb14a0c`）**：maintainer 创建会话 + 消息「这是其他成员的问题内容」
+    + 附件 `private-notes.txt`（正文 `SECRET_ATTACH_BODY_999`）→ maintainer 访问 admin 端点 **403**；
+    admin `GET /api/v1/admin/assistant/sessions/{id}` **200**，返回 owner=maintainer、消息正文、附件元数据
+    （filename 有、content 字段无），响应不含附件正文明文；`audit_log` 新增
+    `assistant.admin_session_read / user_id=admin / detail={"session_id":"…"}`；未知会话 **404**；
+    生产静态 `index-hVSygBQ8.js`、`/health` 200；测试会话已归档。
 
 ## 5. 回复链路
 
