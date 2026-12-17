@@ -42,12 +42,13 @@ type todoRepository interface {
 	UpdateDefer(id, tomorrow string, now time.Time) (bool, error)
 	UpdateEdit(id string, oldUpdatedAt time.Time, req UpdateRequest, now time.Time) (bool, error)
 	Delete(id string) (bool, error)
-	Rollover(today string, now time.Time) (int64, error)
+	Rollover(today string, now time.Time) (int64, int64, error)
 	IssueSync(terminalIDs []string) (int64, error)
 	Cleanup(createdForCutoff string, createdAtCutoff time.Time) (int64, int64, error)
 	OpenVisibleForUser(userID string, projectIDs []string, date string) ([]Todo, error)
 	InflightIssueIDs(userID string) (map[string]bool, error)
 	CleanupHintCandidates(userID, cutoffDate string) ([]Todo, error)
+	RecentLLMTitles(userID, fromDate, toDate string) ([]string, error)
 }
 
 // issueStatusResolver 提供终态 issue id 集合：跨模块只读经 main.go 注入的窄接口，
@@ -78,9 +79,10 @@ type llmPlanner interface {
 	GenerateDaily(ctx context.Context, userID, yesterdayReport string, issues []IssueSnapshot, existingTitles []string) ([]LLMItem, error)
 }
 
-// reportFetcher 取用户最近一份非空日报（scheduler 生成时用，经 by-date service token 调用）。
+// reportFetcher 取用户指定日期（生成日）的日报原文（scheduler 生成时用，经 by-date service token 调用）。
+// 只认生成日当天；无当日日报时返回空串，generator 不再调用 LLM（禁止拿陈旧日报反复生成待办）。
 type reportFetcher interface {
-	FetchLatestReport(ctx context.Context, userID string) (string, error)
+	FetchReportForDate(ctx context.Context, userID, reportDate string) (string, error)
 }
 
 type ntfyClient interface {

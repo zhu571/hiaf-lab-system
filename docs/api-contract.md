@@ -1032,6 +1032,24 @@ Resp：`{provision_token, expires_at}`。限流 10 次/分钟/用户。
 Body：`{provision_token}`。Resp：`{username: "todo-{username}", password, topic}`。
 token 归属绑定（仅签发对象可兑换，冒用尝试即焚毁）；无效/过期/已兑换/跨用户 token → 401 `invalid_provision_token`。
 
+### 定时任务与 AI 每日建议口径（todos scheduler，2026-12-17 修订）
+
+- **08:30 顺延归一**（Asia/Shanghai；服务启动晚于该时刻会补跑一次）`RunRollover`：
+  - 普通来源（`manual`、用户确认的 `llm`、`issue`）过期 `pending/deferred` → 今天 `pending`；
+  - 过期的 AI 每日建议（`source=daily_llm` 且仍 `pending`）→ `cancelled`，**不顺延**（AI 建议只属于生成日，不再越积越多）；
+  - 今天由用户显式推迟的 `deferred`（含被用户「推迟」到今天的 `daily_llm`）→ 今天 `pending`；
+  - 审计 `todos.rollover`：`{date, count=rolled+expired, rolled, expired}`。
+- **09:00 工作日**：推送今日待办（open 含 pending/deferred，排除 done/cancelled）。
+- **23:00 工作日**（明天为工作日时）：`GenerateForDate(明天)` 为每个 active 用户生成：
+  - `issue` 来源 ≤8 条（在途 issue 去重，severity 降序取前 8）；
+  - AI 每日建议 `source=daily_llm` ≤4 条。**仅当生成日当天**（明天 − 1 天）存在非空日报
+    （`daily_reports.report_date = 生成日`）时才调用 `/v1/todo-daily`；无当日日报只生成 issue 规则项，
+    不再拉取无界“最新非空日报”，陈旧日报不再驱动生成；
+  - 传给 LLM 的 `existing_titles`（≤50）与 Go 侧二次去重基线 = 选中 issue 标题 + 生成日用户个人在途待办
+    （`scope=mine, status=open`）+ 近 14 天 `daily_llm` 标题（含已取消/过期），按 `normalizeTitle` 归一比较，
+    避免同一事项被换措辞反复生成。
+- **23:30**：清理 done/cancelled（`created_for` 早于 30 天前）与长期在途（`created_at` 早于 30 天前）。
+
 ## 3.16 Agent 模块（已实现）
 
 路由：main.go:292-311。tasks 子路由限 agent 角色（main.go:294）；candidates 子路由限 admin/maintainer（main.go:305）。

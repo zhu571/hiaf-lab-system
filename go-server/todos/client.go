@@ -115,7 +115,8 @@ func (p *httpLLMPlanner) GenerateDaily(ctx context.Context, userID, report strin
 	return resp.Items, nil
 }
 
-// httpReportFetcher 生产日报获取器：经 by-date service token 端点拉取用户最近一份非空日报。
+// httpReportFetcher 生产日报获取器：经 by-date service token 端点按“生成日”精确拉取日报
+// （不再使用 latest=true 的无界最新非空日报，避免拿几个月前的旧日报反复生成 AI 待办）。
 type httpReportFetcher struct {
 	client *http.Client
 	base   string
@@ -128,8 +129,8 @@ func NewHTTPReportFetcher(selfBase string) reportFetcher {
 	}
 }
 
-func (f *httpReportFetcher) FetchLatestReport(ctx context.Context, userID string) (string, error) {
-	u := f.base + "/api/v1/daily-reports/by-date?latest=true&user_id=" + url.QueryEscape(userID)
+func (f *httpReportFetcher) FetchReportForDate(ctx context.Context, userID, reportDate string) (string, error) {
+	u := f.base + "/api/v1/daily-reports/by-date?date=" + url.QueryEscape(reportDate) + "&user_id=" + url.QueryEscape(userID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return "", err
@@ -141,7 +142,7 @@ func (f *httpReportFetcher) FetchLatestReport(ctx context.Context, userID string
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {
-		return "", nil // 零日报用户视同无日报
+		return "", nil // 当日无日报（或草稿为空）：不触发 LLM 延续
 	}
 	if resp.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))

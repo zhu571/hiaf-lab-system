@@ -144,23 +144,72 @@ func TestRepositoryRolloverAndIssueSync(t *testing.T) {
 	now := time.Now()
 	issueID := dbIssueID
 
-	expired, _ := r.Create(&Todo{Title: "过期", Priority: PriorityMedium, Status: StatusPending, Source: SourceManual, CreatedBy: dbUserID, CreatedFor: "2026-08-01"})
+	expiredTodo, _ := r.Create(&Todo{Title: "过期", Priority: PriorityMedium, Status: StatusPending, Source: SourceManual, CreatedBy: dbUserID, CreatedFor: "2026-08-01"})
 	deferredToday, _ := r.Create(&Todo{Title: "今日推迟", Priority: PriorityMedium, Status: StatusDeferred, Source: SourceManual, CreatedBy: dbUserID, CreatedFor: "2026-08-07"})
 	doneOld, _ := r.Create(&Todo{Title: "旧完成", Priority: PriorityMedium, Status: StatusDone, Source: SourceManual, CreatedBy: dbUserID, CreatedFor: "2026-07-01"})
 
 	// rollover：过期 pending + 今日 deferred → pending/today
-	n, err := r.Rollover("2026-08-07", now)
+	rolled, expiredAI, err := r.Rollover("2026-08-07", now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 2 {
-		t.Fatalf("expected 2 rollover, got %d", n)
+	if rolled != 2 || expiredAI != 0 {
+		t.Fatalf("expected 2 rolled / 0 expired, got %d / %d", rolled, expiredAI)
 	}
-	for _, id := range []string{expired.ID, deferredToday.ID} {
+	for _, id := range []string{expiredTodo.ID, deferredToday.ID} {
 		got, _ := r.GetByID(id)
 		if got.Status != StatusPending || got.CreatedFor != "2026-08-07" {
 			t.Fatalf("rollover failed for %s: %+v", id, got)
 		}
+	}
+
+	// AI 每日建议（daily_llm）：过期 pending 不顺延 → cancelled；当日 pending 保留；
+	// 当日 deferred（用户显式「推迟」到今日）→ pending。
+	aiOld, _ := r.Create(&Todo{Title: "AI 旧建议", Priority: PriorityMedium, Status: StatusPending, Source: SourceDailyLLM, CreatedBy: dbUserID, CreatedFor: "2026-08-06"})
+	aiToday, _ := r.Create(&Todo{Title: "AI 今日建议", Priority: PriorityMedium, Status: StatusPending, Source: SourceDailyLLM, CreatedBy: dbUserID, CreatedFor: "2026-08-07"})
+	aiDeferred, _ := r.Create(&Todo{Title: "AI 用户推迟", Priority: PriorityMedium, Status: StatusDeferred, Source: SourceDailyLLM, CreatedBy: dbUserID, CreatedFor: "2026-08-07"})
+
+	aiRolled, aiExpired, err := r.Rollover("2026-08-07", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aiRolled != 1 || aiExpired != 1 {
+		t.Fatalf("AI rollover: rolled=%d expired=%d, want 1/1", aiRolled, aiExpired)
+	}
+	if got, _ := r.GetByID(aiOld.ID); got.Status != StatusCancelled || got.CreatedFor != "2026-08-06" {
+		t.Fatalf("expired AI suggestion must be cancelled on its own day, not rolled: %+v", got)
+	}
+	if got, _ := r.GetByID(aiToday.ID); got.Status != StatusPending || got.CreatedFor != "2026-08-07" {
+		t.Fatalf("today's AI suggestion must stay pending today: %+v", got)
+	}
+	if got, _ := r.GetByID(aiDeferred.ID); got.Status != StatusPending || got.CreatedFor != "2026-08-07" {
+		t.Fatalf("user-deferred AI suggestion must become pending today: %+v", got)
+	}
+	// 幂等：再次 rollover 不再变化。
+	aiRolled, aiExpired, err = r.Rollover("2026-08-07", now)
+	if err != nil || aiRolled != 0 || aiExpired != 0 {
+		t.Fatalf("idempotent AI rollover: rolled=%d expired=%d err=%v", aiRolled, aiExpired, err)
+	}
+	// RecentLLMTitles：区间 [from, to) 只含 daily_llm 标题（含已取消），不含手动待办。
+	recent, err := r.RecentLLMTitles(dbUserID, "2026-07-25", "2026-08-08")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotTitles := map[string]bool{}
+	for _, title := range recent {
+		gotTitles[title] = true
+	}
+	for _, want := range []string{"AI 旧建议", "AI 今日建议", "AI 用户推迟"} {
+		if !gotTitles[want] {
+			t.Fatalf("RecentLLMTitles missing %q: %v", want, recent)
+		}
+	}
+	if gotTitles["过期"] || gotTitles["今日推迟"] {
+		t.Fatalf("RecentLLMTitles must only include daily_llm titles: %v", recent)
+	}
+	if todayOnly, err := r.RecentLLMTitles(dbUserID, "2026-08-07", "2026-08-08"); err != nil || len(todayOnly) != 2 {
+		// 今日两条：AI 今日建议 + 被用户推迟到今天（已转 pending）的 AI 用户推迟
+		t.Fatalf("RecentLLMTitles window mismatch: %v, err=%v", todayOnly, err)
 	}
 
 	// issue_sync：resolved issue → 在途待办 cancelled（completed_at 为空）
@@ -186,7 +235,7 @@ func TestRepositoryRolloverAndIssueSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err = r.IssueSync(ids)
+	n, err := r.IssueSync(ids)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +263,7 @@ func TestRepositoryRolloverAndIssueSync(t *testing.T) {
 	}
 
 	// cleanup：done/cancelled 按 created_for（< 30 天前），in-flight 按 created_at 兜底
-	_, err = db.Exec(`UPDATE todos SET created_at = now() - interval '35 days' WHERE id = $1`, expired.ID)
+	_, err = db.Exec(`UPDATE todos SET created_at = now() - interval '35 days' WHERE id = $1`, expiredTodo.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

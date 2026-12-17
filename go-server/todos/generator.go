@@ -6,13 +6,18 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // 生成上限：issue ≤ 8 + LLM ≤ 4；LLM 并发上限 4。
+// AI 每日建议（daily_llm）标题去重回溯 llmDedupDays 天；传给 py 的 existing_titles 上限 50（对齐 /v1/todo-daily 校验）。
 const (
-	maxIssueItems    = 8
-	maxLLMItems      = 4
-	generateParallel = 4
+	maxIssueItems        = 8
+	maxLLMItems          = 4
+	generateParallel     = 4
+	llmDedupDays         = 14
+	maxLLMExistingTitles = 50
+	maxOpenTodoScan      = 200
 )
 
 // RunIssueSync issue 联动：resolved/closed → 在途待办 cancelled（23:00 生成前置，0 条也写审计）。
@@ -29,14 +34,21 @@ func (s *Service) RunIssueSync(ctx context.Context) error {
 	return s.audit.WriteSystemAudit(ctx, ActionIssueSync, map[string]any{"count": count})
 }
 
-// RunRollover 顺延归一：过期 pending/deferred → 今天 pending（幂等可补跑），按批审计。
+// RunRollover 顺延归一：
+//   - 普通过期 pending/deferred 待办（manual/llm 确认/issue）→ 今天 pending；
+//   - 过期的 AI 每日建议（source=daily_llm 且仍 pending）→ cancelled，不随顺延滚入今天；
+//   - 今天由用户显式推迟的 deferred（含 daily_llm 被用户「推迟」到今天的项）→ pending。
+//
+// 幂等可补跑；审计记录 {date, count=rolled+expired, rolled, expired}。
 func (s *Service) RunRollover(ctx context.Context) error {
 	today := s.todayStr()
-	count, err := s.repo.Rollover(today, s.now())
+	rolled, expired, err := s.repo.Rollover(today, s.now())
 	if err != nil {
 		return err
 	}
-	return s.audit.WriteSystemAudit(ctx, ActionRollover, map[string]any{"count": count, "date": today})
+	return s.audit.WriteSystemAudit(ctx, ActionRollover, map[string]any{
+		"date": today, "count": rolled + expired, "rolled": rolled, "expired": expired,
+	})
 }
 
 // GenerateForDate 生成 targetDate（明日）的待办：逐用户聚合 issue + LLM 日报延续。
@@ -75,6 +87,13 @@ func (s *Service) GenerateForDate(ctx context.Context, targetDate string) error 
 }
 
 func (s *Service) generateForUser(ctx context.Context, u UserSnapshot, targetDate string) (int, error) {
+	target, err := time.Parse(time.DateOnly, targetDate)
+	if err != nil {
+		return 0, err
+	}
+	// 生成日 = targetDate 的前一天（23:00 为明日生成时即当天）；日报只认这一天。
+	reportDate := target.AddDate(0, 0, -1).Format(time.DateOnly)
+
 	issues, err := s.snap.OpenIssuesForUser(u.ID)
 	if err != nil {
 		return 0, err
@@ -85,29 +104,65 @@ func (s *Service) generateForUser(ctx context.Context, u UserSnapshot, targetDat
 	}
 	selected := selectIssues(issues, inflight)
 
-	// existing_titles = issue 标题 + 本批已生成项标题（归一化去重）。
+	// existing_titles 去重基线：选中 issue + 生成日在途个人待办 + 近 llmDedupDays 天 AI 每日建议标题
+	// （含已过期/已完成），避免同一件事被换措辞反复生成、越积越多。
 	existing := map[string]bool{}
+	llmTitles := make([]string, 0, maxLLMExistingTitles)
+	addTitle := func(title string) {
+		key := normalizeTitle(title)
+		if key == "" || existing[key] {
+			return
+		}
+		existing[key] = true
+		if len(llmTitles) < maxLLMExistingTitles {
+			llmTitles = append(llmTitles, title)
+		}
+	}
 	for _, iss := range selected {
-		existing[normalizeTitle(iss.Title)] = true
+		addTitle(iss.Title)
 	}
 
-	report, err := s.reports.FetchLatestReport(ctx, u.ID)
+	// 日报：只取生成日当天的原始日报（不再无界拉取“最新非空日报”，陈旧日报不再驱动生成）。
+	report, err := s.reports.FetchReportForDate(ctx, u.ID, reportDate)
 	if err != nil {
-		// 日报端点异常不阻塞 issue 聚合；视为无日报。
 		logError("fetch report user "+u.Username, err)
 		report = ""
 	}
+	report = strings.TrimSpace(report)
 
-	var llmItems []LLMItem
-	if len(selected) == 0 && strings.TrimSpace(report) == "" {
+	open, listErr := s.repo.List(u.ID, nil, ListParams{
+		Date: reportDate, Scope: ScopeMine, Status: "open", Limit: maxOpenTodoScan,
+	})
+	if listErr != nil {
+		logError("list open todos user "+u.Username, listErr)
+	} else {
+		for _, t := range open {
+			addTitle(t.Title)
+		}
+	}
+	fromDate := target.AddDate(0, 0, -llmDedupDays).Format(time.DateOnly)
+	if recent, recentErr := s.repo.RecentLLMTitles(u.ID, fromDate, targetDate); recentErr != nil {
+		logError("recent llm titles user "+u.Username, recentErr)
+	} else {
+		for _, title := range recent {
+			addTitle(title)
+		}
+	}
+
+	if len(selected) == 0 && report == "" {
 		// 两源皆空跳过 LLM（省成本与超时面）。
 		return 0, nil
 	}
-	llmItems, err = s.llm.GenerateDaily(ctx, u.ID, report, selected, sortedTitles(existing))
-	if err != nil {
-		// LLM 失败：静默跳过该用户延续部分（issue 规则项不受影响）。
-		logError("llm generate user "+u.Username, err)
-		llmItems = nil
+
+	var llmItems []LLMItem
+	if report != "" {
+		// 只有生成日有非空日报时才调用 LLM；无当日日报时只落 issue 规则项，不拿旧日报硬凑延续任务。
+		llmItems, err = s.llm.GenerateDaily(ctx, u.ID, report, selected, llmTitles)
+		if err != nil {
+			// LLM 失败：静默跳过该用户延续部分（issue 规则项不受影响）。
+			logError("llm generate user "+u.Username, err)
+			llmItems = nil
+		}
 	}
 
 	created := 0
@@ -134,7 +189,7 @@ func (s *Service) generateForUser(ctx context.Context, u UserSnapshot, targetDat
 		title := cleanTitle(item.Title)
 		key := normalizeTitle(title)
 		if title == "" || existing[key] {
-			continue // 与 issue/本批已生成项重复 → 跳过
+			continue // 与 issue/在途待办/近期 AI 建议/本批已生成项重复 → 跳过
 		}
 		existing[key] = true
 		ok, err := s.repo.InsertGenerated(&Todo{
