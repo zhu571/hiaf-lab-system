@@ -36,11 +36,12 @@ test.describe('助手会话文本附件', () => {
     await expect(sessionItem).toBeVisible()
     await sessionItem.click()
 
-    const tag = page.locator('.assistant-attachments .el-tag', { hasText: filename })
-    await expect(tag).toBeVisible()
+    const tags = page.locator('.assistant-attachments .el-tag', { hasText: filename })
+    // el-tag 增删带 zoom 过渡，过渡期间 DOM 会同时存在进出两个同文案节点；用 .first() 避开 strict mode。
+    await expect(tags.first()).toBeVisible()
 
-    await tag.locator('.el-tag__close').click()
-    await expect(tag).toHaveCount(0)
+    await page.locator('.assistant-attachments .el-tag__close').first().click()
+    await expect(tags).toHaveCount(0)
     const list = await api<{ items: { id: string }[] }>(
       page,
       'GET',
