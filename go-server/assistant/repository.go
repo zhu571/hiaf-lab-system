@@ -135,7 +135,7 @@ func (r *Repository) ListMessagesBySession(ctx context.Context, sessionID string
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Message
+	out := []Message{}
 	for rows.Next() {
 		var m Message
 		var raw []byte

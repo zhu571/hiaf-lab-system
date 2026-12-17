@@ -141,6 +141,25 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('Token 入 10 / 出 20')
   })
 
+  it('空会话 messages/tool-calls/attachments 的 items 为 null 时不崩溃并显示空态', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: null as never })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: null as never })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: null as never })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    expect(wrapper.find('textarea').exists()).toBe(true)
+    expect(wrapper.text()).toContain('真空异常排查')
+    expect(wrapper.find('.el-empty__description').text()).toBeTruthy()
+  })
+
   it('发送消息：SSE result 追加消息并清空输入', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })

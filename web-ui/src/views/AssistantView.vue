@@ -444,7 +444,7 @@ async function loadAdminCalls() {
       status: callsStatus.value,
       limit: 50
     })
-    adminCalls.value = res.items
+    adminCalls.value = res.items ?? []
   } catch (err) {
     adminCalls.value = []
     showApiError(err, t('assistant.adminCallsFailed'))
@@ -460,7 +460,7 @@ async function loadSessions() {
       status: showArchived.value ? 'archived' : 'active',
       q: search.value.trim()
     })
-    sessions.value = res.items
+    sessions.value = res.items ?? []
     if (!activeId.value && sessions.value.length) activeId.value = sessions.value[0].id
   } catch (err) {
     showApiError(err, t('assistant.loadFailed'))
@@ -476,7 +476,7 @@ async function loadMessages() {
   loadingMessages.value = true
   try {
     const res = await listAssistantMessages(activeId.value)
-    messages.value = res.items
+    messages.value = res.items ?? []
     void loadToolCalls()
     void loadAttachments()
   } catch (err) {
@@ -498,7 +498,7 @@ async function loadAttachments() {
   }
   try {
     const res = await listAssistantAttachments(activeId.value)
-    attachments.value = res.items
+    attachments.value = res.items ?? []
   } catch {
     attachments.value = []
   }
@@ -547,7 +547,7 @@ async function loadToolCalls() {
   }
   try {
     const res = await listAssistantToolCalls(activeId.value)
-    toolCalls.value = res.items
+    toolCalls.value = res.items ?? []
   } catch {
     toolCalls.value = []
   }
@@ -694,7 +694,7 @@ async function loadShares() {
   sharesLoading.value = true
   try {
     const res = await listAssistantShares(activeId.value)
-    shares.value = res.items
+    shares.value = res.items ?? []
   } catch (err) {
     showApiError(err, t('assistant.shareLoadFailed'))
   } finally {
