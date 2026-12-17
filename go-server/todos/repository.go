@@ -213,18 +213,66 @@ func (r *Repository) Delete(id string) (bool, error) {
 
 // Rollover 顺延 job（幂等，可补跑）：过期 pending/deferred 与今日 deferred 统一归一为
 // created_for=today, status=pending。
-func (r *Repository) Rollover(today string, now time.Time) (int64, error) {
-	res, err := r.db.Exec(
+// Rollover 顺延归一（事务内两条 UPDATE，幂等）：
+//   - 普通来源（manual/llm/issue）过期 pending/deferred → 今天 pending；
+//   - 今天由用户显式推迟的 deferred（任何来源，含 AI 建议被用户「推迟」）→ 今天 pending；
+//   - 过期的 AI 每日建议（source=daily_llm 且仍 pending）→ cancelled，不再滚入今天（AI 建议只属于生成日）。
+//
+// 返回 (rolled 顺延条数, expired 过期 AI 建议条数)；两段之和写入审计 count。
+func (r *Repository) Rollover(today string, now time.Time) (int64, int64, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return 0, 0, fmt.Errorf("rollover begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.Exec(
 		`UPDATE todos SET created_for=$1::date, status='pending', updated_at=$2
-		 WHERE (created_for < $1::date AND status IN ('pending','deferred'))
+		 WHERE (created_for < $1::date AND status IN ('pending','deferred') AND source <> 'daily_llm')
 		    OR (created_for = $1::date AND status = 'deferred')`,
 		today, now,
 	)
 	if err != nil {
-		return 0, fmt.Errorf("rollover todos: %w", err)
+		return 0, 0, fmt.Errorf("rollover todos: %w", err)
 	}
-	n, _ := res.RowsAffected()
-	return n, nil
+	rolled, _ := res.RowsAffected()
+
+	res, err = tx.Exec(
+		`UPDATE todos SET status='cancelled', updated_at=$2
+		 WHERE source = 'daily_llm' AND status = 'pending' AND created_for < $1::date`,
+		today, now,
+	)
+	if err != nil {
+		return 0, 0, fmt.Errorf("expire ai todos: %w", err)
+	}
+	expired, _ := res.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return 0, 0, fmt.Errorf("rollover commit: %w", err)
+	}
+	return rolled, expired, nil
+}
+
+// RecentLLMTitles 返回用户 [fromDate, toDate) 内 AI 每日建议（daily_llm）的标题（含已处理/已过期），
+// 供 generateForUser 做跨天去重，避免同类建议被反复生成。
+func (r *Repository) RecentLLMTitles(userID, fromDate, toDate string) ([]string, error) {
+	rows, err := r.db.Query(
+		`SELECT DISTINCT title FROM todos
+		 WHERE created_by = $1 AND source = 'daily_llm' AND created_for >= $2::date AND created_for < $3::date
+		 ORDER BY title`, userID, fromDate, toDate,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("recent llm titles: %w", err)
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			return nil, fmt.Errorf("scan recent llm title: %w", err)
+		}
+		out = append(out, title)
+	}
+	return out, rows.Err()
 }
 
 // IssueSync 联动：来源 issue 到终态（resolved/closed）→ 在途待办自动 cancelled（不填完成时间）。

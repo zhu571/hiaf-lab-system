@@ -61,9 +61,10 @@ func TestGenerateForUserIssueOnly(t *testing.T) {
 		{ID: "iss2", Title: "低温阀渗漏", Severity: "low", OccurredAt: base},
 	}
 	d.llm.dailyResp = []LLMItem{{Title: "延续任务", Priority: PriorityMedium}}
+	d.reports.report = "今日日报：完成真空度异常排查，继续整理测试数据。"
 	svc := d.service()
 
-	// 有 issue + 有日报 → LLM 也调
+	// 有 issue + 生成日有日报 → LLM 也调
 	n, err := svc.generateForUser(context.Background(), u, "2026-08-08")
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +74,9 @@ func TestGenerateForUserIssueOnly(t *testing.T) {
 	}
 	if d.llm.dailyCalls != 1 {
 		t.Fatalf("expected 1 llm call, got %d", d.llm.dailyCalls)
+	}
+	if d.reports.lastDate != "2026-08-07" {
+		t.Fatalf("report must be fetched for generation day 2026-08-07, got %q", d.reports.lastDate)
 	}
 	// issue 映射 high→high、low→low
 	var highSeen, lowSeen bool
@@ -107,6 +111,73 @@ func TestGenerateForUserLLMCappedAtFour(t *testing.T) {
 	if n != maxLLMItems {
 		t.Fatalf("LLM items must be capped at %d, got %d", maxLLMItems, n)
 	}
+	if d.reports.lastDate != "2026-08-07" {
+		t.Fatalf("report date = %q, want generation day 2026-08-07", d.reports.lastDate)
+	}
+}
+
+func TestGenerateForUserSkipsLLMWithoutFreshReport(t *testing.T) {
+	d := newTestDeps()
+	base := time.Date(2026, 8, 7, 10, 0, 0, 0, testLoc)
+	d.snap.issues["u1"] = []IssueSnapshot{{ID: "iss1", Title: "真空度异常", Severity: "high", OccurredAt: base}}
+	d.reports.report = "   " // 生成日无有效日报（陈旧日报不再兜底）
+	d.llm.dailyResp = []LLMItem{{Title: "不应生成", Priority: PriorityMedium}}
+	svc := d.service()
+
+	n, err := svc.generateForUser(context.Background(), UserSnapshot{ID: "u1"}, "2026-08-08")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("expected only the issue-derived todo, got %d", n)
+	}
+	if d.llm.dailyCalls != 0 {
+		t.Fatalf("LLM must be skipped when no report on generation day, got %d calls", d.llm.dailyCalls)
+	}
+	for _, todo := range d.repo.todos {
+		if todo.Source == SourceDailyLLM {
+			t.Fatalf("no LLM todo may be created without fresh report: %+v", todo)
+		}
+	}
+}
+
+func TestGenerateForUserDedupAgainstOpenTodosAndRecentAI(t *testing.T) {
+	d := newTestDeps()
+	svc := d.service()
+	// 生成日在途个人待办（manual）
+	if _, err := d.repo.Create(&Todo{Title: "整理测试数据", Priority: PriorityMedium, Status: StatusPending,
+		Source: SourceManual, CreatedBy: "u1", CreatedFor: "2026-08-07"}); err != nil {
+		t.Fatal(err)
+	}
+	// 近期（14 天窗口内）已过期/取消的 AI 建议
+	if _, err := d.repo.Create(&Todo{Title: "撰写阶段报告", Priority: PriorityMedium, Status: StatusCancelled,
+		Source: SourceDailyLLM, CreatedBy: "u1", CreatedFor: "2026-08-06"}); err != nil {
+		t.Fatal(err)
+	}
+	d.reports.report = "今日日报：整理测试数据并撰写报告。"
+	d.llm.dailyResp = []LLMItem{
+		{Title: "整理测试数据", Priority: PriorityHigh},   // 与在途 manual 待办重复
+		{Title: "撰写阶段报告", Priority: PriorityMedium}, // 与近期 AI 建议重复
+		{Title: "真正的新任务", Priority: PriorityLow},
+	}
+
+	n, err := svc.generateForUser(context.Background(), UserSnapshot{ID: "u1"}, "2026-08-08")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("expected only 1 new LLM todo after dedupe, got %d", n)
+	}
+	existing := map[string]bool{}
+	for _, title := range d.llm.lastExisting {
+		existing[title] = true
+	}
+	if !existing["整理测试数据"] || !existing["撰写阶段报告"] {
+		t.Fatalf("existing_titles sent to LLM missing open/recent titles: %v", d.llm.lastExisting)
+	}
+	if len(d.llm.lastExisting) > maxLLMExistingTitles {
+		t.Fatalf("existing_titles must be capped at %d, got %d", maxLLMExistingTitles, len(d.llm.lastExisting))
+	}
 }
 
 func TestGenerateForUserTwoSourcesEmptySkipsLLM(t *testing.T) {
@@ -131,6 +202,7 @@ func TestGenerateForUserLLMFailureKeepsIssues(t *testing.T) {
 	d := newTestDeps()
 	base := time.Date(2026, 8, 7, 10, 0, 0, 0, testLoc)
 	d.snap.issues["u1"] = []IssueSnapshot{{ID: "iss1", Title: "真空度异常", Severity: "high", OccurredAt: base}}
+	d.reports.report = "今日日报：真空度异常仍需继续排查。"
 	d.llm.dailyErr = errors.New("LLM 超时")
 	svc := d.service()
 
@@ -148,6 +220,7 @@ func TestGenerateForUserExistingTitleDedup(t *testing.T) {
 	base := time.Date(2026, 8, 7, 10, 0, 0, 0, testLoc)
 	// issue 标题 "真空 异常"；LLM 返回同标题不同空白/大小写 → 跳过
 	d.snap.issues["u1"] = []IssueSnapshot{{ID: "iss1", Title: "真空  异常", Severity: "medium", OccurredAt: base}}
+	d.reports.report = "今日日报：继续处理真空异常。"
 	d.llm.dailyResp = []LLMItem{
 		{Title: "真空 异常", Priority: PriorityHigh}, // normalize 后与 issue 重复
 		{Title: "新任务", Priority: PriorityLow},
@@ -317,6 +390,55 @@ func TestRunRolloverAudit(t *testing.T) {
 	detail := d.audit.lastDetail()
 	if auditInt(detail["count"]) != 1 || detail["date"] != "2026-08-07" {
 		t.Fatalf("unexpected rollover audit: %v", detail)
+	}
+}
+
+func TestRunRolloverExpiresAIPendingButKeepsUserDeferred(t *testing.T) {
+	d := newTestDeps()
+	svc := d.service()
+	seed := func(title, source, status, createdFor string) *Todo {
+		item, err := d.repo.Create(&Todo{Title: title, Priority: PriorityMedium, Status: status,
+			Source: source, CreatedBy: "u1", CreatedFor: createdFor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item
+	}
+	manualOld := seed("手动过期", SourceManual, StatusPending, "2026-08-06")
+	issueOld := seed("issue过期", SourceIssue, StatusPending, "2026-08-06")
+	aiOld := seed("AI旧建议", SourceDailyLLM, StatusPending, "2026-08-06")
+	aiToday := seed("AI今日建议", SourceDailyLLM, StatusPending, "2026-08-07")
+	aiDeferred := seed("AI用户推迟", SourceDailyLLM, StatusDeferred, "2026-08-07")
+	manualDeferred := seed("手动推迟", SourceManual, StatusDeferred, "2026-08-07")
+
+	if err := svc.RunRollover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	get := func(id string) *Todo {
+		it, _ := d.repo.GetByID(id)
+		return it
+	}
+	for _, id := range []string{manualOld.ID, issueOld.ID, aiDeferred.ID, manualDeferred.ID} {
+		if it := get(id); it.Status != StatusPending || it.CreatedFor != "2026-08-07" {
+			t.Fatalf("todo %s must roll to today pending: %+v", it.Title, it)
+		}
+	}
+	if it := get(aiOld.ID); it.Status != StatusCancelled || it.CreatedFor != "2026-08-06" {
+		t.Fatalf("expired AI suggestion must be cancelled on its own day: %+v", it)
+	}
+	if it := get(aiToday.ID); it.Status != StatusPending || it.CreatedFor != "2026-08-07" {
+		t.Fatalf("today's AI suggestion must stay pending today: %+v", it)
+	}
+	detail := d.audit.lastDetail()
+	if auditInt(detail["rolled"]) != 4 || auditInt(detail["expired"]) != 1 || auditInt(detail["count"]) != 5 {
+		t.Fatalf("rollover audit = %v", detail)
+	}
+	// 幂等：再次 rollover 无新增变化。
+	if err := svc.RunRollover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if auditInt(d.audit.lastDetail()["count"]) != 0 {
+		t.Fatalf("second rollover must be no-op, audit=%v", d.audit.lastDetail())
 	}
 }
 

@@ -273,23 +273,48 @@ func (r *fakeRepo) Delete(id string) (bool, error) {
 	return true, nil
 }
 
-func (r *fakeRepo) Rollover(today string, now time.Time) (int64, error) {
+func (r *fakeRepo) Rollover(today string, now time.Time) (int64, int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rolloverCalls++
 	r.lastRolloverToday = today
-	var n int64
+	var rolled, expired int64
 	for _, t := range r.todos {
-		due := (t.CreatedFor < today && (t.Status == StatusPending || t.Status == StatusDeferred)) ||
+		if t.Source == SourceDailyLLM && t.Status == StatusPending && t.CreatedFor < today {
+			t.Status = StatusCancelled
+			t.UpdatedAt = now
+			expired++
+			continue
+		}
+		due := (t.Source != SourceDailyLLM && t.CreatedFor < today && (t.Status == StatusPending || t.Status == StatusDeferred)) ||
 			(t.CreatedFor == today && t.Status == StatusDeferred)
 		if due {
 			t.CreatedFor = today
 			t.Status = StatusPending
 			t.UpdatedAt = now
-			n++
+			rolled++
 		}
 	}
-	return n, nil
+	return rolled, expired, nil
+}
+
+func (r *fakeRepo) RecentLLMTitles(userID, fromDate, toDate string) ([]string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	seen := map[string]bool{}
+	out := []string{}
+	for _, t := range r.todos {
+		if t.CreatedBy != userID || t.Source != SourceDailyLLM {
+			continue
+		}
+		if t.CreatedFor < fromDate || t.CreatedFor >= toDate || seen[t.Title] {
+			continue
+		}
+		seen[t.Title] = true
+		out = append(out, t.Title)
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // fakeResolver 模拟注入的 issueStatusResolver（终态 issue id 集合）。
@@ -547,13 +572,15 @@ type fakeReports struct {
 	err      error
 	calls    int
 	lastUser string
+	lastDate string
 }
 
-func (f *fakeReports) FetchLatestReport(ctx context.Context, userID string) (string, error) {
+func (f *fakeReports) FetchReportForDate(ctx context.Context, userID, reportDate string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
 	f.lastUser = userID
+	f.lastDate = reportDate
 	if f.err != nil {
 		return "", f.err
 	}
