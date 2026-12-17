@@ -111,6 +111,16 @@ func (f *fakeService) GetPublicShare(_ context.Context, token string) (*SharedSe
 	return &SharedSession{Title: "分享会话", Summary: "摘要", Messages: []SharedMessage{{Role: "user", Content: "问题"}}}, nil
 }
 
+func (f *fakeService) CreateAttachment(_ context.Context, userID, sessionID string, req CreateAttachmentRequest) (*Attachment, error) {
+	return &Attachment{ID: "att_1", SessionID: sessionID, UserID: userID, Filename: req.Filename, SizeBytes: len(req.Content)}, nil
+}
+
+func (f *fakeService) ListAttachments(_ context.Context, _, _ string) ([]Attachment, error) {
+	return []Attachment{}, nil
+}
+
+func (f *fakeService) DeleteAttachment(_ context.Context, _, _, _, _ string) error { return nil }
+
 func (f *fakeService) Usage(_ context.Context, userID string) (Usage, error) {
 	return Usage{Date: "2026-11-26", Runs: 1, RunLimit: 100}, nil
 }
@@ -394,6 +404,33 @@ func TestHandlerGetPublicShare(t *testing.T) {
 	h.GetPublicShare(w2, req2)
 	if w2.Code != http.StatusNotFound {
 		t.Fatalf("bad token status = %d body=%s", w2.Code, w2.Body.String())
+	}
+}
+
+func TestHandlerCreateAttachment(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := withParam(authedRequest(http.MethodPost, "/assistant/sessions/s1/attachments",
+		`{"filename":"notes.txt","content":"hello"}`), "id", "s1")
+	w := httptest.NewRecorder()
+	h.CreateAttachment(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(w.Body.String(), `"filename":"notes.txt"`) {
+		t.Fatalf("body = %s", w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), `"content"`) {
+		t.Fatalf("attachment response must not include content: %s", w.Body.String())
+	}
+}
+
+func TestHandlerListAttachments(t *testing.T) {
+	h := NewHandler(&fakeService{})
+	req := withParam(authedRequest(http.MethodGet, "/assistant/sessions/s1/attachments", ""), "id", "s1")
+	w := httptest.NewRecorder()
+	h.ListAttachments(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"items"`) {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
 	}
 }
 

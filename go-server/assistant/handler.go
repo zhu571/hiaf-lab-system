@@ -45,6 +45,9 @@ type serviceAPI interface {
 	ListShares(ctx context.Context, userID, sessionID string) ([]Share, error)
 	RevokeShare(ctx context.Context, userID, role, sessionID, shareID string) error
 	GetPublicShare(ctx context.Context, token string) (*SharedSession, error)
+	CreateAttachment(ctx context.Context, userID, sessionID string, req CreateAttachmentRequest) (*Attachment, error)
+	ListAttachments(ctx context.Context, userID, sessionID string) ([]Attachment, error)
+	DeleteAttachment(ctx context.Context, userID, role, sessionID, attachmentID string) error
 }
 
 type Handler struct {
@@ -493,6 +496,42 @@ func (h *Handler) GetPublicShare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	common.WriteSuccess(w, r, share)
+}
+
+// CreateAttachment 上传会话参考资料文本附件（JSON：filename + content）。
+func (h *Handler) CreateAttachment(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	r.Body = http.MaxBytesReader(w, r.Body, maxAttachmentBytes+64*1024)
+	var req CreateAttachmentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "请求体格式错误", nil)
+		return
+	}
+	att, err := h.svc.CreateAttachment(r.Context(), claims.UserID, chi.URLParam(r, "id"), req)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, att)
+}
+
+func (h *Handler) ListAttachments(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	atts, err := h.svc.ListAttachments(r.Context(), claims.UserID, chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]any{"items": atts})
+}
+
+func (h *Handler) DeleteAttachment(w http.ResponseWriter, r *http.Request) {
+	claims := middleware.GetUserClaims(r.Context())
+	if err := h.svc.DeleteAttachment(r.Context(), claims.UserID, claims.Role, chi.URLParam(r, "id"), chi.URLParam(r, "attachmentID")); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	common.WriteSuccess(w, r, map[string]bool{"deleted": true})
 }
 
 func (h *Handler) ToolCalls(w http.ResponseWriter, r *http.Request) {

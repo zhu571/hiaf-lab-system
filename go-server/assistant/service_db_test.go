@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -602,6 +603,96 @@ func TestDBShareLifecycle(t *testing.T) {
 	}
 	if _, err := svc.GetPublicShare(ctx, "not-a-real-token-0123456789"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("invalid token err = %v, want ErrNotFound", err)
+	}
+}
+
+type captureReplier struct{ last []Message }
+
+func (c *captureReplier) Reply(_ context.Context, msgs []Message) (string, error) {
+	c.last = append([]Message(nil), msgs...)
+	return "ok", nil
+}
+
+func TestDBAttachmentLifecycleAndContext(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	rep := &captureReplier{}
+	svc.SetReplier(rep)
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "附件"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{Filename: "a.exe", Content: "x"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bad ext err = %v, want ErrInvalid", err)
+	}
+	if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{
+		Filename: "big.txt", Content: strings.Repeat("x", maxAttachmentBytes+1)}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("too large err = %v, want ErrInvalid", err)
+	}
+	att, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{
+		Filename: "notes.txt", Content: "附件里的关键数值是 4.2 K。"})
+	if err != nil || att.ID == "" || att.Filename != "notes.txt" || att.SizeBytes == 0 {
+		t.Fatalf("CreateAttachment = %+v, %v", att, err)
+	}
+
+	// List 不回显正文。
+	list, err := svc.ListAttachments(ctx, dbTestUserID, sess.ID)
+	if err != nil || len(list) != 1 || list[0].Content != "" {
+		t.Fatalf("ListAttachments = %+v, %v", list, err)
+	}
+
+	// run 的模型上下文包含附件声明与正文；附件内容不落库为消息。
+	if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "请总结"); err != nil {
+		t.Fatalf("StartRun: %v", err)
+	}
+	if len(rep.last) == 0 {
+		t.Fatal("replier not called")
+	}
+	first := rep.last[0]
+	if first.Role != "user" || !strings.Contains(first.Content, "会话参考资料") || !strings.Contains(first.Content, "4.2 K") {
+		t.Fatalf("attachment context = %q", first.Content)
+	}
+	msgs, err := svc.Messages(ctx, dbTestUserID, sess.ID)
+	if err != nil {
+		t.Fatalf("Messages: %v", err)
+	}
+	for _, m := range msgs {
+		if strings.Contains(m.Content, "4.2 K") {
+			t.Fatalf("attachment leaked into persisted messages: %+v", m)
+		}
+	}
+
+	// 其他用户读不到私有会话 → 删除附件 404；所有者可删。
+	if err := svc.DeleteAttachment(ctx, dbTestOtherID, "member", sess.ID, att.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("other delete err = %v, want ErrNotFound", err)
+	}
+	if err := svc.DeleteAttachment(ctx, dbTestUserID, "member", sess.ID, att.ID); err != nil {
+		t.Fatalf("owner delete: %v", err)
+	}
+	if list, _ := svc.ListAttachments(ctx, dbTestUserID, sess.ID); len(list) != 0 {
+		t.Fatalf("after delete attachments = %+v", list)
+	}
+
+	// 数量上限 5。
+	for i := 0; i < maxAttachmentsPerSession; i++ {
+		if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{Filename: "n.txt", Content: "x"}); err != nil {
+			t.Fatalf("attach %d: %v", i+1, err)
+		}
+	}
+	if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{Filename: "n.txt", Content: "x"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("6th attachment err = %v, want ErrInvalid", err)
+	}
+
+	// 归档会话不可再上传。
+	archived := "archived"
+	if _, err := svc.Update(ctx, dbTestUserID, sess.ID, UpdateSessionRequest{Status: &archived}); err != nil {
+		t.Fatalf("archive: %v", err)
+	}
+	if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{Filename: "n.txt", Content: "x"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("archived upload err = %v, want ErrInvalid", err)
 	}
 }
 

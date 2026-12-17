@@ -152,6 +152,34 @@
             :placeholder="t('assistant.placeholder')"
             @keydown.ctrl.enter.prevent="sendMessage"
           />
+          <div class="assistant-attachments">
+            <el-button
+              size="small"
+              :loading="uploadingAttachment"
+              :disabled="activeSession.status === 'archived' || attachments.length >= attachmentMaxCount"
+              :title="t('assistant.attachmentTip')"
+              @click="pickAttachment"
+            >
+              {{ t('assistant.attach') }}
+            </el-button>
+            <input
+              ref="attachmentInput"
+              class="assistant-attachment-input"
+              type="file"
+              :accept="attachmentAccept"
+              @change="onAttachmentFile"
+            />
+            <el-tag
+              v-for="att in attachments"
+              :key="att.id"
+              size="small"
+              closable
+              :title="att.filename"
+              @close="removeAttachment(att)"
+            >
+              {{ att.filename }}
+            </el-tag>
+          </div>
           <div class="assistant-compose-actions">
             <span class="assistant-hint">{{ t('assistant.runtimePending') }}</span>
             <el-button
@@ -279,6 +307,10 @@ import {
   listAssistantShares,
   revokeAssistantShare,
   type AssistantShare,
+  createAssistantAttachment,
+  deleteAssistantAttachment,
+  listAssistantAttachments,
+  type AssistantAttachment,
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
@@ -344,6 +376,9 @@ const sharesLoading = ref(false)
 const creatingShare = ref(false)
 const shareDays = ref(7)
 const createdShareUrl = ref('')
+const attachments = ref<AssistantAttachment[]>([])
+const uploadingAttachment = ref(false)
+const attachmentInput = ref<HTMLInputElement | null>(null)
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
 
@@ -443,10 +478,65 @@ async function loadMessages() {
     const res = await listAssistantMessages(activeId.value)
     messages.value = res.items
     void loadToolCalls()
+    void loadAttachments()
   } catch (err) {
     showApiError(err, t('assistant.messagesFailed'))
   } finally {
     loadingMessages.value = false
+  }
+}
+
+const attachmentAccept = '.txt,.md,.markdown,.csv,.json,.log,.yaml,.yml'
+const attachmentMaxBytes = 100 * 1024
+const attachmentExts = ['txt', 'md', 'markdown', 'csv', 'json', 'log', 'yaml', 'yml']
+const attachmentMaxCount = 5
+
+async function loadAttachments() {
+  if (!activeId.value) {
+    attachments.value = []
+    return
+  }
+  try {
+    const res = await listAssistantAttachments(activeId.value)
+    attachments.value = res.items
+  } catch {
+    attachments.value = []
+  }
+}
+
+function pickAttachment() {
+  attachmentInput.value?.click()
+}
+
+async function onAttachmentFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || !activeId.value) return
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (!attachmentExts.includes(ext) || file.size === 0 || file.size > attachmentMaxBytes) {
+    showApiError(new Error('invalid attachment'), t('assistant.attachmentInvalid'))
+    return
+  }
+  uploadingAttachment.value = true
+  try {
+    const content = await file.text()
+    await createAssistantAttachment(activeId.value, file.name, content)
+    await loadAttachments()
+  } catch (err) {
+    showApiError(err, t('assistant.attachmentUploadFailed'))
+  } finally {
+    uploadingAttachment.value = false
+  }
+}
+
+async function removeAttachment(att: AssistantAttachment) {
+  if (!activeId.value) return
+  try {
+    await deleteAssistantAttachment(activeId.value, att.id)
+    await loadAttachments()
+  } catch (err) {
+    showApiError(err, t('assistant.attachmentDeleteFailed'))
   }
 }
 
@@ -514,6 +604,7 @@ async function loadStats() {
 function selectSession(id: string) {
   activeId.value = id
   messages.value = []
+  attachments.value = []
   void loadMessages()
 }
 
@@ -524,6 +615,7 @@ async function createSession() {
     sessions.value = [session, ...sessions.value]
     activeId.value = session.id
     messages.value = []
+    attachments.value = []
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
   } finally {
@@ -765,6 +857,7 @@ async function startQuotedSession(quote: AssistantQuote) {
     activeId.value = session.id
     messages.value = []
     toolCalls.value = []
+    attachments.value = []
     draft.value = quote.text
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
@@ -1003,6 +1096,16 @@ async function startQuotedSession(quote: AssistantQuote) {
 }
 .assistant-compose {
   margin-top: auto;
+}
+.assistant-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  margin-top: var(--space-1);
+}
+.assistant-attachment-input {
+  display: none;
 }
 .assistant-compose-actions {
   margin-top: var(--space-2);

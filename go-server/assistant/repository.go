@@ -529,3 +529,61 @@ func (r *Repository) RevokeShare(ctx context.Context, id string) error {
 		 WHERE id = $1::uuid AND revoked_at IS NULL`, id)
 	return err
 }
+
+func (r *Repository) InsertAttachment(ctx context.Context, sessionID, userID, filename, contentType string, sizeBytes int, content string) (Attachment, error) {
+	var a Attachment
+	err := r.db.QueryRowContext(ctx,
+		`INSERT INTO assistant_attachments (session_id, user_id, filename, content_type, size_bytes, content)
+		 VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)
+		 RETURNING id, session_id, user_id, filename, content_type, size_bytes, content, created_at`,
+		sessionID, userID, filename, contentType, sizeBytes, content,
+	).Scan(&a.ID, &a.SessionID, &a.UserID, &a.Filename, &a.ContentType, &a.SizeBytes, &a.Content, &a.CreatedAt)
+	a.Content = ""
+	return a, err
+}
+
+func (r *Repository) ListAttachmentsBySession(ctx context.Context, sessionID string) ([]Attachment, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, session_id, user_id, filename, content_type, size_bytes, content, created_at
+		 FROM assistant_attachments WHERE session_id = $1::uuid ORDER BY created_at`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Attachment{}
+	for rows.Next() {
+		var a Attachment
+		if err := rows.Scan(&a.ID, &a.SessionID, &a.UserID, &a.Filename, &a.ContentType, &a.SizeBytes, &a.Content, &a.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) GetAttachment(ctx context.Context, id string) (*Attachment, error) {
+	var a Attachment
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, session_id, user_id, filename, content_type, size_bytes, content, created_at
+		 FROM assistant_attachments WHERE id = $1::uuid`, id,
+	).Scan(&a.ID, &a.SessionID, &a.UserID, &a.Filename, &a.ContentType, &a.SizeBytes, &a.Content, &a.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+func (r *Repository) CountAttachmentsBySession(ctx context.Context, sessionID string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM assistant_attachments WHERE session_id = $1::uuid`, sessionID).Scan(&n)
+	return n, err
+}
+
+func (r *Repository) DeleteAttachment(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM assistant_attachments WHERE id = $1::uuid`, id)
+	return err
+}

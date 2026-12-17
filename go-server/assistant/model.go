@@ -147,3 +147,21 @@ type SharedSession struct {
 	ExpiresAt time.Time       `json:"expires_at"`
 	Messages  []SharedMessage `json:"messages"`
 }
+
+// Attachment 是会话参考资料附件（仅文本；Content 不对外返回，只用于模型上下文）。
+type Attachment struct {
+	ID          string    `json:"id"`
+	SessionID   string    `json:"session_id"`
+	UserID      string    `json:"user_id"`
+	Filename    string    `json:"filename"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int       `json:"size_bytes"`
+	Content     string    `json:"-"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// CreateAttachmentRequest 是上传文本附件的请求体（JSON 传文本，前端读文件后提交）。
+type CreateAttachmentRequest struct {
+	Filename string `json:"filename"`
+	Content  string `json:"content"`
+}
