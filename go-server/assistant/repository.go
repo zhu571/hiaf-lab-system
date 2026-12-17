@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -218,8 +219,8 @@ func (r *Repository) AddUserMessageToSession(ctx context.Context, sessionID, use
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE assistant_sessions
 		 SET last_message_at = now(), updated_at = now(),
-		     title = CASE WHEN title = '' THEN $2 ELSE title END
-		 WHERE id = $1::uuid`, sessionID, truncateTitle(content)); err != nil {
+		     title = CASE WHEN title IN ('', $3) THEN $2 ELSE title END
+		 WHERE id = $1::uuid`, sessionID, truncateTitle(content), defaultSessionTitle); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -451,7 +452,8 @@ func projectID(p *string) string {
 }
 
 func truncateTitle(content string) string {
-	runes := []rune(content)
+	// 折叠换行/连续空白为单个空格，避免标题里出现控制符与断行；再按 40 字截断。
+	runes := []rune(strings.Join(strings.Fields(content), " "))
 	if len(runes) > 40 {
 		runes = runes[:40]
 	}

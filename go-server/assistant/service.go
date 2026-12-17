@@ -49,6 +49,9 @@ func userRoleFromContext(ctx context.Context) string {
 
 const defaultDailyRuns = 100
 
+// defaultSessionTitle 是未命名会话的占位标题；首条用户消息落库时会自动替换为消息摘要标题。
+const defaultSessionTitle = "新会话"
+
 // defaultPendingTTL 是待审批写工具的默认保留期；超期置 expired（不执行写操作）。
 const defaultPendingTTL = 14 * 24 * time.Hour
 
@@ -213,7 +216,7 @@ func (s *Service) Create(ctx context.Context, userID string, req CreateSessionRe
 		return nil, ErrInvalid
 	}
 	if title == "" {
-		title = "新会话"
+		title = defaultSessionTitle
 	}
 	sess := &Session{UserID: userID, Title: title, ProjectID: projectID}
 	if err := s.repo.CreateSession(ctx, sess); err != nil {

@@ -401,6 +401,67 @@ func TestDBRunTokensPersisted(t *testing.T) {
 	}
 }
 
+func TestDBAutoTitleFromFirstMessage(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	ctx := context.Background()
+
+	// 默认占位标题「新会话」：首条用户消息自动替换（折叠空白、截断 40 字）
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if sess.Title != defaultSessionTitle {
+		t.Fatalf("default title = %q, want %q", sess.Title, defaultSessionTitle)
+	}
+	long := "  第一行\n\n第二行  " + strings.Repeat("长", 60)
+	if _, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, long); err != nil {
+		t.Fatalf("AddMessage: %v", err)
+	}
+	want := "第一行 第二行 " + strings.Repeat("长", 32) // 3+1+3+1+32 = 40 字
+	got, err := svc.Get(ctx, dbTestUserID, sess.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Title != want || strings.Contains(got.Title, "\n") {
+		t.Fatalf("auto title = %q, want %q", got.Title, want)
+	}
+	// 第二条用户消息不再改标题。
+	if _, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "第二条消息"); err != nil {
+		t.Fatalf("AddMessage2: %v", err)
+	}
+	got, _ = svc.Get(ctx, dbTestUserID, sess.ID)
+	if got.Title != want {
+		t.Fatalf("title changed after second message: %q", got.Title)
+	}
+
+	// 已有自定义标题的会话不受影响。
+	custom, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "我的排查记录"})
+	if err != nil {
+		t.Fatalf("Create custom: %v", err)
+	}
+	if _, err := svc.AddMessage(ctx, dbTestUserID, custom.ID, "新消息"); err != nil {
+		t.Fatalf("AddMessage custom: %v", err)
+	}
+	got, _ = svc.Get(ctx, dbTestUserID, custom.ID)
+	if got.Title != "我的排查记录" {
+		t.Fatalf("custom title overwritten: %q", got.Title)
+	}
+
+	// 历史遗留占位「新会话」的会话：下一条用户消息同样自动命名。
+	legacy, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: defaultSessionTitle})
+	if err != nil {
+		t.Fatalf("Create legacy: %v", err)
+	}
+	if _, err := svc.AddMessage(ctx, dbTestUserID, legacy.ID, "旧会话的第一条消息"); err != nil {
+		t.Fatalf("AddMessage legacy: %v", err)
+	}
+	got, _ = svc.Get(ctx, dbTestUserID, legacy.ID)
+	if got.Title != "旧会话的第一条消息" {
+		t.Fatalf("legacy placeholder title = %q", got.Title)
+	}
+}
+
 func TestDBDailyRunLimit(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))
