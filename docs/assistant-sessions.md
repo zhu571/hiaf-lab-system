@@ -438,6 +438,14 @@
     `2d12441e…`（26 条消息）：`limit=5` 逐页 before 共 6 页 26 条无重复、末页 `has_more=false`，
     按页前置合并后顺序与旧全量一致；`limit=abc` 与非法 before 均 400；`/health` 200、`lab-server` healthy，
     首页引用 index-w_eXv2nl.js。
+41. **加载更早消息保持阅读锚点（#436，生产 `0c9dfab`）**：`.assistant-messages` 增加 `messagesBox`
+    模板引用；`loadEarlierMessages` 请求前记录 `scrollHeight`/`scrollTop`，前置合并成功后 `nextTick`
+    再按 `scrollHeight - prevScrollHeight + prevScrollTop` 补偿 `scrollTop`，用户仍看到点击前的那条
+    消息；过期响应不触碰滚动位置、加载失败列表与滚动不变。新增 1 个 vitest（初始 500/40，模拟
+    插入后高度 760，期望 scrollTop=300，且两条历史前置成功、按钮随 has_more=false 消失）；
+    全量 `npx vitest run` 88 文件 / 560 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-kCffIzgV.js（111 文件），生产部署 `0c9dfab` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-kCffIzgV.js。
 
 ## 5. 回复链路
 
