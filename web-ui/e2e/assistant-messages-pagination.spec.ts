@@ -23,12 +23,14 @@ async function seedMessages(page: Page, sessionId: string, total: number): Promi
 
 test.describe('助手长会话消息分页', () => {
   let sessionId = ''
+  let newSessionId = ''
 
   test.afterEach(async ({ page }) => {
-    if (sessionId) {
-      await api(page, 'DELETE', `/api/v1/assistant/sessions/${sessionId}`).catch(() => undefined)
-      sessionId = ''
+    for (const id of [sessionId, newSessionId]) {
+      if (id) await api(page, 'DELETE', `/api/v1/assistant/sessions/${id}`).catch(() => undefined)
     }
+    sessionId = ''
+    newSessionId = ''
   })
 
   test('101 条消息首屏贴底显示最近 100 条，加载更早消息保留阅读锚点', async ({ page }) => {
@@ -76,5 +78,100 @@ test.describe('助手长会话消息分页', () => {
         )
       )
       .toBeLessThanOrEqual(2)
+  })
+
+  test('从长会话新建会话后流式输出保留下一问草稿且不出现加载更早按钮', async ({ page }) => {
+    await login(page, ADMIN.username, ADMIN.password)
+    const title = unique('e2e 新会话分页')
+    const session = await api<SessionCreated>(page, 'POST', '/api/v1/assistant/sessions', { title })
+    sessionId = session.id
+    await seedMessages(page, session.id, 101)
+
+    // 用路由截获模拟 SSE 流（不依赖 LLM），并延迟响应以模拟生成中用户继续输入
+    let markStreamStarted!: () => void
+    const streamStarted = new Promise<void>((resolve) => {
+      markStreamStarted = resolve
+    })
+    await page.route('**/api/v1/assistant/sessions/*/runs/stream', async (route) => {
+      markStreamStarted()
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      const now = new Date().toISOString()
+      const newId = newSessionId || 'e2e-new-session'
+      const result = {
+        run: {
+          id: 'e2e-run',
+          session_id: newId,
+          user_id: 'e2e-user',
+          status: 'done',
+          model: 'e2e-mock',
+          prompt_version: 'v1',
+          input_tokens: 0,
+          output_tokens: 0,
+          started_at: now
+        },
+        messages: [
+          { id: 'e2e-msg-user', session_id: newId, role: 'user', content: '第一问', created_at: now },
+          { id: 'e2e-msg-assistant', session_id: newId, role: 'assistant', content: '模拟流式回答', created_at: now }
+        ]
+      }
+      const body = [
+        'event: start',
+        'data: {"status":"running"}',
+        '',
+        'event: run',
+        'data: {"run_id":"e2e-run"}',
+        '',
+        'event: delta',
+        'data: {"delta":"模拟流式回答"}',
+        '',
+        'event: result',
+        `data: ${JSON.stringify(result)}`,
+        '',
+        'event: done',
+        'data: {}',
+        '',
+        ''
+      ].join('\n')
+      await route.fulfill({
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+        body
+      })
+    })
+
+    await page.goto('/assistant')
+    const beforeIds = new Set(
+      (await api<{ items: { id: string }[] }>(page, 'GET', '/api/v1/assistant/sessions?limit=50')).items.map(
+        (s) => s.id
+      )
+    )
+    const sessionItem = page.locator('.assistant-session', { hasText: title })
+    await expect(sessionItem).toBeVisible()
+    await sessionItem.click()
+    const box = page.locator('.assistant-messages')
+    await expect(box.locator('.assistant-message')).toHaveCount(100)
+    const loadEarlier = page.getByRole('button', { name: '加载更早消息' })
+    await expect(loadEarlier).toBeVisible()
+
+    await page.getByRole('button', { name: '新建会话' }).click()
+    await expect(page.locator('.assistant-main-head')).toContainText('新会话')
+    const after = await api<{ items: { id: string }[] }>(
+      page,
+      'GET',
+      '/api/v1/assistant/sessions?limit=50'
+    )
+    newSessionId = after.items.find((s) => !beforeIds.has(s.id))?.id ?? ''
+    expect(newSessionId).toBeTruthy()
+
+    const textarea = page.locator('.assistant-compose textarea')
+    await textarea.fill('第一问')
+    await page.getByRole('button', { name: '发送' }).click()
+    await streamStarted
+    await textarea.fill('下一个问题的草稿')
+
+    await expect(page.locator('.assistant-messages')).toContainText('模拟流式回答', { timeout: 15000 })
+    await expect(textarea).toHaveValue('下一个问题的草稿')
+    await expect(page.getByRole('button', { name: '加载更早消息' })).toHaveCount(0)
+    await expect(page.locator('.assistant-messages .assistant-message')).toHaveCount(2)
   })
 })
