@@ -562,7 +562,9 @@ py-agent 侧 `tools/assistant.py`：
   保持点击前的阅读锚点（不会因前置历史突然跳到顶部旧消息）。
 - 消息区自动滚动：首屏/切换会话加载消息后定位到最新消息底部；用户主动发送时贴底；流式 delta 与
   result 仅在接近底部（`scrollHeight - scrollTop - clientHeight <= 48`）时自动跟随，用户上翻阅读
-  历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`，均经 `nextTick`）。
+  历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`
+  贴底等待两轮 `nextTick`：`messages` 与 `loadingMessages` 同轮变化时首轮可能先于实际 DOM patch，
+  实测会拿到 null 的 `messagesBox`（Playwright E2E 发现首屏 scrollTop 仍为 0），两轮后稳定挂载。
 - 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
   流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
@@ -655,10 +657,12 @@ py-agent 侧 `tools/assistant.py`：
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
-  `assistant-attachments.spec.ts`、`assistant-issue-quote.spec.ts`，随每日 02:00 定时任务跑）：
+  `assistant-attachments.spec.ts`、`assistant-issue-quote.spec.ts`、`assistant-messages-pagination.spec.ts`，
+  随每日 02:00 定时任务跑）：
   admin 能看到健康度面板与会话，member 看不到面板；日志「问 AI」跳到助手页并预填引用草稿；
   会话分享链接公开页只读展示、撤销后不可用；会话附件上传后显示文件名标签、删除后消失；
-  Issue 抽屉「问 AI」跳到助手页并预填引用草稿。
+  Issue 抽屉「问 AI」跳到助手页并预填引用草稿；助手会话经 API 种 101 条消息后首屏只显示最近 100 条并
+  自动贴底，点击「加载更早消息」补齐第 101 条、按钮消失，且 scrollTop 随新增高度等量补偿保持阅读锚点。
 - CI 迁移 up/down 覆盖 052/053。
 - 未覆盖：真实 LightAgent 上游调用、工具循环（需部署环境/API key）；生产验收见 §4。
 

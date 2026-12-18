@@ -508,6 +508,9 @@ function isMessagesNearBottom(): boolean {
 }
 
 async function scrollMessagesToBottom() {
+  // messages 与 loadingMessages 在同一轮变化时，首轮 nextTick 可能先于实际 DOM patch 完成；
+  // 紧接再做一次 nextTick，确保 messagesBox 已挂载且 scrollHeight 可读。
+  await nextTick()
   await nextTick()
   const box = messagesBox.value
   if (box) box.scrollTop = box.scrollHeight
