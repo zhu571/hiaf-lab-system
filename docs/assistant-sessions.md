@@ -15,7 +15,9 @@
 - 项目成员 ACL
 - 每日 run 配额与用量查询
 - 会话列表分页：`GET /sessions?limit=&offset=`（limit ≤100 默认 50）；前端每页 50 条，满页时显示
-  「加载更多会话」按 offset 追加并去重；搜索/切换归档筛选时回到第一页；可见性按「可见会话」计数
+  「加载更多会话」按 offset 追加并去重；搜索/切换归档筛选时回到第一页；run 结束后的自动标题刷新按
+  已加载条数分段重拉（单次 limit ≤100），保留已展开的多页；新一轮列表查询开始后丢弃更早的
+  列表/加载更多响应；可见性按「可见会话」计数
   （仓库分批扫描后在 Service 过滤不可读项目会话，再按 offset/limit 切片，不可见项目会话不占名额）
 - 搜索、重命名、归档/恢复、Markdown 导出（含会话 ID/创建与更新时间/状态/项目/摘要、
   附件文件名列表〔不含附件正文〕，消息按「用户/助手」角色分区）
@@ -470,6 +472,9 @@ py-agent 侧 `tools/assistant.py`：
   切换会话后迟到的 delta/result 不会写入当前会话，停止按钮只在发起会话显示且取消的仍是原会话；
   切回发起会话时 `loadMessages` 会把尚未落库的本地占位回答合并回列表。`loadMessages`/`loadToolCalls`/
   `loadAttachments` 以请求序号 + 当前会话双重校验丢弃过期响应；发送和 result 到达时作废在途消息请求。
+- 会话列表也带请求版本校验：`loadSessions` 递增 `sessionListSeq`，旧列表响应、旧 `loadMoreSessions`
+  迟到都不再生效；`refreshSessionsAfterRun` 按 `max(50, 已加载条数)` 分段重拉并支持期间 `loadMore`
+  追加后动态提高目标条数，避免 run 结束把用户已展开的列表截断回第一页。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要；
   行展开看完整 ID、审计请求号、结果摘要、耗时、格式化参数；展开行「查看会话内容」打开管理员只读弹窗
@@ -510,7 +515,8 @@ py-agent 侧 `tools/assistant.py`：
   （Ctrl+Enter 不触发 run）、助手回答「复制回答」按钮调用 clipboard.writeText 并传入回答正文、
   生成中 Ctrl+Enter 不重复调用 startAssistantRunStream、流式增量在 result 前实时显示、
   生成中切换会话后增量/结果不串台且停止仍取消原会话并恢复未落库增量、
-  快速切换会话时旧消息响应不覆盖当前会话）、
+  快速切换会话时旧消息响应不覆盖当前会话、run 结束后刷新保留已加载的多页会话并更新标题、
+  连续搜索时旧列表响应不覆盖新结果、新搜索开始后旧加载更多结果不追加）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
