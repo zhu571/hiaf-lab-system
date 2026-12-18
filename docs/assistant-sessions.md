@@ -333,6 +333,12 @@
    交错、adapter 拒绝 proj：limit2 offset0 返回 2 条 own（旧实现仅 1 条），offset2 返回 1 条 own，
    合计恰 3 条且不含 proj，offset3 为空）；既有分页测试通过；部署后生产 `limit=2 offset=0/2`
    仍返回 2+2 条且无重叠、`/health` 200；`lab-server` healthy。
+28. **管理员工具调用列表分页（#410，生产 `5b72557`）**：`GET /api/v1/admin/assistant/tool-calls?days=7&status=&limit=1&offset=0`
+   与 `offset=1` 在生产分别返回 1 条不同记录（近 7 天库内 8 条）、`offset=999` 返回 `[]`；
+   `ListAllToolCalls`/`ListVisibleSessions` 的 ORDER BY 追加 `id DESC` 稳定排序；真实 PG
+   `TestDBListAllToolCalls` 的 offset 0/1/total/-3 断言与 handler 透传 limit=10&offset=20 通过；
+   前端满 50 条显示「加载更多调用记录」并点击以 `offset=50` 追加 tool_50；全量 88 文件 / 539 用例、
+   `vue-tsc --noEmit` 通过；生产静态 `index-Bcw8wXtk.js`、`lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
