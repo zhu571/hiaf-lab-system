@@ -462,6 +462,9 @@ func TestHandlerGetPublicShareRateLimited(t *testing.T) {
 	if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "rate_limited") {
 		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
 	}
+	if w.Header().Get("Retry-After") != "60" {
+		t.Fatalf("Retry-After = %q, want 60", w.Header().Get("Retry-After"))
+	}
 	if limiter.subject != "ip:10.0.0.9" {
 		t.Fatalf("limiter subject = %q, want ip:10.0.0.9", limiter.subject)
 	}

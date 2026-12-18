@@ -46,8 +46,9 @@ func buildCore(cfg *config.Config, db *sql.DB) coreWiring {
 	assistantSvc.SetReplier(assistant.NewHTTPReplier())
 	assistantSvc.SetProjectAccessChecker(assistantProjectAccess{db: db})
 	assistantHandler := assistant.NewHandler(assistantSvc)
-	// 公开只读分享链接无需登录：按来源 IP 限流 120 次/分钟，防枚举/刷接口（DB 故障时 fail-open）。
-	assistantHandler.SetShareRateLimiter(common.NewRateLimitStore(db, "assistant_share", 120, time.Minute))
+	// 公开只读分享链接无需登录：按来源 IP 限流（默认 120 次/分钟，ASSISTANT_SHARE_RATE_LIMIT 可调，
+	// 0 = 关闭），防枚举/刷接口（DB 故障时 fail-open）。
+	assistantHandler.SetShareRateLimiter(common.NewRateLimitStore(db, "assistant_share", cfg.Scheduler.AssistantShareRateLimit, time.Minute))
 
 	askSvc := ask.NewService(ask.NewRepository(db), db)
 	askSvc.AutoConfigure()
