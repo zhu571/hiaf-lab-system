@@ -51,6 +51,8 @@ import {
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
+  approveAssistantToolCall,
+  rejectAssistantToolCall,
   listAdminAssistantToolCalls,
   startAssistantRunStream,
   cancelAssistantRun,
@@ -2011,5 +2013,107 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('最终回答')
     expect(box.scrollTop).toBe(900)
+  })
+
+  it('批准工具调用期间禁用重复操作，成功后刷新工具状态', async () => {
+    const pendingTool = makeAdminCall('tc_01', 'propose_log_entry')
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    let approved = false
+    vi.mocked(listAssistantToolCalls).mockReset()
+    vi.mocked(listAssistantToolCalls).mockImplementation(async () => ({
+      items: [{ ...pendingTool, status: approved ? 'approved' : 'pending_approval' }]
+    }))
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let resolveApprove!: (value: AssistantToolCall) => void
+    vi.mocked(approveAssistantToolCall).mockReset()
+    vi.mocked(approveAssistantToolCall).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveApprove = resolve
+        })
+    )
+    vi.mocked(rejectAssistantToolCall).mockReset()
+    const wrapper = await mountView('admin')
+    const approveBtn = wrapper.findAll('button').find((b) => b.text().trim() === '批准')!
+    expect(approveBtn).toBeTruthy()
+    await approveBtn.trigger('click')
+    await flushPromises()
+    expect(approveAssistantToolCall).toHaveBeenCalledTimes(1)
+    expect(approveAssistantToolCall).toHaveBeenCalledWith('sess_01', 'tc_01')
+    expect(approveBtn.attributes('disabled')).toBeDefined()
+
+    await approveBtn.trigger('click')
+    const rejectBtn = wrapper.findAll('button').find((b) => b.text().trim() === '拒绝')!
+    await rejectBtn.trigger('click')
+    await flushPromises()
+    expect(approveAssistantToolCall).toHaveBeenCalledTimes(1)
+    expect(rejectAssistantToolCall).not.toHaveBeenCalled()
+
+    approved = true
+    resolveApprove({ ...pendingTool, status: 'approved' })
+    await flushPromises()
+    expect(listAssistantToolCalls).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('button').some((b) => b.text().trim() === '批准')).toBe(false)
+    expect(wrapper.text()).toContain('已批准')
+  })
+
+  it('拒绝等待期间切换会话不刷新新会话的工具列表，返回原会话可见最新状态', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    const pendingTool = makeAdminCall('tc_a', 'propose_log_entry', 'sess_a')
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    let rejected = false
+    vi.mocked(listAssistantToolCalls).mockReset()
+    vi.mocked(listAssistantToolCalls).mockImplementation(async (id) => ({
+      items:
+        id === 'sess_a'
+          ? [{ ...pendingTool, status: rejected ? 'rejected' : 'pending_approval' }]
+          : []
+    }))
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let resolveReject!: (value: { rejected: boolean }) => void
+    vi.mocked(rejectAssistantToolCall).mockReset()
+    vi.mocked(rejectAssistantToolCall).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveReject = resolve
+        })
+    )
+    vi.mocked(approveAssistantToolCall).mockReset()
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '拒绝')!.trigger('click')
+    await flushPromises()
+    expect(rejectAssistantToolCall).toHaveBeenCalledWith('sess_a', 'tc_a')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    const bCallsBefore = vi.mocked(listAssistantToolCalls).mock.calls.filter((call) => call[0] === 'sess_b').length
+    expect(bCallsBefore).toBe(1)
+    rejected = true
+    resolveReject({ rejected: true })
+    await flushPromises()
+    expect(vi.mocked(listAssistantToolCalls).mock.calls.filter((call) => call[0] === 'sess_b').length).toBe(bCallsBefore)
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话A'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已拒绝')
   })
 })

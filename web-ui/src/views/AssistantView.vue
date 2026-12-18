@@ -136,10 +136,21 @@
             <span class="assistant-toolcall-params" :title="tc.params">{{ toolCallSummary(tc) }}</span>
             <span :class="['assistant-toolcall-status', tc.status]">{{ toolStatusLabel(tc.status) }}</span>
             <template v-if="canApprove && tc.status === 'pending_approval'">
-              <el-button size="small" type="primary" @click="approveTool(tc.id)">
+              <el-button
+                size="small"
+                type="primary"
+                :loading="toolActionId === tc.id && toolActionKind === 'approve'"
+                :disabled="!!toolActionId"
+                @click="approveTool(tc.id)"
+              >
                 {{ t('assistant.approve') }}
               </el-button>
-              <el-button size="small" @click="rejectTool(tc.id)">
+              <el-button
+                size="small"
+                :loading="toolActionId === tc.id && toolActionKind === 'reject'"
+                :disabled="!!toolActionId"
+                @click="rejectTool(tc.id)"
+              >
                 {{ t('assistant.reject') }}
               </el-button>
             </template>
@@ -429,6 +440,8 @@ const auth = useAuthStore()
 const sessions = ref<AssistantSession[]>([])
 const messages = ref<AssistantMessage[]>([])
 const toolCalls = ref<AssistantToolCall[]>([])
+const toolActionId = ref('')
+const toolActionKind = ref<'approve' | 'reject' | ''>('')
 const canApprove = computed(() => ['maintainer', 'admin'].includes(auth.user?.role ?? ''))
 const isAdmin = computed(() => auth.user?.role === 'admin')
 const projects = ref<Project[]>([])
@@ -856,22 +869,28 @@ async function loadToolCalls() {
 }
 
 async function approveTool(id: string) {
-  if (!activeId.value) return
-  try {
-    await approveAssistantToolCall(activeId.value, id)
-    await loadToolCalls()
-  } catch (err) {
-    showApiError(err, t('assistant.toolActionFailed'))
-  }
+  await decideToolCall(id, 'approve')
 }
 
 async function rejectTool(id: string) {
-  if (!activeId.value) return
+  await decideToolCall(id, 'reject')
+}
+
+async function decideToolCall(id: string, action: 'approve' | 'reject') {
+  const sessionId = activeId.value
+  if (!sessionId || toolActionId.value) return
+  toolActionId.value = id
+  toolActionKind.value = action
   try {
-    await rejectAssistantToolCall(activeId.value, id)
-    await loadToolCalls()
+    if (action === 'approve') await approveAssistantToolCall(sessionId, id)
+    else await rejectAssistantToolCall(sessionId, id)
+    // 等待期间切换会话：不再刷新当前会话，返回原会话时 loadToolCalls 会取到最新状态
+    if (activeId.value === sessionId) await loadToolCalls()
   } catch (err) {
     showApiError(err, t('assistant.toolActionFailed'))
+  } finally {
+    toolActionId.value = ''
+    toolActionKind.value = ''
   }
 }
 

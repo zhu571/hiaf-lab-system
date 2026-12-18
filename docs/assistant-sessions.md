@@ -579,7 +579,10 @@ py-agent 侧 `tools/assistant.py`：
   以免把旧 offset 的分页结果拼进新筛选。管理员只读会话弹窗用 `adminSessionSeq`，只采纳最后一次
   打开会话的详情响应。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
-  maintainer/admin 的待审批项显示，其他成员只读可见。
+  maintainer/admin 的待审批项显示，其他成员只读可见。`toolActionId` / `toolActionKind` 在审批或拒绝
+  请求期间锁定全部审批按钮并只对被点的按钮显示 loading，重复点击直接返回；`decideToolCall` 捕获
+  发起时 sessionId + 工具 id，等待期间切换会话后不再刷新新会话的工具列表，返回原会话时重新加载
+  即可看到最新状态。
 - 日志详情/Issue 抽屉提供「问 AI」：带入引用草稿后助手页自动新建「引用：…」会话并预填输入框，
   用户确认后再发送。
 
@@ -625,6 +628,8 @@ py-agent 侧 `tools/assistant.py`：
   长会话首屏取最近 100 条并显示「加载更早消息」、点击按 before 游标向前合并且按钮随 has_more 消失、
   切换会话后旧会话的加载更早响应不拼进当前会话、加载更早消息后按新增高度补偿 scrollTop 保持阅读锚点、
   进入会话加载消息后自动定位到最新消息底部、流式增量仅在接近底部时跟随滚动且上翻后不强制拉到底、
+  批准工具调用期间按钮禁用且重复点击/拒绝不会重复请求、成功后刷新为已批准、
+  拒绝等待期间切换会话不刷新新会话工具列表且返回原会话可见已拒绝状态、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
