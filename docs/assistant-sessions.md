@@ -525,6 +525,14 @@
     onError → 重拉返回「旧消息 + 这次的问题」→ 占位消失、问题显示）；全量 `npx vitest run` 88 文件 /
     570 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CwITacEK.js
     （111 文件），生产部署 `caf9318` 后 `/health` 200、`lab-server` healthy，首页引用 index-CwITacEK.js。
+51. **流式草稿保留 + 新会话状态 E2E（#456，仅测试/文档）**：`assistant-messages-pagination.spec.ts` 新增
+    第 2 个 E2E：经 API 种 101 条消息的长会话 → 点击「新建会话」→ 用 `page.route` 延迟 1500ms 模拟
+    SSE `/runs/stream`（start/run/delta/result/done，不依赖 LLM），在路由被命中后再向 textarea 输入
+    「下一个问题的草稿」；断言回答「模拟流式回答」显示、消息共 2 条、草稿保留、新会话无「加载更早消息」。
+    afterEach 清理新旧两个会话。按实际 `playwright test --list` 更新 AGENTS 为 **19 spec / 24 用例**。
+    workflow_dispatch run 50301539237 success：Playwright **24 passed (1.4m)**（原分页用例 3.1s、新用例
+    5.4s）；pull_request CI 50301532609 / push CI 50301505716 success。仅测试/文档改动，未重新部署，
+    生产仍为 `caf9318`（index-CwITacEK.js）。
 
 ## 5. 回复链路
 
