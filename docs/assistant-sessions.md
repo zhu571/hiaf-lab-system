@@ -407,6 +407,14 @@
     旧加载更多不追加、管理员只读会话旧详情不覆盖新打开）；全量 `npx vitest run` 88 文件 / 554 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-x52CmJra.js（111 文件），
     生产部署 `ce06b9f` 后 `/health` 200、`lab-server` healthy，首页引用 index-x52CmJra.js。
+38. **分享弹窗请求隔离（#430，生产 `1612737`）**：新增 `shareListSeq`，`loadShares` 捕获 sessionId
+    与请求序号，旧会话的列表响应/错误/loading 收尾迟到即丢弃；`createShare`/`revokeShare` 捕获发起时
+    sessionId，等待期间切到其它会话后不再写入旧会话链接 URL、不触发错误的列表刷新或错误提示；
+    `openShareDialog` 打开时先清空 `shares`，加载失败不会残留上一会话可误撤销的分享链接。新增 2 个
+    vitest（切换会话后旧分享列表响应不覆盖当前列表、旧会话创建链接响应不显示到当前弹窗）；全量
+    `npx vitest run` 88 文件 / 556 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-D5-VPBHz.js（111 文件），生产部署 `1612737` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-D5-VPBHz.js。
 
 ## 5. 回复链路
 
