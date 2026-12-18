@@ -339,6 +339,12 @@
    `TestDBListAllToolCalls` 的 offset 0/1/total/-3 断言与 handler 透传 limit=10&offset=20 通过；
    前端满 50 条显示「加载更多调用记录」并点击以 `offset=50` 追加 tool_50；全量 88 文件 / 539 用例、
    `vue-tsc --noEmit` 通过；生产静态 `index-Bcw8wXtk.js`、`lab-server` healthy、`/health` 200。
+29. **配额用尽前端拦截（#412，生产 `8975327`）**：`quotaExhausted = usage.run_limit > 0 && usage.runs >=
+   usage.run_limit`；发送按钮禁用、提示 `quotaExhausted`（zh「今日提问次数已用完，请明天再试」），
+   `sendMessage` 前置守卫同样拦截 Ctrl+Enter；新增 vitest（runs=100/limit=100 → 按钮 disabled、
+   显示提示、Ctrl+Enter 不调用 startAssistantRunStream），全量 88 文件 / 540 用例、`vue-tsc` 通过；
+   生产静态 `index-DdLl6erR.js`（AssistantView chunk 含 quotaExhausted/「今日提问次数已用完」）、
+   `lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
