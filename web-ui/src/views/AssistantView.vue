@@ -761,6 +761,18 @@ async function refreshSessionsAfterRun() {
 let messageRequestSeq = 0
 const messagePageSize = 100
 
+// 新建/引用会话不调用 loadMessages；必须主动作废旧会话的在途消息请求，并清掉旧会话的分页游标状态，
+// 否则旧会话的 has_more=true 会让新会话第一次流式输出时错误出现「加载更早消息」。
+function resetMessagesForNewSession() {
+  messageRequestSeq++
+  loadingMessages.value = false
+  loadingEarlierMessages.value = false
+  hasEarlierMessages.value = false
+  messages.value = []
+  toolCalls.value = []
+  attachments.value = []
+}
+
 async function loadMessages() {
   const sessionId = activeId.value
   const seq = ++messageRequestSeq
@@ -987,9 +999,7 @@ async function createSession() {
     const session = await createAssistantSession('', newProject.value)
     sessions.value = [session, ...sessions.value]
     activeId.value = session.id
-    messages.value = []
-    toolCalls.value = []
-    attachments.value = []
+    resetMessagesForNewSession()
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
   } finally {
@@ -1352,9 +1362,7 @@ async function startQuotedSession(quote: AssistantQuote) {
     const session = await createAssistantSession(`引用：${quote.title}`)
     sessions.value = [session, ...sessions.value]
     activeId.value = session.id
-    messages.value = []
-    toolCalls.value = []
-    attachments.value = []
+    resetMessagesForNewSession()
     draft.value = quote.text
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))

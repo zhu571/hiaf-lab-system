@@ -583,6 +583,10 @@ py-agent 侧 `tools/assistant.py`：
   发送/result 到达后，旧的分页响应由 `messageRequestSeq` 判为过期并丢弃，`has_more` 随分页结果更新。
   `messagesBox` 在插入前记录 `scrollHeight`/`scrollTop`，`nextTick` 后按新增高度补偿 `scrollTop`，
   保持点击前的阅读锚点（不会因前置历史突然跳到顶部旧消息）。
+- 新建/引用会话不调用 `loadMessages`，改为 `resetMessagesForNewSession()`：递增 `messageRequestSeq`
+  作废旧会话在途消息请求，并复位 `loadingMessages`/`loadingEarlierMessages`/`hasEarlierMessages`/
+  `messages`/`toolCalls`/`attachments`，避免旧会话的 `has_more=true` 让新会话首次流式输出时错误出现
+  「加载更早消息」（以及旧 loading 残留）。
 - 消息区自动滚动：首屏/切换会话加载消息后定位到最新消息底部；用户主动发送时贴底；流式 delta 与
   result 仅在接近底部（`scrollHeight - scrollTop - clientHeight <= 48`）时自动跟随，用户上翻阅读
   历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`
@@ -682,6 +686,7 @@ py-agent 侧 `tools/assistant.py`：
   新会话附件列表、
   生成摘要 loading 只属发起会话、切走后摘要按钮禁用且不重复请求、结果写回原会话、
   归档/恢复等待期间切换会话后新会话按钮不 loading 且 disabled、
+  从有更早消息的旧会话新建会话后不继承 has_more、新会话流式输出和 result 后均不出现「加载更早消息」、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
