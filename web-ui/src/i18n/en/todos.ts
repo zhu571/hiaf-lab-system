@@ -42,7 +42,7 @@ export default {
     created: 'Created',
     createFailed: 'Failed to create',
     sourceIssue: 'from issue',
-    sourceDaily: 'yesterday carryover',
+    sourceDaily: 'AI daily suggestion (today only)',
     sourceLLM: 'AI added',
     sourceManual: 'manually added',
     subscribeTitle: 'ntfy Subscription',
