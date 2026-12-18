@@ -402,11 +402,18 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
         def gen():
             try:
                 usage = {}
+                last_usage = None
                 for chunk in assistant.reply_stream(validated, data.get("user_id", ""),
                                                     data.get("project_id", ""), data.get("run_id", ""),
                                                     data.get("session_summary", ""), usage=usage):
                     yield f"data: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
-                if usage.get("input_tokens") or usage.get("output_tokens"):
+                    # 流式期间 usage 可能已更新（累计快照）：立即下发，客户端取消时也能保留已消耗 token。
+                    snapshot = (usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                    if (snapshot[0] or snapshot[1]) and snapshot != last_usage:
+                        last_usage = snapshot
+                        yield f"event: usage\ndata: {json.dumps(usage)}\n\n"
+                snapshot = (usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                if (snapshot[0] or snapshot[1]) and snapshot != last_usage:
                     yield f"event: usage\ndata: {json.dumps(usage)}\n\n"
                 yield "event: done\ndata: {}\n\n"
             except Exception:

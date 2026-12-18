@@ -245,6 +245,75 @@ class AssistantReplyStreamTest(unittest.TestCase):
         extra = replier.agent.kwargs["metadata"]["extra_body"]
         self.assertEqual(extra["stream_options"], {"include_usage": True})
 
+    def test_stream_reports_partial_usage_before_finish(self):
+        from tools.assistant import AssistantReplier
+
+        class Delta:
+            def __init__(self, content):
+                self.content = content
+
+        class Choice:
+            def __init__(self, content, finish_reason=None):
+                self.delta = Delta(content)
+                self.finish_reason = finish_reason
+
+        class Usage:
+            def __init__(self, prompt, completion):
+                self.prompt_tokens = prompt
+                self.completion_tokens = completion
+
+        class Chunk:
+            def __init__(self, choices, usage=None):
+                self.choices = choices
+                self.usage = usage
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                yield Chunk([Choice("你")], Usage(9, 1))
+                yield Chunk([Choice("好", "stop")], Usage(9, 2))
+                yield Chunk([], Usage(9, 2))
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        gen = replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage)
+        self.assertEqual(next(gen), "你")
+        # 流式中途（finish_reason 之前）就能读到当前轮累计快照
+        self.assertEqual(usage, {"input_tokens": 9, "output_tokens": 1})
+        self.assertEqual(next(gen), "好")
+        self.assertEqual(usage, {"input_tokens": 9, "output_tokens": 2})
+        with self.assertRaises(StopIteration):
+            next(gen)
+        self.assertEqual(usage, {"input_tokens": 9, "output_tokens": 2})
+
+    def test_stream_endpoint_emits_usage_event_mid_stream(self):
+        from starlette.testclient import TestClient
+        from serve import create_app
+
+        class FakeAssistant:
+            def reply_stream(self, messages, user_id="", project_id="", run_id="", session_summary="", usage=None):
+                if usage is not None:
+                    usage.update({"input_tokens": 9, "output_tokens": 1})
+                yield "你"
+                if usage is not None:
+                    usage.update({"input_tokens": 9, "output_tokens": 2})
+                yield "好"
+
+        app = create_app(None, None, None, None, "secret", assistant=FakeAssistant())
+        client = TestClient(app)
+        resp = client.post(
+            "/v1/assistant-reply/stream",
+            headers={"Authorization": "Bearer secret"},
+            json={"messages": [{"role": "user", "content": "hi"}]},
+        )
+        self.assertEqual(resp.status_code, 200)
+        text = resp.text
+        self.assertEqual(text.count("event: usage"), 2)
+        self.assertLess(text.index("event: usage"), text.index("event: done"))
+        self.assertLess(text.index("event: usage"), text.index('"delta": "好"'))
+        self.assertIn('"input_tokens": 9', text)
+        self.assertIn('"output_tokens": 2', text)
+
 
 if __name__ == "__main__":
     unittest.main()
