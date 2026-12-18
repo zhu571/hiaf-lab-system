@@ -504,6 +504,14 @@
     不 loading 且 disabled；`npx vitest run` 88 文件 / 567 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-EHG6NjE6.js（111 文件），生产部署 `70a56fc` 后
     `/health` 200、`lab-server` healthy，首页引用 index-EHG6NjE6.js。
+48. **新建/引用会话复位消息分页状态（#450，生产 `ca8a0e6`）**：新增 `resetMessagesForNewSession()` 并在
+    `createSession`/`startQuotedSession` 成功后调用：`messageRequestSeq++` 作废旧会话在途消息请求，
+    复位 `loadingMessages`/`loadingEarlierMessages`/`hasEarlierMessages`/`messages`/`toolCalls`/`attachments`。
+    修复从长会话新建会话后旧 `has_more=true` 残留导致新会话流式输出时错误出现「加载更早消息」
+    （before 甚至是 `__streaming__`）。新增 1 个 vitest（旧会话 has_more=true → 新建会话 → onDelta/onResult
+    后均不出现按钮）；`npx vitest run` 88 文件 / 568 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
+    通过；静态产物重建 index-BHwpTzra.js（111 文件），生产部署 `ca8a0e6` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-BHwpTzra.js。
 
 ## 5. 回复链路
 
