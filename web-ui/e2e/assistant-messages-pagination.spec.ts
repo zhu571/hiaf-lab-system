@@ -56,6 +56,10 @@ test.describe('助手长会话消息分页', () => {
     await expect
       .poll(async () => box.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
       .toBeLessThanOrEqual(2)
+    // Playwright 点击会自动把按钮滚入视口；真实用户也是先滚到顶部按钮再点。先滚动到位，
+    // 再记录点击前的 scrollTop / scrollHeight，才能准确断言锚点补偿。
+    await loadEarlier.scrollIntoViewIfNeeded()
+    await expect.poll(async () => box.evaluate((el) => el.scrollTop)).toBeLessThanOrEqual(2)
     const before = await box.evaluate((el) => ({ top: el.scrollTop, height: el.scrollHeight }))
 
     await loadEarlier.click()

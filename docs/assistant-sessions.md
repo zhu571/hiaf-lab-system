@@ -562,7 +562,9 @@ py-agent 侧 `tools/assistant.py`：
   保持点击前的阅读锚点（不会因前置历史突然跳到顶部旧消息）。
 - 消息区自动滚动：首屏/切换会话加载消息后定位到最新消息底部；用户主动发送时贴底；流式 delta 与
   result 仅在接近底部（`scrollHeight - scrollTop - clientHeight <= 48`）时自动跟随，用户上翻阅读
-  历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`，均经 `nextTick`）。
+  历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`
+  贴底等待两轮 `nextTick`：`messages` 与 `loadingMessages` 同轮变化时首轮可能先于实际 DOM patch，
+  实测会拿到 null 的 `messagesBox`（Playwright E2E 发现首屏 scrollTop 仍为 0），两轮后稳定挂载。
 - 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
   流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
