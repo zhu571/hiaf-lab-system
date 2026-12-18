@@ -468,7 +468,9 @@ py-agent 侧 `tools/assistant.py`：
 - 消息区显示“我/其他成员/助手”。
 - 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
   流式占位消息（`__streaming__`）不显示复制按钮。
-- 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
+- 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
+  归档/恢复捕获点击时的 sessionId：等待接口期间切换会话时只更新/移除原会话，不误删新选中会话、不改
+  当前选择；归档/恢复导致当前会话变化时清空旧 messages/tool-calls/attachments 再加载。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
   只读展示标题、摘要与对话，不展示用户信息与工具调用。
@@ -524,7 +526,9 @@ py-agent 侧 `tools/assistant.py`：
   生成中 Ctrl+Enter 不重复调用 startAssistantRunStream、流式增量在 result 前实时显示、
   生成中切换会话后增量/结果不串台且停止仍取消原会话并恢复未落库增量、
   快速切换会话时旧消息响应不覆盖当前会话、run 结束后刷新保留已加载的多页会话并更新标题、
-  连续搜索时旧列表响应不覆盖新结果、新搜索开始后旧加载更多结果不追加）、
+  连续搜索时旧列表响应不覆盖新结果、新搜索开始后旧加载更多结果不追加、
+  归档当前会话成功后切到剩余首个会话、归档等待期间切换会话只移除被归档项且不打断新会话、
+  恢复等待期间切换会话只移除已恢复项且不改变当前选择）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
