@@ -906,10 +906,22 @@ async function sendMessage() {
       },
       onResult: (result) => {
         if (activeId.value === sessionId) {
-          // 以结果为准，并作废可能仍在途的切换消息请求
+          // 作废可能仍在途的切换消息请求，并把本轮结果合并进已加载历史
           messageRequestSeq++
           loadingMessages.value = false
-          messages.value = result.messages
+          // result.messages 只包含本轮新增的用户/助手消息；按 id 合并到已加载历史，不能整体覆盖
+          const merged = messages.value.filter((m) => m.id !== streamingId)
+          const indexById = new Map(merged.map((m, idx) => [m.id, idx]))
+          for (const m of result.messages) {
+            const idx = indexById.get(m.id)
+            if (idx === undefined) {
+              indexById.set(m.id, merged.length)
+              merged.push(m)
+            } else {
+              merged[idx] = m
+            }
+          }
+          messages.value = merged
           draft.value = ''
         }
         streamingMessage = null

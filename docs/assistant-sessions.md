@@ -503,6 +503,8 @@ py-agent 侧 `tools/assistant.py`：
   可逐个删除；归档会话禁用上传。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
   生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
+  `result.messages` 只包含本轮新增的用户/助手消息：前端先移除 `__streaming__` 占位，再按 id 合并
+  （已存在 id 原位更新、新 id 追加），不会覆盖已加载的会话历史消息。
 - 流式占位回答为 `reactive` 对象，delta 到达即触发重绘；流式状态绑定发起会话 `streamingSessionId`，
   切换会话后迟到的 delta/result 不会写入当前会话，停止按钮只在发起会话显示且取消的仍是原会话；
   切回发起会话时 `loadMessages` 会把尚未落库的本地占位回答合并回列表。`loadMessages`/`loadToolCalls`/
@@ -559,7 +561,8 @@ py-agent 侧 `tools/assistant.py`：
   归档当前会话成功后切到剩余首个会话、归档等待期间切换会话只移除被归档项且不打断新会话、
   恢复等待期间切换会话只移除已恢复项且不改变当前选择、跨用户工具调用切换筛选后旧首屏响应不覆盖
   新结果、旧加载更多结果不追加、管理员只读会话后打开的详情不被先前慢响应覆盖、
-  分享弹窗切换会话后旧分享列表响应不覆盖当前列表、旧会话创建链接响应不显示到当前弹窗）、
+  分享弹窗切换会话后旧分享列表响应不覆盖当前列表、旧会话创建链接响应不显示到当前弹窗、
+  发送新消息后保留已加载的历史消息并合并本轮结果（移除流式占位、不重复）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
