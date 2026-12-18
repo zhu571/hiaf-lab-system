@@ -17,12 +17,14 @@
 - 会话列表分页：`GET /sessions?limit=&offset=`（limit ≤100 默认 50）；前端每页 50 条，满页时显示
   「加载更多会话」按 offset 追加并去重；搜索/切换归档筛选时回到第一页；run 结束后的自动标题刷新按
   已加载条数分段重拉（单次 limit ≤100），保留已展开的多页；新一轮列表查询开始后丢弃更早的
-  列表/加载更多响应；可见性按「可见会话」计数
+  列表/加载更多响应；排序 `COALESCE(last_message_at, created_at) DESC, id DESC`（时间戳并列按
+  id 兜底）；可见性按「可见会话」计数
   （仓库分批扫描后在 Service 过滤不可读项目会话，再按 offset/limit 切片，不可见项目会话不占名额）
 - 消息列表分页：`GET /sessions/{id}/messages?limit=&before=`；不传 `limit` 保持旧行为返回全部；
   传 `limit` 返回最新 N 条（默认 100，上限 200），`before=<message_id>` 取该条之前更早的 N 条；
   `items` 按时间正序（旧→新），`has_more` 表示更早仍有消息；`before` 非法 UUID 返回 400。
-  前端首屏取最近 100 条，顶部「加载更早消息」按最早消息 id 游标向前取一页去重合并。
+  前端首屏取最近 100 条，顶部「加载更早消息」按最早消息 id 游标向前取一页去重合并；分页与旧全量
+  接口均按 `(created_at, id)` 正序，并列时间戳顺序一致。
 - 搜索、重命名、归档/恢复、Markdown 导出（含会话 ID/创建与更新时间/状态/项目/摘要、
   附件文件名列表〔不含附件正文〕，消息按「用户/助手」角色分区）
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
@@ -591,7 +593,7 @@ py-agent 侧 `tools/assistant.py`：
   admin 工具调用分页（AllToolCallsPage offset 分页、limit=1 offset 0/1 两行不同、越界为空、
   负数 offset 按 0）、消息分页（不传 limit 旧行为返回全部；limit 取最新 N 条按时间正序；
   before 游标向前翻页、has_more、缺省 limit 100、上限 200、非法 before 报错、越权拒绝；
-  Handler 非法 limit 400）。
+  Handler 非法 limit 400；时间戳并列时会话按 id DESC 稳定分页、消息旧全量/分页均按 (created_at,id) 正序）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。

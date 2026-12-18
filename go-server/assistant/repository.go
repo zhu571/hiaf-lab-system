@@ -94,7 +94,7 @@ func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, qu
 		 WHERE (user_id = $1::uuid OR project_id IS NOT NULL)
 		   AND ($2 = '' OR status = $2)
 		   AND ($3 = '' OR title ILIKE '%' || $3 || '%' OR summary ILIKE '%' || $3 || '%')
-		 ORDER BY COALESCE(last_message_at, created_at) DESC
+		 ORDER BY COALESCE(last_message_at, created_at) DESC, id DESC
 		 LIMIT $4 OFFSET $5`, userID, status, query, limit, offset)
 	if err != nil {
 		return nil, err
@@ -131,7 +131,7 @@ func (r *Repository) GetSessionAny(ctx context.Context, id string) (*Session, er
 func (r *Repository) ListMessagesBySession(ctx context.Context, sessionID string) ([]Message, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, session_id, run_id, user_id, role, content, content_json, created_at
-		 FROM assistant_messages WHERE session_id = $1::uuid ORDER BY created_at`, sessionID)
+		 FROM assistant_messages WHERE session_id = $1::uuid ORDER BY created_at, id`, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +425,7 @@ func (r *Repository) ListToolCallsBySession(ctx context.Context, sessionID strin
 		 FROM assistant_tool_calls tc
 		 JOIN assistant_runs r ON r.id = tc.run_id
 		 WHERE r.session_id = $1::uuid
-		 ORDER BY tc.created_at DESC LIMIT 100`, sessionID)
+		 ORDER BY tc.created_at DESC, tc.id DESC LIMIT 100`, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +525,7 @@ func (r *Repository) InsertShare(ctx context.Context, sessionID, createdBy, toke
 func (r *Repository) ListSharesBySession(ctx context.Context, sessionID string) ([]Share, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, session_id, created_by, expires_at, revoked_at, created_at
-		 FROM assistant_shares WHERE session_id = $1::uuid ORDER BY created_at DESC`, sessionID)
+		 FROM assistant_shares WHERE session_id = $1::uuid ORDER BY created_at DESC, id DESC`, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -598,7 +598,7 @@ func (r *Repository) InsertAttachment(ctx context.Context, sessionID, userID, fi
 func (r *Repository) ListAttachmentsBySession(ctx context.Context, sessionID string) ([]Attachment, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, session_id, user_id, filename, content_type, size_bytes, content, created_at
-		 FROM assistant_attachments WHERE session_id = $1::uuid ORDER BY created_at`, sessionID)
+		 FROM assistant_attachments WHERE session_id = $1::uuid ORDER BY created_at, id`, sessionID)
 	if err != nil {
 		return nil, err
 	}

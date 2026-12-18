@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -190,6 +191,77 @@ func TestDBServiceMessagesPage(t *testing.T) {
 	}
 	if _, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, "not-a-uuid"); err != ErrInvalid {
 		t.Fatalf("bad before err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestDBTieBreakOrdering(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	ctx := context.Background()
+
+	// 会话分页排序键（created_at/last_message_at）完全相同的两条会话：按 id DESC 稳定排序，
+	// 逐页 offset 不会因并列顺序不稳定而重复/漏项。
+	s1, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "并列会话1"})
+	if err != nil {
+		t.Fatalf("Create s1: %v", err)
+	}
+	s2, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "并列会话2"})
+	if err != nil {
+		t.Fatalf("Create s2: %v", err)
+	}
+	tie := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := db.Exec(
+		`UPDATE assistant_sessions SET created_at = $3, last_message_at = NULL WHERE id IN ($1::uuid, $2::uuid)`,
+		s1.ID, s2.ID, tie); err != nil {
+		t.Fatalf("tie session timestamps: %v", err)
+	}
+	high, low := s1.ID, s2.ID
+	if high < low {
+		high, low = low, high
+	}
+	page1, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 1, 0)
+	if err != nil || len(page1) != 1 || page1[0].ID != high {
+		t.Fatalf("ListPage offset 0 = %+v err=%v, want ID %s", page1, err, high)
+	}
+	page2, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 1, 1)
+	if err != nil || len(page2) != 1 || page2[0].ID != low {
+		t.Fatalf("ListPage offset 1 = %+v err=%v, want ID %s", page2, err, low)
+	}
+
+	// 消息与时间戳并列时：旧全量接口与分页接口都按 (created_at, id) 正序，且两类接口顺序一致。
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "并列消息会话"})
+	if err != nil {
+		t.Fatalf("Create message session: %v", err)
+	}
+	ids := make([]string, 0, 3)
+	for i := 0; i < 3; i++ {
+		m, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, fmt.Sprintf("并列消息%d", i))
+		if err != nil {
+			t.Fatalf("AddMessage %d: %v", i, err)
+		}
+		ids = append(ids, m.ID)
+	}
+	if _, err := db.Exec(`UPDATE assistant_messages SET created_at = $2 WHERE session_id = $1::uuid`,
+		sess.ID, tie); err != nil {
+		t.Fatalf("tie message timestamps: %v", err)
+	}
+	sort.Strings(ids)
+	legacy, err := svc.Messages(ctx, dbTestUserID, sess.ID)
+	if err != nil {
+		t.Fatalf("Messages: %v", err)
+	}
+	for i, want := range ids {
+		if legacy[i].ID != want {
+			t.Fatalf("legacy message[%d] = %s, want %s", i, legacy[i].ID, want)
+		}
+	}
+	msgPage, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, "")
+	if err != nil || len(msgPage.Items) != 2 || !msgPage.HasMore {
+		t.Fatalf("MessagesPage = %+v err=%v", msgPage, err)
+	}
+	if msgPage.Items[0].ID != ids[1] || msgPage.Items[1].ID != ids[2] {
+		t.Fatalf("paged message ids = %s,%s, want %s,%s",
+			msgPage.Items[0].ID, msgPage.Items[1].ID, ids[1], ids[2])
 	}
 }
 
