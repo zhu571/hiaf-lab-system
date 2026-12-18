@@ -34,7 +34,7 @@ func (r *Repository) ListSessions(ctx context.Context, userID, status string, li
 		`SELECT id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at
 		 FROM assistant_sessions
 		 WHERE user_id = $1::uuid AND ($2 = '' OR status = $2)
-		 ORDER BY COALESCE(last_message_at, created_at) DESC
+		 ORDER BY COALESCE(last_message_at, created_at) DESC, id DESC
 		 LIMIT $3`, userID, status, limit)
 	if err != nil {
 		return nil, err
@@ -412,7 +412,7 @@ func (r *Repository) GetToolCall(ctx context.Context, id, sessionID string) (*To
 }
 
 // ListAllToolCalls 管理员跨用户视图：窗口内全部工具调用（可按状态过滤），只读 assistant_* 表。
-func (r *Repository) ListAllToolCalls(ctx context.Context, since time.Time, status string, limit int) ([]ToolCall, error) {
+func (r *Repository) ListAllToolCalls(ctx context.Context, since time.Time, status string, limit, offset int) ([]ToolCall, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT tc.id, tc.run_id, r.session_id, r.user_id, tc.seq, tc.tool_name, tc.params::text,
 		        COALESCE(tc.result_digest, ''), tc.status, tc.duration_ms,
@@ -420,7 +420,7 @@ func (r *Repository) ListAllToolCalls(ctx context.Context, since time.Time, stat
 		 FROM assistant_tool_calls tc
 		 JOIN assistant_runs r ON r.id = tc.run_id
 		 WHERE tc.created_at >= $1 AND ($2 = '' OR tc.status = $2)
-		 ORDER BY tc.created_at DESC LIMIT $3`, since, status, limit)
+		 ORDER BY tc.created_at DESC, tc.id DESC LIMIT $3 OFFSET $4`, since, status, limit, offset)
 	if err != nil {
 		return nil, err
 	}

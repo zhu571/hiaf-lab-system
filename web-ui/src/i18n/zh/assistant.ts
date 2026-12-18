@@ -5,6 +5,7 @@ export default {
     search: '搜索会话',
     emptySessions: '暂无会话',
     loadMoreSessions: '加载更多会话',
+    loadMoreCalls: '加载更多调用记录',
     selectSession: '选择或新建一个会话',
     emptyMessages: '还没有消息，先说一下你想做什么',
     placeholder: '输入问题，Ctrl+Enter 发送',

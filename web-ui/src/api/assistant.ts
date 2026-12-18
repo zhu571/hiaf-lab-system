@@ -154,7 +154,7 @@ export function rejectAssistantToolCall(sessionId: string, toolCallId: string) {
 }
 
 // listAdminAssistantToolCalls 管理员跨用户工具调用列表（仅 admin；status 留空=全部）。
-export function listAdminAssistantToolCalls(params: { days?: number; status?: string; limit?: number } = {}) {
+export function listAdminAssistantToolCalls(params: { days?: number; status?: string; limit?: number; offset?: number } = {}) {
   return request<{ items: AssistantToolCall[] }>({ url: '/admin/assistant/tool-calls', params })
 }
 

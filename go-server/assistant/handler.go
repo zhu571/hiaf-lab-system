@@ -41,6 +41,7 @@ type serviceAPI interface {
 	RejectToolCall(ctx context.Context, approverID, role, sessionID, toolID string) error
 	Stats(ctx context.Context, role string, days int) (Stats, error)
 	AllToolCalls(ctx context.Context, role, status string, days, limit int) ([]ToolCall, error)
+	AllToolCallsPage(ctx context.Context, role, status string, days, limit, offset int) ([]ToolCall, error)
 	ListMyTodos(ctx context.Context, userID, date string, limit int) ([]ToolRecord, error)
 	CreateShare(ctx context.Context, userID, sessionID string, expiresInDays int) (*ShareCreated, error)
 	ListShares(ctx context.Context, userID, sessionID string) ([]Share, error)
@@ -174,7 +175,8 @@ func (h *Handler) AdminToolCalls(w http.ResponseWriter, r *http.Request) {
 	claims := middleware.GetUserClaims(r.Context())
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	items, err := h.svc.AllToolCalls(r.Context(), claims.Role, r.URL.Query().Get("status"), days, limit)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	items, err := h.svc.AllToolCallsPage(r.Context(), claims.Role, r.URL.Query().Get("status"), days, limit, offset)
 	if err != nil {
 		writeError(w, r, err)
 		return

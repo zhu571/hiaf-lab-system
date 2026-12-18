@@ -321,6 +321,27 @@ func TestDBListAllToolCalls(t *testing.T) {
 			t.Fatalf("unexpected status %q", tc.Status)
 		}
 	}
+	// offset 分页：limit=1 offset=0/1 依次返回两条不同记录，offset=总数 为空，负数 offset 按 0。
+	total := len(all)
+	p1, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, 0)
+	if err != nil || len(p1) != 1 {
+		t.Fatalf("calls page1 len=%d err=%v", len(p1), err)
+	}
+	p2, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, 1)
+	if err != nil || len(p2) != 1 {
+		t.Fatalf("calls page2 len=%d err=%v", len(p2), err)
+	}
+	if p1[0].ID == p2[0].ID {
+		t.Fatalf("calls page1/page2 returned same row %s", p1[0].ID)
+	}
+	pnone, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, total)
+	if err != nil || len(pnone) != 0 {
+		t.Fatalf("calls offset beyond end len=%d err=%v", len(pnone), err)
+	}
+	pneg, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, -3)
+	if err != nil || len(pneg) != 1 {
+		t.Fatalf("calls negative offset len=%d err=%v", len(pneg), err)
+	}
 	// 非 admin 拒绝
 	if _, err := svc.AllToolCalls(ctx, "maintainer", "", 7, 50); err != ErrForbidden {
 		t.Fatalf("maintainer err = %v, want ErrForbidden", err)
