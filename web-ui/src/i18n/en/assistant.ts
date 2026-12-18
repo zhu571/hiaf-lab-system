@@ -75,6 +75,7 @@ export default {
     showArchived: 'Show archived',
     usage: 'Today {used}/{limit}',
     usageTokens: 'Tokens in {input} / out {output}',
+    quotaExhausted: 'Daily question quota reached. Please try again tomorrow.',
     statsTitle: 'Last {days} days (admin)',
     statsSessions: 'Sessions',
     statsRuns: 'Runs',

@@ -192,7 +192,10 @@
             </el-tag>
           </div>
           <div class="assistant-compose-actions">
-            <span class="assistant-hint">{{ t('assistant.runtimePending') }}</span>
+            <span v-if="quotaExhausted" class="assistant-hint assistant-quota-exhausted">
+              {{ t('assistant.quotaExhausted') }}
+            </span>
+            <span v-else class="assistant-hint">{{ t('assistant.runtimePending') }}</span>
             <el-button
               v-if="sending"
               :loading="stopping"
@@ -204,7 +207,7 @@
             <el-button
               type="primary"
               :loading="sending"
-              :disabled="activeSession.status === 'archived' || !draft.trim()"
+              :disabled="activeSession.status === 'archived' || !draft.trim() || quotaExhausted"
               @click="sendMessage"
             >
               {{ t('assistant.send') }}
@@ -458,6 +461,10 @@ const uploadingAttachment = ref(false)
 const attachmentInput = ref<HTMLInputElement | null>(null)
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
+const quotaExhausted = computed(() => {
+  const limit = usage.value?.run_limit ?? 0
+  return limit > 0 && (usage.value?.runs ?? 0) >= limit
+})
 
 function formatDate(value: string) {
   const d = new Date(value)
@@ -786,6 +793,10 @@ async function createSession() {
 async function sendMessage() {
   const content = draft.value.trim()
   if (!content || !activeId.value) return
+  if (quotaExhausted.value) {
+    ElMessage.warning(t('assistant.quotaExhausted'))
+    return
+  }
   sending.value = true
   currentRunId.value = ''
   stopping.value = false
