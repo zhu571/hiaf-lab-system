@@ -457,6 +457,10 @@ py-agent 侧 `tools/assistant.py`：
   可逐个删除；归档会话禁用上传。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
   生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
+- 流式占位回答为 `reactive` 对象，delta 到达即触发重绘；流式状态绑定发起会话 `streamingSessionId`，
+  切换会话后迟到的 delta/result 不会写入当前会话，停止按钮只在发起会话显示且取消的仍是原会话；
+  切回发起会话时 `loadMessages` 会把尚未落库的本地占位回答合并回列表。`loadMessages`/`loadToolCalls`/
+  `loadAttachments` 以请求序号 + 当前会话双重校验丢弃过期响应；发送和 result 到达时作废在途消息请求。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要；
   行展开看完整 ID、审计请求号、结果摘要、耗时、格式化参数；展开行「查看会话内容」打开管理员只读弹窗
@@ -495,7 +499,9 @@ py-agent 侧 `tools/assistant.py`：
   会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页、admin 工具调用满 50 条显示
   「加载更多调用记录」并点击按 offset=50 追加 tool_50、配额用完显示提示且发送按钮禁用
   （Ctrl+Enter 不触发 run）、助手回答「复制回答」按钮调用 clipboard.writeText 并传入回答正文、
-  生成中 Ctrl+Enter 不重复调用 startAssistantRunStream）、
+  生成中 Ctrl+Enter 不重复调用 startAssistantRunStream、流式增量在 result 前实时显示、
+  生成中切换会话后增量/结果不串台且停止仍取消原会话并恢复未落库增量、
+  快速切换会话时旧消息响应不覆盖当前会话）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

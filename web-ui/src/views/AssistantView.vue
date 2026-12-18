@@ -206,7 +206,7 @@
             </span>
             <span v-else class="assistant-hint">{{ t('assistant.runtimePending') }}</span>
             <el-button
-              v-if="sending"
+              v-if="sendingCurrent"
               :loading="stopping"
               :disabled="!currentRunId || stopping"
               @click="stopGeneration"
@@ -215,8 +215,8 @@
             </el-button>
             <el-button
               type="primary"
-              :loading="sending"
-              :disabled="activeSession.status === 'archived' || !draft.trim() || quotaExhausted"
+              :loading="sendingCurrent"
+              :disabled="activeSession.status === 'archived' || !draft.trim() || quotaExhausted || sending"
               @click="sendMessage"
             >
               {{ t('assistant.send') }}
@@ -374,7 +374,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -452,6 +452,7 @@ const loadingSessions = ref(false)
 const loadingMessages = ref(false)
 const creating = ref(false)
 const sending = ref(false)
+const streamingSessionId = ref('')
 const currentRunId = ref('')
 const stopping = ref(false)
 const archiving = ref(false)
@@ -468,8 +469,12 @@ const createdShareUrl = ref('')
 const attachments = ref<AssistantAttachment[]>([])
 const uploadingAttachment = ref(false)
 const attachmentInput = ref<HTMLInputElement | null>(null)
+// 当前进行中的流式占位回答；独立于 messages，切换会话后回来仍能恢复未落库的增量
+let streamingMessage: AssistantMessage | null = null
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
+// 仅当流式运行属于当前查看的会话时，停止按钮/发送 loading 才归属于该会话
+const sendingCurrent = computed(() => sending.value && streamingSessionId.value === activeId.value)
 const quotaExhausted = computed(() => {
   const limit = usage.value?.run_limit ?? 0
   return limit > 0 && (usage.value?.runs ?? 0) >= limit
@@ -632,18 +637,26 @@ async function refreshSessionsAfterRun() {
   }
 }
 
+let messageRequestSeq = 0
+
 async function loadMessages() {
-  if (!activeId.value) return
+  const sessionId = activeId.value
+  const seq = ++messageRequestSeq
+  if (!sessionId) return
   loadingMessages.value = true
   try {
-    const res = await listAssistantMessages(activeId.value)
+    const res = await listAssistantMessages(sessionId)
+    if (seq !== messageRequestSeq || activeId.value !== sessionId) return
     messages.value = res.items ?? []
+    // 若本会话正在流式生成，保留尚未落库的本地占位回答，避免切换回来时增量丢失
+    if (streamingMessage && streamingSessionId.value === sessionId) messages.value.push(streamingMessage)
     void loadToolCalls()
     void loadAttachments()
   } catch (err) {
+    if (seq !== messageRequestSeq || activeId.value !== sessionId) return
     showApiError(err, t('assistant.messagesFailed'))
   } finally {
-    loadingMessages.value = false
+    if (seq === messageRequestSeq) loadingMessages.value = false
   }
 }
 
@@ -652,16 +665,21 @@ const attachmentMaxBytes = 100 * 1024
 const attachmentExts = ['txt', 'md', 'markdown', 'csv', 'json', 'log', 'yaml', 'yml']
 const attachmentMaxCount = 5
 
+let attachmentRequestSeq = 0
+
 async function loadAttachments() {
-  if (!activeId.value) {
+  const sessionId = activeId.value
+  const seq = ++attachmentRequestSeq
+  if (!sessionId) {
     attachments.value = []
     return
   }
   try {
-    const res = await listAssistantAttachments(activeId.value)
+    const res = await listAssistantAttachments(sessionId)
+    if (seq !== attachmentRequestSeq || activeId.value !== sessionId) return
     attachments.value = res.items ?? []
   } catch {
-    attachments.value = []
+    if (seq === attachmentRequestSeq && activeId.value === sessionId) attachments.value = []
   }
 }
 
@@ -716,16 +734,21 @@ async function removeAttachment(att: AssistantAttachment) {
   }
 }
 
+let toolCallRequestSeq = 0
+
 async function loadToolCalls() {
-  if (!activeId.value) {
+  const sessionId = activeId.value
+  const seq = ++toolCallRequestSeq
+  if (!sessionId) {
     toolCalls.value = []
     return
   }
   try {
-    const res = await listAssistantToolCalls(activeId.value)
+    const res = await listAssistantToolCalls(sessionId)
+    if (seq !== toolCallRequestSeq || activeId.value !== sessionId) return
     toolCalls.value = res.items ?? []
   } catch {
-    toolCalls.value = []
+    if (seq === toolCallRequestSeq && activeId.value === sessionId) toolCalls.value = []
   }
 }
 
@@ -780,6 +803,7 @@ async function loadStats() {
 function selectSession(id: string) {
   activeId.value = id
   messages.value = []
+  toolCalls.value = []
   attachments.value = []
   void loadMessages()
 }
@@ -791,6 +815,7 @@ async function createSession() {
     sessions.value = [session, ...sessions.value]
     activeId.value = session.id
     messages.value = []
+    toolCalls.value = []
     attachments.value = []
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
@@ -802,62 +827,85 @@ async function createSession() {
 async function sendMessage() {
   if (sending.value) return
   const content = draft.value.trim()
-  if (!content || !activeId.value) return
+  const sessionId = activeId.value
+  if (!content || !sessionId) return
   if (quotaExhausted.value) {
     ElMessage.warning(t('assistant.quotaExhausted'))
     return
   }
   sending.value = true
+  streamingSessionId.value = sessionId
   currentRunId.value = ''
   stopping.value = false
+  streamingMessage = null
+  // 发送后本轮本地消息为准：作废发送前发起、可能在流式期间才返回的消息列表请求
+  messageRequestSeq++
+  loadingMessages.value = false
   const streamingId = '__streaming__'
-  let streaming: AssistantMessage | null = null
   try {
-    await startAssistantRunStream(activeId.value, content, {
+    await startAssistantRunStream(sessionId, content, {
       onRun: (runId) => {
         currentRunId.value = runId
       },
       onDelta: (delta) => {
-        if (!streaming) {
-          streaming = {
+        if (!streamingMessage) {
+          streamingMessage = reactive({
             id: streamingId,
-            session_id: activeId.value,
+            session_id: sessionId,
             role: 'assistant',
             content: '',
             created_at: new Date().toISOString()
-          }
-          messages.value.push(streaming)
+          }) as AssistantMessage
         }
-        streaming.content += delta
+        // 必须通过响应式代理写入，否则前端不会随增量事件实时重绘
+        streamingMessage.content += delta
+        if (activeId.value === sessionId && !messages.value.some((m) => m.id === streamingId)) {
+          messages.value.push(streamingMessage)
+        }
       },
       onResult: (result) => {
-        messages.value = result.messages
-        draft.value = ''
+        if (activeId.value === sessionId) {
+          // 以结果为准，并作废可能仍在途的切换消息请求
+          messageRequestSeq++
+          loadingMessages.value = false
+          messages.value = result.messages
+          draft.value = ''
+        }
+        streamingMessage = null
         currentRunId.value = ''
         stopping.value = false
         void loadUsage()
         void refreshSessionsAfterRun()
       },
       onError: (message) => {
-        messages.value = messages.value.filter((m) => m.id !== streamingId)
+        if (activeId.value === sessionId) {
+          messages.value = messages.value.filter((m) => m.id !== streamingId)
+        }
+        streamingMessage = null
         showApiError(new Error(message), t('assistant.sendFailed'))
       }
     })
   } catch (err) {
-    messages.value = messages.value.filter((m) => m.id !== streamingId)
+    if (activeId.value === sessionId) {
+      messages.value = messages.value.filter((m) => m.id !== streamingId)
+    }
+    streamingMessage = null
     showApiError(err, t('assistant.sendFailed'))
   } finally {
     sending.value = false
+    streamingSessionId.value = ''
     currentRunId.value = ''
     stopping.value = false
+    streamingMessage = null
   }
 }
 
 async function stopGeneration() {
-  if (!activeId.value || !currentRunId.value || stopping.value) return
+  const sessionId = streamingSessionId.value
+  if (!sessionId || !currentRunId.value || stopping.value) return
   stopping.value = true
   try {
-    await cancelAssistantRun(activeId.value, currentRunId.value)
+    await cancelAssistantRun(sessionId, currentRunId.value)
   } catch (err) {
     stopping.value = false
     showApiError(err, t('assistant.stopFailed'))
