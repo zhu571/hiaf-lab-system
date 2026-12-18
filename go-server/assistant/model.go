@@ -29,6 +29,12 @@ type Message struct {
 	CreatedAt   time.Time      `json:"created_at"`
 }
 
+// MessagePage 是会话消息分页结果：items 始终按时间正序（旧→新），has_more 表示更早还有消息。
+type MessagePage struct {
+	Items   []Message `json:"items"`
+	HasMore bool      `json:"has_more"`
+}
+
 type CreateSessionRequest struct {
 	Title     string `json:"title"`
 	ProjectID string `json:"project_id"`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -111,6 +112,84 @@ func TestDBServiceSessionLifecycle(t *testing.T) {
 	list, err := svc.List(ctx, dbTestUserID, statusArchived, "", 10)
 	if err != nil || len(list) == 0 {
 		t.Fatalf("archived list = %v, %v", list, err)
+	}
+}
+
+func TestDBServiceMessagesPage(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "消息分页测试"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	ids := make([]string, 0, 5)
+	for i := 0; i < 5; i++ {
+		m, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, fmt.Sprintf("消息%d", i))
+		if err != nil {
+			t.Fatalf("AddMessage %d: %v", i, err)
+		}
+		ids = append(ids, m.ID)
+	}
+	// 固定时间，避免同一事务时间戳并列影响顺序断言。
+	for i, id := range ids {
+		if _, err := db.Exec(`UPDATE assistant_messages SET created_at = $2 WHERE id = $1::uuid`,
+			id, time.Date(2026, 1, 1, 0, 0, i, 0, time.UTC)); err != nil {
+			t.Fatalf("set created_at %d: %v", i, err)
+		}
+	}
+	contents := func(msgs []Message) []string {
+		out := make([]string, 0, len(msgs))
+		for _, m := range msgs {
+			out = append(out, m.Content)
+		}
+		return out
+	}
+
+	latest, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, "")
+	if err != nil {
+		t.Fatalf("MessagesPage latest: %v", err)
+	}
+	if got := strings.Join(contents(latest.Items), ","); got != "消息3,消息4" || !latest.HasMore {
+		t.Fatalf("latest = %v hasMore=%v, want [消息3 消息4] true", contents(latest.Items), latest.HasMore)
+	}
+	older, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, latest.Items[0].ID)
+	if err != nil {
+		t.Fatalf("MessagesPage older: %v", err)
+	}
+	if got := strings.Join(contents(older.Items), ","); got != "消息1,消息2" || !older.HasMore {
+		t.Fatalf("older = %v hasMore=%v, want [消息1 消息2] true", contents(older.Items), older.HasMore)
+	}
+	oldest, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, older.Items[0].ID)
+	if err != nil {
+		t.Fatalf("MessagesPage oldest: %v", err)
+	}
+	if got := strings.Join(contents(oldest.Items), ","); got != "消息0" || oldest.HasMore {
+		t.Fatalf("oldest = %v hasMore=%v, want [消息0] false", contents(oldest.Items), oldest.HasMore)
+	}
+	empty, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, oldest.Items[0].ID)
+	if err != nil || len(empty.Items) != 0 || empty.HasMore {
+		t.Fatalf("empty page = %+v err=%v", empty, err)
+	}
+	// 缺省 limit 且传 before：使用默认分页大小 100，返回更早的全部 4 条。
+	beforeDefault, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 0, latest.Items[1].ID)
+	if err != nil || len(beforeDefault.Items) != 4 || beforeDefault.HasMore {
+		t.Fatalf("default page = %v err=%v", contents(beforeDefault.Items), err)
+	}
+	// 完全不带分页参数：保持旧行为返回全部消息（正序）。
+	legacy, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 0, "")
+	if err != nil || len(legacy.Items) != 5 || legacy.HasMore {
+		t.Fatalf("legacy = %v err=%v", contents(legacy.Items), err)
+	}
+	if got := strings.Join(contents(legacy.Items), ","); got != "消息0,消息1,消息2,消息3,消息4" {
+		t.Fatalf("legacy order = %s", got)
+	}
+	if _, err := svc.MessagesPage(ctx, dbTestOtherID, sess.ID, 2, ""); err != ErrNotFound {
+		t.Fatalf("other user err = %v, want ErrNotFound", err)
+	}
+	if _, err := svc.MessagesPage(ctx, dbTestUserID, sess.ID, 2, "not-a-uuid"); err != ErrInvalid {
+		t.Fatalf("bad before err = %v, want ErrInvalid", err)
 	}
 }
 

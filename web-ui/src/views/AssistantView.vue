@@ -148,6 +148,16 @@
         <div v-if="loadingMessages" v-loading="true" class="assistant-messages-loading" />
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
         <div v-else class="assistant-messages">
+          <div v-if="hasEarlierMessages" class="assistant-load-earlier">
+            <el-button
+              size="small"
+              text
+              :loading="loadingEarlierMessages"
+              @click="loadEarlierMessages"
+            >
+              {{ t('assistant.loadEarlierMessages') }}
+            </el-button>
+          </div>
           <div v-for="m in messages" :key="m.id" :class="['assistant-message', m.role]">
             <div class="assistant-message-role">{{ messageAuthor(m) }}</div>
             <div class="assistant-message-content">{{ messageText(m) }}</div>
@@ -450,6 +460,8 @@ const showArchived = ref(false)
 const draft = ref('')
 const loadingSessions = ref(false)
 const loadingMessages = ref(false)
+const loadingEarlierMessages = ref(false)
+const hasEarlierMessages = ref(false)
 const creating = ref(false)
 const sending = ref(false)
 const streamingSessionId = ref('')
@@ -679,16 +691,20 @@ async function refreshSessionsAfterRun() {
 }
 
 let messageRequestSeq = 0
+const messagePageSize = 100
 
 async function loadMessages() {
   const sessionId = activeId.value
   const seq = ++messageRequestSeq
+  loadingEarlierMessages.value = false
+  hasEarlierMessages.value = false
   if (!sessionId) return
   loadingMessages.value = true
   try {
-    const res = await listAssistantMessages(sessionId)
+    const res = await listAssistantMessages(sessionId, { limit: messagePageSize })
     if (seq !== messageRequestSeq || activeId.value !== sessionId) return
     messages.value = res.items ?? []
+    hasEarlierMessages.value = res.has_more ?? false
     // 若本会话正在流式生成，保留尚未落库的本地占位回答，避免切换回来时增量丢失
     if (streamingMessage && streamingSessionId.value === sessionId) messages.value.push(streamingMessage)
     void loadToolCalls()
@@ -698,6 +714,28 @@ async function loadMessages() {
     showApiError(err, t('assistant.messagesFailed'))
   } finally {
     if (seq === messageRequestSeq) loadingMessages.value = false
+  }
+}
+
+// loadEarlierMessages：以当前最早一条消息为 before 游标向前取一页并合并到列表头部。
+async function loadEarlierMessages() {
+  const sessionId = activeId.value
+  if (!sessionId || loadingEarlierMessages.value || !hasEarlierMessages.value || !messages.value.length) return
+  const seq = messageRequestSeq
+  const before = messages.value[0].id
+  loadingEarlierMessages.value = true
+  try {
+    const res = await listAssistantMessages(sessionId, { limit: messagePageSize, before })
+    if (seq !== messageRequestSeq || activeId.value !== sessionId) return
+    const known = new Set(messages.value.map((m) => m.id))
+    const older = (res.items ?? []).filter((m) => !known.has(m.id))
+    messages.value = [...older, ...messages.value]
+    hasEarlierMessages.value = res.has_more ?? false
+  } catch (err) {
+    if (seq !== messageRequestSeq || activeId.value !== sessionId) return
+    showApiError(err, t('assistant.messagesFailed'))
+  } finally {
+    if (seq === messageRequestSeq) loadingEarlierMessages.value = false
   }
 }
 
@@ -882,6 +920,7 @@ async function sendMessage() {
   // 发送后本轮本地消息为准：作废发送前发起、可能在流式期间才返回的消息列表请求
   messageRequestSeq++
   loadingMessages.value = false
+  loadingEarlierMessages.value = false
   const streamingId = '__streaming__'
   try {
     await startAssistantRunStream(sessionId, content, {
@@ -909,6 +948,7 @@ async function sendMessage() {
           // 作废可能仍在途的切换消息请求，并把本轮结果合并进已加载历史
           messageRequestSeq++
           loadingMessages.value = false
+          loadingEarlierMessages.value = false
           // result.messages 只包含本轮新增的用户/助手消息；按 id 合并到已加载历史，不能整体覆盖
           const merged = messages.value.filter((m) => m.id !== streamingId)
           const indexById = new Map(merged.map((m, idx) => [m.id, idx]))
@@ -1473,6 +1513,11 @@ async function startQuotedSession(quote: AssistantQuote) {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.assistant-load-earlier {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .assistant-message {
   padding: var(--space-2) var(--space-3);

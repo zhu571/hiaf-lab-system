@@ -103,8 +103,11 @@ export function archiveAssistantSession(id: string) {
   return request<{ archived: boolean }>({ url: `/assistant/sessions/${id}`, method: 'DELETE' })
 }
 
-export function listAssistantMessages(id: string) {
-  return request<{ items: AssistantMessage[] }>({ url: `/assistant/sessions/${id}/messages` })
+export function listAssistantMessages(id: string, params: { limit?: number; before?: string } = {}) {
+  return request<{ items: AssistantMessage[]; has_more?: boolean }>({
+    url: `/assistant/sessions/${id}/messages`,
+    params
+  })
 }
 
 export function addAssistantMessage(id: string, content: string) {

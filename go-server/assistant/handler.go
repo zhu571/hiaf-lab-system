@@ -25,6 +25,7 @@ type serviceAPI interface {
 	Update(ctx context.Context, userID, id string, req UpdateSessionRequest) (*Session, error)
 	Archive(ctx context.Context, userID, id string) error
 	Messages(ctx context.Context, userID, id string) ([]Message, error)
+	MessagesPage(ctx context.Context, userID, id string, limit int, beforeID string) (MessagePage, error)
 	AddMessage(ctx context.Context, userID, id, content string) (*Message, error)
 	StartRun(ctx context.Context, userID, sessionID, content string) (*RunResult, error)
 	StartRunStream(ctx context.Context, userID, sessionID, content string, onDelta func(string) error) (*RunResult, error)
@@ -132,12 +133,21 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Messages(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserClaims(r.Context()).UserID
-	items, err := h.svc.Messages(r.Context(), userID, chi.URLParam(r, "id"))
+	limit := 0
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 {
+			common.WriteError(w, r, http.StatusBadRequest, "invalid_request", "limit 必须为正整数", nil)
+			return
+		}
+		limit = n
+	}
+	page, err := h.svc.MessagesPage(r.Context(), userID, chi.URLParam(r, "id"), limit, r.URL.Query().Get("before"))
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	common.WriteSuccess(w, r, map[string]any{"items": items})
+	common.WriteSuccess(w, r, page)
 }
 
 func (h *Handler) AddMessage(w http.ResponseWriter, r *http.Request) {

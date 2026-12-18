@@ -24,6 +24,10 @@ type fakeService struct {
 	lastOffset      int
 	lastCallsLimit  int
 	lastCallsOffset int
+	// 消息分页入参/返回值捕获
+	lastMessagesLimit  int
+	lastMessagesBefore string
+	messagesPage       MessagePage
 	// 工具调用审计捕获
 	recordedRunID  string
 	recordedTool   string
@@ -64,6 +68,11 @@ func (f *fakeService) Update(_ context.Context, userID, id string, _ UpdateSessi
 func (f *fakeService) Archive(_ context.Context, _, _ string) error { return nil }
 func (f *fakeService) Messages(_ context.Context, _, _ string) ([]Message, error) {
 	return nil, nil
+}
+func (f *fakeService) MessagesPage(_ context.Context, _, _ string, limit int, beforeID string) (MessagePage, error) {
+	f.lastMessagesLimit = limit
+	f.lastMessagesBefore = beforeID
+	return f.messagesPage, nil
 }
 func (f *fakeService) AddMessage(_ context.Context, _, _, content string) (*Message, error) {
 	return &Message{ID: "m1", Role: "user", Content: content}, nil
@@ -573,5 +582,61 @@ func TestHandlerUsageReturnsLimit(t *testing.T) {
 	}
 	if body.Data.RunLimit != 100 || body.Data.Runs != 1 {
 		t.Fatalf("unexpected usage: %+v", body.Data)
+	}
+}
+
+func TestHandlerMessagesPagination(t *testing.T) {
+	svc := &fakeService{messagesPage: MessagePage{
+		Items:   []Message{{ID: "m2", Role: "assistant", Content: "最新回答"}},
+		HasMore: true,
+	}}
+	h := NewHandler(svc)
+	before := "00000000-0000-0000-0000-000000000001"
+	req := withParam(authedRequest(http.MethodGet,
+		"/assistant/sessions/s1/messages?limit=20&before="+before, ""), "id", "s1")
+	w := httptest.NewRecorder()
+	h.Messages(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if svc.lastMessagesLimit != 20 || svc.lastMessagesBefore != before {
+		t.Fatalf("unexpected paging args: limit=%d before=%q", svc.lastMessagesLimit, svc.lastMessagesBefore)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"has_more":true`) || !strings.Contains(body, `"最新回答"`) {
+		t.Fatalf("unexpected body: %s", body)
+	}
+}
+
+func TestHandlerMessagesWithoutLimitKeepsLegacyAll(t *testing.T) {
+	svc := &fakeService{messagesPage: MessagePage{Items: []Message{{ID: "m1", Role: "user", Content: "旧问题"}}}}
+	h := NewHandler(svc)
+	req := withParam(authedRequest(http.MethodGet, "/assistant/sessions/s1/messages", ""), "id", "s1")
+	w := httptest.NewRecorder()
+	h.Messages(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if svc.lastMessagesLimit != 0 || svc.lastMessagesBefore != "" {
+		t.Fatalf("unexpected paging args: limit=%d before=%q", svc.lastMessagesLimit, svc.lastMessagesBefore)
+	}
+	if !strings.Contains(w.Body.String(), `"has_more":false`) || !strings.Contains(w.Body.String(), `"旧问题"`) {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+}
+
+func TestHandlerMessagesRejectsInvalidLimit(t *testing.T) {
+	for _, raw := range []string{"abc", "0", "-1"} {
+		svc := &fakeService{}
+		h := NewHandler(svc)
+		req := withParam(authedRequest(http.MethodGet, "/assistant/sessions/s1/messages?limit="+raw, ""), "id", "s1")
+		w := httptest.NewRecorder()
+		h.Messages(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("limit=%s status = %d body=%s", raw, w.Code, w.Body.String())
+		}
+		if svc.lastMessagesLimit != 0 {
+			t.Fatalf("limit=%s should not call service, got lastLimit=%d", raw, svc.lastMessagesLimit)
+		}
 	}
 }

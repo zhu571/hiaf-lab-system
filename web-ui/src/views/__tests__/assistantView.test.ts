@@ -1772,4 +1772,96 @@ describe('AssistantView', () => {
       '新回答'
     ])
   })
+
+  it('长会话消息分页：首屏取最近 100 条，点击加载更早消息按 before 游标向前合并', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    const latest = Array.from({ length: 3 }, (_, i) =>
+      makeMessage({ id: `m_latest_${i}`, content: `最新${i}` })
+    )
+    const older = [makeMessage({ id: 'm_older_0', content: '更早0' }), makeMessage({ id: 'm_older_1', content: '更早1' })]
+    const calls: Array<{ limit?: number; before?: string }> = []
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation(async (_id, params = {}) => {
+      calls.push(params)
+      if (params.before) return { items: older, has_more: false }
+      return { items: latest, has_more: true }
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    expect(calls[0]).toEqual({ limit: 100 })
+    expect(wrapper.text()).toContain('最新2')
+    expect(wrapper.text()).not.toContain('更早0')
+    const loadEarlier = wrapper.findAll('button').find((b) => b.text().includes('加载更早消息'))
+    expect(loadEarlier).toBeTruthy()
+    await loadEarlier!.trigger('click')
+    await flushPromises()
+    expect(calls[1]).toEqual({ limit: 100, before: 'm_latest_0' })
+    expect(wrapper.findAll('.assistant-message-content').map((n) => n.text())).toEqual([
+      '更早0',
+      '更早1',
+      '最新0',
+      '最新1',
+      '最新2'
+    ])
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
+  })
+
+  it('长会话消息分页：切换会话后旧会话的加载更早响应不会拼进当前会话', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    let resolveOlder!: (value: { items: AssistantMessage[]; has_more: boolean }) => void
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation((id, params = {}) => {
+      if (id === 'sess_a' && params.before) {
+        return new Promise((resolve) => {
+          resolveOlder = resolve
+        })
+      }
+      if (id === 'sess_a') {
+        return Promise.resolve({
+          items: [makeMessage({ id: 'msg_a', session_id: 'sess_a', content: 'A 的最新消息' })],
+          has_more: true
+        })
+      }
+      return Promise.resolve({
+        items: [makeMessage({ id: 'msg_b', session_id: 'sess_b', content: 'B 的消息' })],
+        has_more: false
+      })
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().includes('加载更早消息'))!.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('B 的消息')
+
+    resolveOlder({
+      items: [makeMessage({ id: 'msg_a_old', session_id: 'sess_a', content: 'A 的更早消息' })],
+      has_more: false
+    })
+    await flushPromises()
+    expect(wrapper.findAll('.assistant-message-content').map((n) => n.text())).toEqual(['B 的消息'])
+    expect(wrapper.text()).not.toContain('A 的更早消息')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
+  })
 })
