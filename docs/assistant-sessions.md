@@ -373,6 +373,15 @@
    前端全量 `npx vitest run` 88 文件 / 542 用例通过、`npx vue-tsc --noEmit` 通过；前端产物重建同步
    （index-CW7tjSJz.js），生产部署 `aaddfa4` 后 `/health` 200、`lab-server` healthy，首页引用
    index-CW7tjSJz.js。
+34. **流式实时渲染 + 会话切换隔离（#422，生产 `9cbe331`）**：流式占位回答改用 `reactive` 对象，
+   `onDelta` 通过代理写入，增量在 `result` 前实时显示；新增 `streamingSessionId` / `sendingCurrent`，
+   生成中切换会话后旧会话的 delta/result/error 不再改写当前消息与草稿，停止按钮仅发起会话显示、
+   `stopGeneration` 以发起会话 + run id 取消原会话；切回发起会话时 `loadMessages` 合并未落库占位回答。
+   `loadMessages`/`loadToolCalls`/`loadAttachments` 以请求序号 + 当前会话双重校验丢弃过期响应。
+   新增 3 个 vitest（实时增量、切换会话不串台并恢复增量/取消原会话、快速切换旧响应不覆盖）；
+   全量 `npx vitest run` 88 文件 / 545 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+   静态产物重建 index-jDgUCl-N.js（111 文件），生产部署 `9cbe331` 后 `/health` 200、`lab-server` healthy，
+   首页引用 index-jDgUCl-N.js。
 
 ## 5. 回复链路
 
