@@ -512,6 +512,12 @@
     后均不出现按钮）；`npx vitest run` 88 文件 / 568 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
     通过；静态产物重建 index-BHwpTzra.js（111 文件），生产部署 `ca8a0e6` 后 `/health` 200、`lab-server`
     healthy，首页引用 index-BHwpTzra.js。
+49. **保留流式期间输入的下一问草稿（#452，生产 `da2ee84`）**：`onResult` 原先无条件 `draft.value=''`，
+    会吞掉用户在生成期间已经输入的下一个问题；改为仅当 `draft.value.trim() === content`（仍等于本轮
+    发送内容）才清空。新增 1 个 vitest（发送「第一问」→ 期间输入「下一个问题的草稿」→ onDelta/onResult
+    后 textarea 仍保留该草稿且回答正常显示）；全量 `npx vitest run` 88 文件 / 569 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CHjX_cKW.js（111 文件），
+    生产部署 `da2ee84` 后 `/health` 200、`lab-server` healthy，首页引用 index-CHjX_cKW.js。
 
 ## 5. 回复链路
 
