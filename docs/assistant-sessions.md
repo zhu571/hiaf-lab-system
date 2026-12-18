@@ -305,6 +305,13 @@
 23. **Markdown 导出增强（#400，生产 `1c54d6c`）**：生产 API 导出实测 `200 text/markdown`：标题、
     `会话 ID`、创建/更新时间、状态 active、`附件（仅文件名，不含正文）：export-notes.txt`、`## 用户` 与
     消息正文齐全；附件正文 `SECRET_EXPORT_PRODUCTION_BODY` 不出现在导出中；测试会话已归档。
+24. **流式 usage 快照提前下发（#402，生产 `78fefb3`）**：`server` 与 `py-agent-interpret` 重建后
+   均 healthy；容器内直连 py-agent `POST /v1/assistant-reply/stream` 实测 111B 响应：
+   `delta 收到` → `event: usage {input_tokens:345, output_tokens:1}` → `event: done`
+   （该 DeepSeek 端点仅在 finish chunk 带 usage，本次单轮回答无更早快照；多轮累计/逐块 usage 的
+   中途事件由 Python TestClient 与 Go replier 测试覆盖）；Go `TestDBCancelRun` 已断言取消时
+   中途 usage 13/7 回填到返回结果与数据库 `assistant_runs`；文档已知限制改为「依赖已收到的快照，
+   若 provider 到 finish_reason 才返回 usage 且此前取消该轮仍可能 0」。
 
 ## 5. 回复链路
 
