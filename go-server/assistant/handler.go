@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -54,10 +55,19 @@ type serviceAPI interface {
 }
 
 type Handler struct {
-	svc serviceAPI
+	svc          serviceAPI
+	shareLimiter shareRateLimiter
 }
 
 func NewHandler(svc serviceAPI) *Handler { return &Handler{svc: svc} }
+
+// shareRateLimiter 是公开分享链接的每 IP 限流器（common.RateLimitStore 满足该接口）。
+type shareRateLimiter interface {
+	Allow(ctx context.Context, subject string) bool
+}
+
+// SetShareRateLimiter 注入公开分享链接的限流器（按 client IP，120 次/分钟）。
+func (h *Handler) SetShareRateLimiter(limiter shareRateLimiter) { h.shareLimiter = limiter }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserClaims(r.Context()).UserID
@@ -496,6 +506,16 @@ func (h *Handler) RevokeShare(w http.ResponseWriter, r *http.Request) {
 
 // GetPublicShare 公开只读分享内容（路由不挂在登录鉴权组内）。
 func (h *Handler) GetPublicShare(w http.ResponseWriter, r *http.Request) {
+	if h.shareLimiter != nil {
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil || ip == "" {
+			ip = r.RemoteAddr
+		}
+		if !h.shareLimiter.Allow(r.Context(), "ip:"+ip) {
+			common.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "请求过于频繁，请稍后再试", nil)
+			return
+		}
+	}
 	share, err := h.svc.GetPublicShare(r.Context(), chi.URLParam(r, "token"))
 	if err != nil {
 		writeError(w, r, err)
