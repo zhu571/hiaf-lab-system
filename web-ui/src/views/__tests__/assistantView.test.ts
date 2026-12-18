@@ -1915,4 +1915,101 @@ describe('AssistantView', () => {
     ])
     expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
   })
+
+  it('进入会话并加载消息后自动定位到最新消息底部', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [makeMessage({ id: 'm1', content: '最新消息' })] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const scrollSpy = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(640)
+    const wrapper = await mountView()
+    const box = wrapper.find('.assistant-messages').element as HTMLElement
+    expect(box.scrollTop).toBe(640)
+    scrollSpy.mockRestore()
+  })
+
+  it('流式增量仅在接近底部时跟随滚动，用户上翻阅读历史后不强制拉到底', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [makeMessage({ id: 'msg_old', content: '旧消息' })]
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          finish = () => {
+            h.onResult({
+              run: {
+                id: 'run_scroll',
+                session_id: 'sess_01',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [
+                makeMessage({ id: 'msg_new_u', content: '长问题' }),
+                makeMessage({ id: 'msg_new_a', role: 'assistant', content: '最终回答' })
+              ]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    const box = wrapper.find('.assistant-messages').element as HTMLElement
+    let scrollHeight = 500
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => scrollHeight })
+    box.scrollTop = 500
+    expect(box.clientHeight).toBe(0)
+
+    await wrapper.find('textarea').setValue('长问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    expect(box.scrollTop).toBe(500)
+
+    handlers.onDelta?.('第一段')
+    await flushPromises()
+    expect(wrapper.text()).toContain('第一段')
+    expect(box.scrollTop).toBe(500)
+
+    // 内容变高且用户上翻：新增量不应改变滚动位置
+    scrollHeight = 700
+    box.scrollTop = 100
+    handlers.onDelta?.('第二段')
+    await flushPromises()
+    expect(wrapper.text()).toContain('第一段第二段')
+    expect(box.scrollTop).toBe(100)
+
+    // 用户回到底部后 result 到达：若高度继续增长则继续贴底
+    box.scrollTop = 700
+    finish()
+    scrollHeight = 900
+    await flushPromises()
+    expect(wrapper.text()).toContain('最终回答')
+    expect(box.scrollTop).toBe(900)
+  })
 })

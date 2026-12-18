@@ -485,6 +485,19 @@ const messagesBox = ref<HTMLElement | null>(null)
 // 当前进行中的流式占位回答；独立于 messages，切换会话后回来仍能恢复未落库的增量
 let streamingMessage: AssistantMessage | null = null
 
+// 用户是否接近消息列表底部（容差 48px）；自动跟随只在接近底部时发生，上翻阅读历史时不打扰
+function isMessagesNearBottom(): boolean {
+  const box = messagesBox.value
+  if (!box) return true
+  return box.scrollHeight - box.scrollTop - box.clientHeight <= 48
+}
+
+async function scrollMessagesToBottom() {
+  await nextTick()
+  const box = messagesBox.value
+  if (box) box.scrollTop = box.scrollHeight
+}
+
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
 // 仅当流式运行属于当前查看的会话时，停止按钮/发送 loading 才归属于该会话
 const sendingCurrent = computed(() => sending.value && streamingSessionId.value === activeId.value)
@@ -708,6 +721,8 @@ async function loadMessages() {
     hasEarlierMessages.value = res.has_more ?? false
     // 若本会话正在流式生成，保留尚未落库的本地占位回答，避免切换回来时增量丢失
     if (streamingMessage && streamingSessionId.value === sessionId) messages.value.push(streamingMessage)
+    // 进入会话/首屏加载后定位到最新消息（长会话取的是最近 100 条）
+    void scrollMessagesToBottom()
     void loadToolCalls()
     void loadAttachments()
   } catch (err) {
@@ -930,6 +945,8 @@ async function sendMessage() {
   messageRequestSeq++
   loadingMessages.value = false
   loadingEarlierMessages.value = false
+  // 用户主动发送时定位到底部，随后流式增量只在仍接近底部时跟随
+  void scrollMessagesToBottom()
   const streamingId = '__streaming__'
   try {
     await startAssistantRunStream(sessionId, content, {
@@ -937,6 +954,7 @@ async function sendMessage() {
         currentRunId.value = runId
       },
       onDelta: (delta) => {
+        const stickToBottom = isMessagesNearBottom()
         if (!streamingMessage) {
           streamingMessage = reactive({
             id: streamingId,
@@ -951,9 +969,11 @@ async function sendMessage() {
         if (activeId.value === sessionId && !messages.value.some((m) => m.id === streamingId)) {
           messages.value.push(streamingMessage)
         }
+        if (stickToBottom) void scrollMessagesToBottom()
       },
       onResult: (result) => {
         if (activeId.value === sessionId) {
+          const stickToBottom = isMessagesNearBottom()
           // 作废可能仍在途的切换消息请求，并把本轮结果合并进已加载历史
           messageRequestSeq++
           loadingMessages.value = false
@@ -972,6 +992,7 @@ async function sendMessage() {
           }
           messages.value = merged
           draft.value = ''
+          if (stickToBottom) void scrollMessagesToBottom()
         }
         streamingMessage = null
         currentRunId.value = ''
