@@ -327,6 +327,12 @@
    `limit=20&offset=40` 透传；前端满 50 条显示「加载更多会话」→ 点击以 `offset=50` 追加第 51 条并
    隐藏按钮；全量 88 文件 / 538 用例、`vue-tsc --noEmit` 通过；生产静态 `index-DAroWqYj.js`、
    `lab-server` healthy、`/health` 200。
+27. **分页前按项目可见性过滤（#408，生产 `db0ed1f`）**：`Service.ListPage` 改为按仓库顺序分批扫描
+   （每批 200）→ 对每批做原有可见性过滤 → 累计 `offset+limit` 条**可见**会话后切片；不可读项目会话
+   不再占用名额；真实 PG `TestDBListPaginationFiltersProjectVisibility` 通过（own1/proj1/own2/proj2/own3
+   交错、adapter 拒绝 proj：limit2 offset0 返回 2 条 own（旧实现仅 1 条），offset2 返回 1 条 own，
+   合计恰 3 条且不含 proj，offset3 为空）；既有分页测试通过；部署后生产 `limit=2 offset=0/2`
+   仍返回 2+2 条且无重叠、`/health` 200；`lab-server` healthy。
 
 ## 5. 回复链路
 
