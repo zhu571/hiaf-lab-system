@@ -281,6 +281,17 @@
     → 抽屉内「问 AI」→ 跳 `/assistant` 出现「引用：Issue …」会话、输入框预填 Issue 描述与标题。
     调试中处理：项目 code ≤32 字符（短前缀 `e2e-iq`）、Issue 只能在 active 项目创建、页面常驻多个
     `.el-drawer` 按标题 scoped 定位；E2E 共 18 spec / 23 用例，AGENTS 与 §8 已同步。
+19. **未命名会话自动命名（#396，生产 `a02cf38`）**：创建 `{"title":""}` → 返回占位 `新会话`；
+    首条用户消息 `"  自动命名冒烟：真空泵\n\n油位检查   与  噪声确认"` 后标题变为
+    `自动命名冒烟：真空泵 油位检查 与 噪声确认`（换行/连续空白折叠为单空格）；第二条消息不再改标题；
+    自定义标题会话发消息后仍为 `自定义标题会话`；两测试会话已归档；`lab-server` healthy、`/health` 200。
+20. **AI 每日待办修复上线后生产观察（2026-12-18 10:10 CST）**：`2026-12-17 23:00` `todos.generate`
+    → `{"date":"2026-12-18","users":4,"created":0,"succeeded":4}`（当日无新日报，未调用 LLM；
+    修复前每天会新增 2–4 条）；`2026-12-18 08:30` `todos.rollover` → `{"date":"2026-12-18","count":0,
+    "rolled":0,"expired":0}`（新字段 `rolled/expired` 已出现；因无 pending 可过期而为 0）；
+    `daily_llm` 全表 60 cancelled / 0 pending/deferred，2026-12-18 无待办行。详见
+    `docs/ai-todos-logic-fix.md` §6；`expired>0` 与「有当日日报时正常生成」路径待后续真实数据验证
+    （已由单测/真实 PG 测试覆盖）。
 
 ## 5. 回复链路
 
