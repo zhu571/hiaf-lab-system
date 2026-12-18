@@ -2303,4 +2303,83 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('已生成摘要内容')
     expect(wrapper.findAll('button').find((b) => b.text().trim() === '生成摘要')!.classes()).not.toContain('is-loading')
   })
+
+  it('从有更早消息的会话新建会话后不继承旧分页状态，也不显示加载更早按钮', async () => {
+    const oldSession = makeSession({ id: 'sess_old', title: '旧会话' })
+    const newSession = makeSession({ id: 'sess_new', title: '新会话' })
+    let created = false
+    vi.mocked(listAssistantSessions).mockImplementation(async () => ({
+      items: created ? [newSession, oldSession] : [oldSession]
+    }))
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [makeMessage({ id: 'm_old', content: '旧消息' })],
+      has_more: true
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(createAssistantSession).mockReset()
+    vi.mocked(createAssistantSession).mockImplementation(async () => {
+      created = true
+      return newSession
+    })
+    let handlers!: AssistantStreamHandlers
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          finish = () => {
+            h.onResult({
+              run: {
+                id: 'run_new_session',
+                session_id: 'sess_new',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [
+                makeMessage({ id: 'msg_new_u', session_id: 'sess_new', content: '新问题' }),
+                makeMessage({
+                  id: 'msg_new_a',
+                  session_id: 'sess_new',
+                  role: 'assistant',
+                  content: '新回答'
+                })
+              ]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(true)
+    await wrapper.findAll('button').find((b) => b.text().trim() === '新建会话')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.assistant-main-head strong').text()).toContain('新会话')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
+
+    await wrapper.find('textarea').setValue('新问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    handlers.onDelta?.('新回答')
+    await flushPromises()
+    expect(wrapper.text()).toContain('新回答')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
+    finish()
+    await flushPromises()
+    expect(wrapper.text()).toContain('新回答')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
+  })
 })
