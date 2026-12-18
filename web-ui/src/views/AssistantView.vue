@@ -349,7 +349,13 @@
           <el-option :label="t('assistant.shareDays7')" :value="7" />
           <el-option :label="t('assistant.shareDays30')" :value="30" />
         </el-select>
-        <el-button type="primary" size="small" :loading="creatingShare" @click="createShare">
+        <el-button
+          type="primary"
+          size="small"
+          :loading="creatingShareCurrent"
+          :disabled="creatingShare && !creatingShareCurrent"
+          @click="createShare"
+        >
           {{ t('assistant.shareCreate') }}
         </el-button>
       </div>
@@ -370,7 +376,15 @@
         </el-table-column>
         <el-table-column :label="t('assistant.shareColAction')" min-width="90">
           <template #default="{ row }">
-            <el-button v-if="shareIsActive(row)" link type="danger" size="small" @click="revokeShare(row)">
+            <el-button
+              v-if="shareIsActive(row)"
+              link
+              type="danger"
+              size="small"
+              :loading="revokingShareId === row.id"
+              :disabled="!!revokingShareId"
+              @click="revokeShare(row)"
+            >
               {{ t('assistant.shareRevoke') }}
             </el-button>
           </template>
@@ -516,6 +530,8 @@ const shareDialog = ref(false)
 const shares = ref<AssistantShare[]>([])
 const sharesLoading = ref(false)
 const creatingShare = ref(false)
+const creatingShareSessionId = ref('')
+const revokingShareId = ref('')
 const shareDays = ref(7)
 const createdShareUrl = ref('')
 const attachments = ref<AssistantAttachment[]>([])
@@ -555,6 +571,7 @@ const restoringCurrent = computed(() => restoring.value && restoringSessionId.va
 const renamingCurrent = computed(() => renaming.value && renamingSessionId.value === activeId.value)
 const exportingCurrent = computed(() => exporting.value && exportingSessionId.value === activeId.value)
 const summarizingCurrent = computed(() => summarizing.value && summarizingSessionId.value === activeId.value)
+const creatingShareCurrent = computed(() => creatingShare.value && creatingShareSessionId.value === activeId.value)
 const quotaExhausted = computed(() => {
   const limit = usage.value?.run_limit ?? 0
   return limit > 0 && (usage.value?.runs ?? 0) >= limit
@@ -1175,6 +1192,7 @@ async function createShare() {
   const sessionId = activeId.value
   if (!sessionId || creatingShare.value) return
   creatingShare.value = true
+  creatingShareSessionId.value = sessionId
   try {
     const res = await createAssistantShare(sessionId, shareDays.value)
     // 等待期间关闭弹窗并切到其它会话时，不把原会话的链接显示到当前弹窗
@@ -1186,6 +1204,7 @@ async function createShare() {
     showApiError(err, t('assistant.shareCreateFailed'))
   } finally {
     creatingShare.value = false
+    creatingShareSessionId.value = ''
   }
 }
 
@@ -1212,7 +1231,8 @@ async function copyMessage(m: AssistantMessage) {
 
 async function revokeShare(share: AssistantShare) {
   const sessionId = activeId.value
-  if (!sessionId) return
+  if (!sessionId || revokingShareId.value) return
+  revokingShareId.value = share.id
   try {
     await revokeAssistantShare(sessionId, share.id)
     if (activeId.value !== sessionId) return
@@ -1220,6 +1240,8 @@ async function revokeShare(share: AssistantShare) {
   } catch (err) {
     if (activeId.value !== sessionId) return
     showApiError(err, t('assistant.shareRevokeFailed'))
+  } finally {
+    revokingShareId.value = ''
   }
 }
 

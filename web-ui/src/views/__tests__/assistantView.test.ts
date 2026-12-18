@@ -2485,4 +2485,97 @@ describe('AssistantView', () => {
     resolveStream()
     await flushPromises()
   })
+
+  it('创建分享链接等待期间切到新会话：新会话创建按钮不显示 loading 且禁用', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantShares).mockReset()
+    vi.mocked(listAssistantShares).mockResolvedValue({ items: [] })
+    let resolveCreate!: (value: AssistantShare & { token: string }) => void
+    vi.mocked(createAssistantShare).mockReset()
+    vi.mocked(createAssistantShare).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        })
+    )
+    const wrapper = await mountView()
+    const shareBtn = () => wrapper.findAll('button').find((b) => b.text().trim() === '分享')!
+    await shareBtn().trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text().includes('创建链接'))!.trigger('click')
+    await flushPromises()
+    expect(createAssistantShare).toHaveBeenCalledWith('sess_a', 7)
+    expect(wrapper.findAll('button').find((b) => b.text().includes('创建链接'))!.classes()).toContain('is-loading')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    await shareBtn().trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenLastCalledWith('sess_b')
+    const createBtnB = wrapper.findAll('button').find((b) => b.text().includes('创建链接'))!
+    expect(createBtnB.classes()).not.toContain('is-loading')
+    expect(createBtnB.attributes('disabled')).toBeDefined()
+    await createBtnB.trigger('click')
+    await flushPromises()
+    expect(createAssistantShare).toHaveBeenCalledTimes(1)
+
+    resolveCreate({ ...makeShare('sh_a', 'sess_a'), token: 'tok_old' })
+    await flushPromises()
+    expect(wrapper.find('.assistant-share-link').exists()).toBe(false)
+  })
+
+  it('撤销分享链接期间按钮 loading/disabled，重复点击不再发请求', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const share = makeShare('sh_01', 'sess_01')
+    vi.mocked(listAssistantShares).mockReset()
+    vi.mocked(listAssistantShares).mockResolvedValue({ items: [share] })
+    let resolveRevoke!: (value: { revoked: boolean }) => void
+    vi.mocked(revokeAssistantShare).mockReset()
+    vi.mocked(revokeAssistantShare).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRevoke = resolve
+        })
+    )
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '分享')!.trigger('click')
+    await flushPromises()
+    const revokeBtn = wrapper.findAll('button').find((b) => b.text().trim() === '撤销')!
+    await revokeBtn.trigger('click')
+    await flushPromises()
+    expect(revokeAssistantShare).toHaveBeenCalledTimes(1)
+    expect(revokeBtn.classes()).toContain('is-loading')
+    expect(revokeBtn.attributes('disabled')).toBeDefined()
+    await revokeBtn.trigger('click')
+    await flushPromises()
+    expect(revokeAssistantShare).toHaveBeenCalledTimes(1)
+    resolveRevoke({ revoked: true })
+    await flushPromises()
+    const revokeBtnAfter = wrapper.findAll('button').find((b) => b.text().trim() === '撤销')!
+    expect(revokeBtnAfter.classes()).not.toContain('is-loading')
+  })
 })
