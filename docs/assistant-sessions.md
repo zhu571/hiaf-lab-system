@@ -681,6 +681,8 @@ py-agent 侧 `tools/assistant.py`：
   并复位分页状态，旧筛选的首屏响应或「加载更多」响应迟到即丢弃；首屏加载中禁止触发加载更多，
   以免把旧 offset 的分页结果拼进新筛选。管理员只读会话弹窗用 `adminSessionSeq`，只采纳最后一次
   打开会话的详情响应。
+- `loadStats` 带 `statsRequestSeq` 只采纳最新响应；创建/引用会话、归档/恢复、run result/SSE error、
+  工具审批或拒绝成功后都会 `loadStats()` 刷新管理员健康度（待审批数、会话/运行计数等）。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
   maintainer/admin 的待审批项显示，其他成员只读可见。`toolActionId` / `toolActionKind` 在审批或拒绝
   请求期间锁定全部审批按钮并只对被点的按钮显示 loading，重复点击直接返回；`decideToolCall` 捕获
@@ -738,6 +740,7 @@ py-agent 侧 `tools/assistant.py`：
   新会话附件列表、
   生成摘要 loading 只属发起会话、切走后摘要按钮禁用且不重复请求、结果写回原会话、
   归档/恢复等待期间切换会话后新会话按钮不 loading 且 disabled、
+  管理员批准工具调用后刷新健康度统计（待审批 1→0、getAssistantStats 调用 2 次）、
   从有更早消息的旧会话新建会话后不继承 has_more、新会话流式输出和 result 后均不出现「加载更早消息」、
   流式期间输入的下一个问题草稿在 result 到达时保留、
   SSE error 后重拉已持久化的本轮用户消息并移除流式占位、同时刷新用量与会话自动标题、

@@ -963,6 +963,8 @@ async function decideToolCall(id: string, action: 'approve' | 'reject') {
   try {
     if (action === 'approve') await approveAssistantToolCall(sessionId, id)
     else await rejectAssistantToolCall(sessionId, id)
+    // 待审批/已批准等统计随审批变化，管理员面板需要刷新
+    void loadStats()
     // 等待期间切换会话：不再刷新当前会话，返回原会话时 loadToolCalls 会取到最新状态
     if (activeId.value === sessionId) await loadToolCalls()
   } catch (err) {
@@ -993,16 +995,21 @@ async function loadUsage() {
   }
 }
 
-// loadStats 只有 admin 能取到；403 时静默隐藏面板。
+// loadStats 只有 admin 能取到；403 时静默隐藏面板。版本号保证多次刷新只采纳最新响应。
+let statsRequestSeq = 0
+
 async function loadStats() {
+  const seq = ++statsRequestSeq
   if (!isAdmin.value) {
     stats.value = null
     return
   }
   try {
-    stats.value = await getAssistantStats(7)
+    const res = await getAssistantStats(7)
+    if (seq !== statsRequestSeq) return
+    stats.value = res
   } catch {
-    stats.value = null
+    if (seq === statsRequestSeq) stats.value = null
   }
 }
 
@@ -1022,6 +1029,7 @@ async function createSession() {
     sessions.value = [session, ...sessions.value]
     activeId.value = session.id
     resetMessagesForNewSession()
+    void loadStats()
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
   } finally {
@@ -1102,6 +1110,7 @@ async function sendMessage() {
         stopping.value = false
         void loadUsage()
         void refreshSessionsAfterRun()
+        void loadStats()
       },
       onError: (message) => {
         streamingMessage = null
@@ -1114,6 +1123,7 @@ async function sendMessage() {
         // run 创建即计入配额，失败尝试也计数；user 消息落库时还可能触发首条自动命名
         void loadUsage()
         void refreshSessionsAfterRun()
+        void loadStats()
         showApiError(new Error(message), t('assistant.sendFailed'))
       }
     })
@@ -1270,6 +1280,7 @@ async function archiveActive() {
   archivingSessionId.value = sessionId
   try {
     await archiveAssistantSession(sessionId)
+    void loadStats()
     sessions.value = sessions.value.filter((s) => s.id !== sessionId)
     // 等待期间用户可能已切到其它会话：只移除被归档项，不打断当前查看的会话
     if (activeId.value !== sessionId) return
@@ -1361,6 +1372,7 @@ async function restoreActive() {
   restoringSessionId.value = sessionId
   try {
     await updateAssistantSession(sessionId, { status: 'active' })
+    void loadStats()
     sessions.value = sessions.value.filter((s) => s.id !== sessionId)
     // 等待期间已切换会话时不改变当前选择
     if (activeId.value !== sessionId) return
@@ -1397,6 +1409,7 @@ async function startQuotedSession(quote: AssistantQuote) {
     sessions.value = [session, ...sessions.value]
     activeId.value = session.id
     resetMessagesForNewSession()
+    void loadStats()
     draft.value = quote.text
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
