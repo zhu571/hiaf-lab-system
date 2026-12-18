@@ -362,6 +362,11 @@
    `{"error":{"code":"rate_limited","message":"请求过于频繁，请稍后再试"}}`；`rate_limit_counters`
    出现 `scope=assistant_share, subject=ip:172.18.0.1, count=130`（host 直连的 RemoteAddr）；
    `lab-server` healthy、`/health` 200。
+32. **分享限流可配置 + Retry-After（#418，生产 `e9fc977`）**：新 env `ASSISTANT_SHARE_RATE_LIMIT`
+   （默认 120，0..10000，0=关闭；非法值 Load 失败）由 config 解析校验、wiring_core 使用；compose 透传
+   默认 120；部署后容器 env 实测 `ASSISTANT_SHARE_RATE_LIMIT=120`；生产同一来源 125 次请求 →
+   120×404 + 5×429，429 响应头含 `Retry-After: 60`；config 单测（默认 120、30/0/10000、-1/10001/abc 失败）
+   与 handler 单测（Retry-After）通过；`/health` 200、`lab-server` healthy。
 
 ## 5. 回复链路
 
