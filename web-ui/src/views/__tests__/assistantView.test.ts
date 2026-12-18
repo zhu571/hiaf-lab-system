@@ -2438,4 +2438,51 @@ describe('AssistantView', () => {
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('下一个问题的草稿')
     expect(wrapper.text()).toContain('第一问的回答')
   })
+
+  it('SSE error 后重拉已持久化的本轮用户消息并移除流式占位', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    let errored = false
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation(async () => ({
+      items: errored
+        ? [makeMessage({ id: 'm_old', content: '旧消息' }), makeMessage({ id: 'm_new', content: '这次的问题' })]
+        : [makeMessage({ id: 'm_old', content: '旧消息' })],
+      has_more: false
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let resolveStream!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          resolveStream = resolve
+        })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('这次的问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    handlers.onDelta?.('部分回答')
+    await flushPromises()
+    expect(wrapper.text()).toContain('部分回答')
+
+    errored = true
+    handlers.onError?.('AI 服务暂时不可用')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('部分回答')
+    expect(wrapper.text()).toContain('旧消息')
+    expect(wrapper.text()).toContain('这次的问题')
+    resolveStream()
+    await flushPromises()
+  })
 })

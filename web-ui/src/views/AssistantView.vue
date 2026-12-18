@@ -1082,10 +1082,13 @@ async function sendMessage() {
         void refreshSessionsAfterRun()
       },
       onError: (message) => {
+        streamingMessage = null
         if (activeId.value === sessionId) {
           messages.value = messages.value.filter((m) => m.id !== streamingId)
+          // 服务端可能已落库本轮 user 消息（上游失败时 run 仍为 failed）；重拉消息以反映持久化状态，
+          // 占位回答已移除，草稿保持供用户重试/修改。
+          void loadMessages()
         }
-        streamingMessage = null
         showApiError(new Error(message), t('assistant.sendFailed'))
       }
     })
