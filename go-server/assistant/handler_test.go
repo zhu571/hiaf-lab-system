@@ -13,15 +13,15 @@ import (
 )
 
 type fakeService struct {
-	listErr    error
-	createErr  error
-	startErr   error
-	cancelled  bool
-	lastUser   string
-	lastQuery  string
-	lastStatus string
-	lastLimit  int
-	lastOffset int
+	listErr         error
+	createErr       error
+	startErr        error
+	cancelled       bool
+	lastUser        string
+	lastQuery       string
+	lastStatus      string
+	lastLimit       int
+	lastOffset      int
 	lastCallsLimit  int
 	lastCallsOffset int
 	// 工具调用审计捕获

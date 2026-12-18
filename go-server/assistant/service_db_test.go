@@ -321,7 +321,8 @@ func TestDBListAllToolCalls(t *testing.T) {
 			t.Fatalf("unexpected status %q", tc.Status)
 		}
 	}
-	// offset 分页：limit=1 offset=0/1 依次返回两条不同记录，offset=2 为空，负数 offset 按 0。
+	// offset 分页：limit=1 offset=0/1 依次返回两条不同记录，offset=总数 为空，负数 offset 按 0。
+	total := len(all)
 	p1, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, 0)
 	if err != nil || len(p1) != 1 {
 		t.Fatalf("calls page1 len=%d err=%v", len(p1), err)
@@ -333,7 +334,7 @@ func TestDBListAllToolCalls(t *testing.T) {
 	if p1[0].ID == p2[0].ID {
 		t.Fatalf("calls page1/page2 returned same row %s", p1[0].ID)
 	}
-	pnone, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, 2)
+	pnone, err := svc.AllToolCallsPage(ctx, "admin", "", 7, 1, total)
 	if err != nil || len(pnone) != 0 {
 		t.Fatalf("calls offset beyond end len=%d err=%v", len(pnone), err)
 	}
