@@ -8,6 +8,7 @@ import type {
   AssistantMessage,
   AssistantRunResult,
   AssistantSession,
+  AssistantShare,
   AssistantStreamHandlers,
   AssistantToolCall
 } from '@/api/assistant'
@@ -98,6 +99,16 @@ function makeAdminCall(id: string, toolName: string, sessionId = 'sess_01'): Ass
     status: 'pending_approval',
     duration_ms: 1,
     created_at: '2026-12-01T10:00:00+08:00'
+  }
+}
+
+function makeShare(id: string, sessionId: string): AssistantShare {
+  return {
+    id,
+    session_id: sessionId,
+    created_by: 'user_01',
+    expires_at: '2099-01-01T00:00:00+08:00',
+    created_at: '2026-12-16T10:00:00+08:00'
   }
 }
 
@@ -1598,5 +1609,102 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('管理员查看B 的内容')
     expect(wrapper.text()).not.toContain('管理员查看A 的内容')
+  })
+
+  it('分享弹窗：切换会话后旧会话的分享列表响应不覆盖当前列表', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const shareA = makeShare('sh_a', 'sess_a')
+    const shareB = makeShare('sh_b', 'sess_b')
+    let resolveA!: (value: { items: AssistantShare[] }) => void
+    vi.mocked(listAssistantShares).mockReset()
+    vi.mocked(listAssistantShares).mockImplementation((sessionId) => {
+      if (sessionId === 'sess_a') {
+        return new Promise((resolve) => {
+          resolveA = resolve
+        })
+      }
+      return Promise.resolve({ items: [shareB] })
+    })
+    vi.mocked(revokeAssistantShare).mockReset()
+    vi.mocked(revokeAssistantShare).mockResolvedValue({ revoked: true })
+    const wrapper = await mountView()
+    const shareBtn = () => wrapper.findAll('button').find((b) => b.text().trim() === '分享')!
+    await shareBtn().trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenCalledWith('sess_a')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    await shareBtn().trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenLastCalledWith('sess_b')
+
+    resolveA({ items: [shareA] })
+    await flushPromises()
+    const revokeBtn = wrapper.findAll('button').find((b) => b.text().trim() === '撤销')
+    expect(revokeBtn).toBeTruthy()
+    await revokeBtn!.trigger('click')
+    await flushPromises()
+    expect(revokeAssistantShare).toHaveBeenCalledWith('sess_b', 'sh_b')
+    expect(revokeAssistantShare).not.toHaveBeenCalledWith('sess_b', 'sh_a')
+  })
+
+  it('分享弹窗：切换会话后旧会话创建链接的响应不再显示到当前弹窗', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantShares).mockReset()
+    vi.mocked(listAssistantShares).mockResolvedValue({ items: [] })
+    let resolveCreate!: (value: AssistantShare & { token: string }) => void
+    vi.mocked(createAssistantShare).mockReset()
+    vi.mocked(createAssistantShare).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        })
+    )
+    const wrapper = await mountView()
+    const shareBtn = () => wrapper.findAll('button').find((b) => b.text().trim() === '分享')!
+    await shareBtn().trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenCalledWith('sess_a')
+    await wrapper.findAll('button').find((b) => b.text().includes('创建链接'))!.trigger('click')
+    await flushPromises()
+    expect(createAssistantShare).toHaveBeenCalledWith('sess_a', 7)
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    await shareBtn().trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenLastCalledWith('sess_b')
+
+    resolveCreate({ ...makeShare('sh_a', 'sess_a'), token: 'tok_old' })
+    await flushPromises()
+    expect(wrapper.find('.assistant-share-link').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('tok_old')
   })
 })

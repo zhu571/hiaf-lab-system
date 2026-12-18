@@ -977,31 +977,46 @@ async function openAdminSession(sessionId: string) {
 async function openShareDialog() {
   createdShareUrl.value = ''
   shareDays.value = 7
+  // 清空上一个会话的分享列表，失败时也不会残留可误操作的旧链接
+  shares.value = []
   shareDialog.value = true
   await loadShares()
 }
 
+let shareListSeq = 0
+
 async function loadShares() {
-  if (!activeId.value) return
+  const sessionId = activeId.value
+  const seq = ++shareListSeq
+  if (!sessionId) {
+    sharesLoading.value = false
+    return
+  }
   sharesLoading.value = true
   try {
-    const res = await listAssistantShares(activeId.value)
+    const res = await listAssistantShares(sessionId)
+    if (seq !== shareListSeq || activeId.value !== sessionId) return
     shares.value = res.items ?? []
   } catch (err) {
+    if (seq !== shareListSeq || activeId.value !== sessionId) return
     showApiError(err, t('assistant.shareLoadFailed'))
   } finally {
-    sharesLoading.value = false
+    if (seq === shareListSeq) sharesLoading.value = false
   }
 }
 
 async function createShare() {
-  if (!activeId.value || creatingShare.value) return
+  const sessionId = activeId.value
+  if (!sessionId || creatingShare.value) return
   creatingShare.value = true
   try {
-    const res = await createAssistantShare(activeId.value, shareDays.value)
+    const res = await createAssistantShare(sessionId, shareDays.value)
+    // 等待期间关闭弹窗并切到其它会话时，不把原会话的链接显示到当前弹窗
+    if (activeId.value !== sessionId) return
     createdShareUrl.value = `${window.location.origin}/share/${res.token}`
     await loadShares()
   } catch (err) {
+    if (activeId.value !== sessionId) return
     showApiError(err, t('assistant.shareCreateFailed'))
   } finally {
     creatingShare.value = false
@@ -1030,11 +1045,14 @@ async function copyMessage(m: AssistantMessage) {
 }
 
 async function revokeShare(share: AssistantShare) {
-  if (!activeId.value) return
+  const sessionId = activeId.value
+  if (!sessionId) return
   try {
-    await revokeAssistantShare(activeId.value, share.id)
+    await revokeAssistantShare(sessionId, share.id)
+    if (activeId.value !== sessionId) return
     await loadShares()
   } catch (err) {
+    if (activeId.value !== sessionId) return
     showApiError(err, t('assistant.shareRevokeFailed'))
   }
 }
