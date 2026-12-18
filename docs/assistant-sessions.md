@@ -15,7 +15,8 @@
 - 项目成员 ACL
 - 每日 run 配额与用量查询
 - 会话列表分页：`GET /sessions?limit=&offset=`（limit ≤100 默认 50）；前端每页 50 条，满页时显示
-  「加载更多会话」按 offset 追加并去重；搜索/切换归档筛选时回到第一页
+  「加载更多会话」按 offset 追加并去重；搜索/切换归档筛选时回到第一页；可见性按「可见会话」计数
+  （仓库分批扫描后在 Service 过滤不可读项目会话，再按 offset/limit 切片，不可见项目会话不占名额）
 - 搜索、重命名、归档/恢复、Markdown 导出（含会话 ID/创建与更新时间/状态/项目/摘要、
   附件文件名列表〔不含附件正文〕，消息按「用户/助手」角色分区）
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
@@ -426,7 +427,7 @@ py-agent 侧 `tools/assistant.py`：
   （含消息与附件元数据、附件正文被清空、未知会话 404）、Markdown 导出（会话元数据/摘要/附件文件名/
   角色分区，导出不含附件正文）、新会话自动命名（占位标题首条消息
   前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）、会话列表分页（offset 分页、
-  越界返回空、负数 offset 按 0、List 兼容 offset 0）。
+  越界返回空、负数 offset 按 0、List 兼容 offset 0；不可读项目会话在分页前过滤、不占名额）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。

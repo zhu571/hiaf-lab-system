@@ -684,6 +684,75 @@ func TestDBShareLifecycle(t *testing.T) {
 	}
 }
 
+type denyAllProjects struct{}
+
+func (denyAllProjects) CanReadProject(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func TestDBListPaginationFiltersProjectVisibility(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	ctx := context.Background()
+	const projectID = "00000000-0000-0000-0000-00000000a5f1"
+	if _, err := db.Exec(
+		`INSERT INTO projects (id, code, name, owner_user_id, created_by)
+		 VALUES ($1::uuid, $2, $3, $4::uuid, $4::uuid)`,
+		projectID, "dbtest-assistant-page", "Assistant DB Test Project", dbTestUserID); err != nil {
+		t.Fatalf("insert project: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.Exec(`DELETE FROM assistant_sessions WHERE project_id = $1::uuid`, projectID)
+		_, _ = db.Exec(`DELETE FROM projects WHERE id = $1::uuid`, projectID)
+	})
+	svc := NewService(repo)
+	svc.SetProjectAccessChecker(denyAllProjects{})
+
+	// 交错创建：own1, proj1, own2, proj2, own3（项目会话属于其他用户且当前用户无权读取）。
+	ownTitles := []string{"own1", "own2", "own3"}
+	projTitles := []string{"proj1", "proj2"}
+	for i, title := range ownTitles {
+		if _, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: title}); err != nil {
+			t.Fatalf("Create %s: %v", title, err)
+		}
+		if i < 2 {
+			p := projectID
+			ps := &Session{UserID: dbTestOtherID, ProjectID: &p, Title: projTitles[i]}
+			if err := repo.CreateSession(ctx, ps); err != nil {
+				t.Fatalf("CreateSession %s: %v", projTitles[i], err)
+			}
+		}
+	}
+
+	// 可见会话只有 3 条 own：page1 必须是 2 条（不能被不可见项目会话占掉名额），page2 1 条。
+	page1, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, 0)
+	if err != nil || len(page1) != 2 {
+		t.Fatalf("page1 len=%d err=%v", len(page1), err)
+	}
+	page2, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, 2)
+	if err != nil || len(page2) != 1 {
+		t.Fatalf("page2 len=%d err=%v", len(page2), err)
+	}
+	seen := map[string]bool{}
+	for _, s := range append(page1, page2...) {
+		seen[s.Title] = true
+	}
+	for _, title := range ownTitles {
+		if !seen[title] {
+			t.Fatalf("own session %q missing from pages: %v", title, seen)
+		}
+	}
+	for _, title := range projTitles {
+		if seen[title] {
+			t.Fatalf("unreadable project session %q leaked into pages", title)
+		}
+	}
+	none, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, 3)
+	if err != nil || len(none) != 0 {
+		t.Fatalf("offset beyond visible len=%d err=%v", len(none), err)
+	}
+}
+
 func TestDBListSessionsPagination(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))

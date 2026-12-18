@@ -240,28 +240,49 @@ func (s *Service) ListPage(ctx context.Context, userID, status, query string, li
 	if offset < 0 {
 		offset = 0
 	}
-	items, err := s.repo.ListVisibleSessions(ctx, userID, status, strings.TrimSpace(query), limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Session, 0, len(items))
-	for _, sess := range items {
-		if sess.UserID == userID {
-			out = append(out, sess)
-			continue
-		}
-		if sess.ProjectID == nil || s.projects == nil {
-			continue
-		}
-		ok, err := s.projects.CanReadProject(ctx, userID, *sess.ProjectID)
+	// 项目可见性过滤在 Service 侧（CanReadProject）：仓库窗口过滤前不能先 LIMIT/OFFSET 再丢弃，
+	// 否则不可见项目会话会占掉名额，分页出现短页/错位。这里按仓库返回顺序分批扫描，累计到
+	// offset+limit 条可见会话后再切片，保证分页按「可见会话」计数。
+	const scanBatch = 200
+	q := strings.TrimSpace(query)
+	visible := make([]Session, 0, offset+limit)
+	for scanned := 0; len(visible) < offset+limit; {
+		batch, err := s.repo.ListVisibleSessions(ctx, userID, status, q, scanBatch, scanned)
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			out = append(out, sess)
+		if len(batch) == 0 {
+			break
+		}
+		scanned += len(batch)
+		for _, sess := range batch {
+			if sess.UserID == userID {
+				visible = append(visible, sess)
+				continue
+			}
+			if sess.ProjectID == nil || s.projects == nil {
+				continue
+			}
+			ok, err := s.projects.CanReadProject(ctx, userID, *sess.ProjectID)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				visible = append(visible, sess)
+			}
+		}
+		if len(batch) < scanBatch {
+			break
 		}
 	}
-	return out, nil
+	if offset >= len(visible) {
+		return []Session{}, nil
+	}
+	end := offset + limit
+	if end > len(visible) {
+		end = len(visible)
+	}
+	return visible[offset:end], nil
 }
 
 func (s *Service) Get(ctx context.Context, userID, id string) (*Session, error) {
