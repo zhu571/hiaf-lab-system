@@ -104,24 +104,46 @@
             >
               {{ t('assistant.share') }}
             </el-button>
-            <el-button size="small" :loading="renaming" @click="renameActive">
+            <el-button
+              size="small"
+              :loading="renamingCurrent"
+              :disabled="renaming && !renamingCurrent"
+              @click="renameActive"
+            >
               {{ t('assistant.rename') }}
             </el-button>
-            <el-button size="small" :loading="summarizing" @click="summarizeActive">
+            <el-button
+              size="small"
+              :loading="summarizingCurrent"
+              :disabled="summarizing && !summarizingCurrent"
+              @click="summarizeActive"
+            >
               {{ t('assistant.summarize') }}
             </el-button>
-            <el-button size="small" :loading="exporting" @click="exportActive">
+            <el-button
+              size="small"
+              :loading="exportingCurrent"
+              :disabled="exporting && !exportingCurrent"
+              @click="exportActive"
+            >
               {{ t('assistant.export') }}
             </el-button>
             <el-button
               v-if="activeSession.status === 'archived'"
               size="small"
-              :loading="restoring"
+              :loading="restoringCurrent"
+              :disabled="restoring && !restoringCurrent"
               @click="restoreActive"
             >
               {{ t('assistant.restore') }}
             </el-button>
-            <el-button v-else size="small" :loading="archiving" @click="archiveActive">
+            <el-button
+              v-else
+              size="small"
+              :loading="archivingCurrent"
+              :disabled="archiving && !archivingCurrent"
+              @click="archiveActive"
+            >
               {{ t('assistant.archive') }}
             </el-button>
           </div>
@@ -481,10 +503,15 @@ const streamingSessionId = ref('')
 const currentRunId = ref('')
 const stopping = ref(false)
 const archiving = ref(false)
+const archivingSessionId = ref('')
 const restoring = ref(false)
+const restoringSessionId = ref('')
 const renaming = ref(false)
+const renamingSessionId = ref('')
 const exporting = ref(false)
+const exportingSessionId = ref('')
 const summarizing = ref(false)
+const summarizingSessionId = ref('')
 const shareDialog = ref(false)
 const shares = ref<AssistantShare[]>([])
 const sharesLoading = ref(false)
@@ -523,6 +550,11 @@ const uploadingAttachmentCurrent = computed(
 )
 // 仅当流式运行属于当前查看的会话时，停止按钮/发送 loading 才归属于该会话
 const sendingCurrent = computed(() => sending.value && streamingSessionId.value === activeId.value)
+const archivingCurrent = computed(() => archiving.value && archivingSessionId.value === activeId.value)
+const restoringCurrent = computed(() => restoring.value && restoringSessionId.value === activeId.value)
+const renamingCurrent = computed(() => renaming.value && renamingSessionId.value === activeId.value)
+const exportingCurrent = computed(() => exporting.value && exportingSessionId.value === activeId.value)
+const summarizingCurrent = computed(() => summarizing.value && summarizingSessionId.value === activeId.value)
 const quotaExhausted = computed(() => {
   const limit = usage.value?.run_limit ?? 0
   return limit > 0 && (usage.value?.runs ?? 0) >= limit
@@ -949,6 +981,7 @@ function selectSession(id: string) {
 }
 
 async function createSession() {
+  if (creating.value) return
   creating.value = true
   try {
     const session = await createAssistantSession('', newProject.value)
@@ -1188,8 +1221,9 @@ function shareStatusLabel(share: AssistantShare) {
 
 async function archiveActive() {
   const sessionId = activeId.value
-  if (!sessionId) return
+  if (!sessionId || archiving.value) return
   archiving.value = true
+  archivingSessionId.value = sessionId
   try {
     await archiveAssistantSession(sessionId)
     sessions.value = sessions.value.filter((s) => s.id !== sessionId)
@@ -1204,13 +1238,15 @@ async function archiveActive() {
     showApiError(err, t('assistant.archiveFailed'))
   } finally {
     archiving.value = false
+    archivingSessionId.value = ''
   }
 }
 
 async function summarizeActive() {
   const target = activeSession.value
-  if (!target) return
+  if (!target || summarizing.value) return
   summarizing.value = true
+  summarizingSessionId.value = target.id
   try {
     const updated = await summarizeAssistantSession(target.id)
     const idx = sessions.value.findIndex((s) => s.id === updated.id)
@@ -1219,13 +1255,15 @@ async function summarizeActive() {
     showApiError(err, t('assistant.summarizeFailed'))
   } finally {
     summarizing.value = false
+    summarizingSessionId.value = ''
   }
 }
 
 async function exportActive() {
   const target = activeSession.value
-  if (!target) return
+  if (!target || exporting.value) return
   exporting.value = true
+  exportingSessionId.value = target.id
   try {
     const markdown = await exportAssistantSession(target.id)
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
@@ -1239,12 +1277,13 @@ async function exportActive() {
     showApiError(err, t('assistant.exportFailed'))
   } finally {
     exporting.value = false
+    exportingSessionId.value = ''
   }
 }
 
 async function renameActive() {
   const target = activeSession.value
-  if (!target) return
+  if (!target || renaming.value) return
   let result: { value: string } | null = null
   try {
     result = await ElMessageBox.prompt(t('assistant.renamePrompt'), t('assistant.rename'), {
@@ -1258,6 +1297,7 @@ async function renameActive() {
   const title = result?.value.trim() ?? ''
   if (!title) return
   renaming.value = true
+  renamingSessionId.value = target.id
   try {
     const updated = await updateAssistantSession(target.id, { title })
     const idx = sessions.value.findIndex((s) => s.id === updated.id)
@@ -1266,13 +1306,15 @@ async function renameActive() {
     showApiError(err, t('assistant.renameFailed'))
   } finally {
     renaming.value = false
+    renamingSessionId.value = ''
   }
 }
 
 async function restoreActive() {
   const sessionId = activeId.value
-  if (!sessionId) return
+  if (!sessionId || restoring.value) return
   restoring.value = true
+  restoringSessionId.value = sessionId
   try {
     await updateAssistantSession(sessionId, { status: 'active' })
     sessions.value = sessions.value.filter((s) => s.id !== sessionId)
@@ -1287,6 +1329,7 @@ async function restoreActive() {
     showApiError(err, t('assistant.restoreFailed'))
   } finally {
     restoring.value = false
+    restoringSessionId.value = ''
   }
 }
 
