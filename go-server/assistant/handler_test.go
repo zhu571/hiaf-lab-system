@@ -441,6 +441,40 @@ func TestHandlerGetPublicShare(t *testing.T) {
 	}
 }
 
+type staticShareLimiter struct {
+	allow   bool
+	subject string
+}
+
+func (s *staticShareLimiter) Allow(_ context.Context, subject string) bool {
+	s.subject = subject
+	return s.allow
+}
+
+func TestHandlerGetPublicShareRateLimited(t *testing.T) {
+	limiter := &staticShareLimiter{allow: false}
+	h := NewHandler(&fakeService{})
+	h.SetShareRateLimiter(limiter)
+	req := withParam(httptest.NewRequest(http.MethodGet, "/api/v1/assistant/shares/tok", nil), "token", "tok")
+	req.RemoteAddr = "10.0.0.9:5555"
+	w := httptest.NewRecorder()
+	h.GetPublicShare(w, req)
+	if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), "rate_limited") {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if limiter.subject != "ip:10.0.0.9" {
+		t.Fatalf("limiter subject = %q, want ip:10.0.0.9", limiter.subject)
+	}
+	limiter.allow = true
+	req2 := withParam(httptest.NewRequest(http.MethodGet, "/api/v1/assistant/shares/tok", nil), "token", "tok")
+	req2.RemoteAddr = "10.0.0.9:5555"
+	w2 := httptest.NewRecorder()
+	h.GetPublicShare(w2, req2)
+	if w2.Code != http.StatusOK || !strings.Contains(w2.Body.String(), "分享会话") {
+		t.Fatalf("allowed status = %d body=%s", w2.Code, w2.Body.String())
+	}
+}
+
 func TestHandlerCreateAttachment(t *testing.T) {
 	h := NewHandler(&fakeService{})
 	req := withParam(authedRequest(http.MethodPost, "/assistant/sessions/s1/attachments",
