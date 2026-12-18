@@ -449,7 +449,8 @@ py-agent 侧 `tools/assistant.py`：
   只读展示标题、摘要与对话，不展示用户信息与工具调用。
 - 输入区「附件」按钮：选择本地文本文件（≤100KB，最多 5 个）上传为会话参考资料，显示文件名标签
   可逐个删除；归档会话禁用上传。
-- 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答。
+- 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
+  生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要；
   行展开看完整 ID、审计请求号、结果摘要、耗时、格式化参数；展开行「查看会话内容」打开管理员只读弹窗
@@ -487,7 +488,8 @@ py-agent 侧 `tools/assistant.py`：
   只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示）、
   会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页、admin 工具调用满 50 条显示
   「加载更多调用记录」并点击按 offset=50 追加 tool_50、配额用完显示提示且发送按钮禁用
-  （Ctrl+Enter 不触发 run）、助手回答「复制回答」按钮调用 clipboard.writeText 并传入回答正文）、
+  （Ctrl+Enter 不触发 run）、助手回答「复制回答」按钮调用 clipboard.writeText 并传入回答正文、
+  生成中 Ctrl+Enter 不重复调用 startAssistantRunStream）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
