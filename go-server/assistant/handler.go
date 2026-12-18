@@ -512,6 +512,7 @@ func (h *Handler) GetPublicShare(w http.ResponseWriter, r *http.Request) {
 			ip = r.RemoteAddr
 		}
 		if !h.shareLimiter.Allow(r.Context(), "ip:"+ip) {
+			w.Header().Set("Retry-After", "60")
 			common.WriteError(w, r, http.StatusTooManyRequests, "rate_limited", "请求过于频繁，请稍后再试", nil)
 			return
 		}

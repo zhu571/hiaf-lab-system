@@ -19,6 +19,7 @@ func clearEnv(t *testing.T) {
 		"TODOS_SCHEDULER_ENABLED", "WEEKLY_SCHEDULER_ENABLED", "WEEKLY_SUMMARY_AUTHOR_ID",
 		"ASSISTANT_PENDING_TTL_DAYS", "ASSISTANT_DAILY_RUN_LIMIT",
 		"ASSISTANT_DAILY_RUN_LIMIT_ADMIN", "ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER", "ASSISTANT_DAILY_RUN_LIMIT_MEMBER",
+		"ASSISTANT_SHARE_RATE_LIMIT",
 		"ASSISTANT_AUTO_SUMMARY", "ASSISTANT_AUTO_SUMMARY_MESSAGES",
 		"IDEMPOTENCY_V2", "RECOVERER_ENABLED", "HTTP_TIMEOUTS_ENABLED", "REQUEST_ID_PROPAGATION",
 	}
@@ -169,6 +170,38 @@ func TestLoadAssistantRoleRunLimits(t *testing.T) {
 			if _, err := Load(); err == nil {
 				t.Fatalf("%s=%s must fail", key, bad)
 			}
+		}
+	}
+}
+
+func TestLoadAssistantShareRateLimit(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Scheduler.AssistantShareRateLimit != 120 {
+		t.Errorf("share rate limit default = %d, want 120", cfg.Scheduler.AssistantShareRateLimit)
+	}
+	for _, tc := range []struct {
+		env  string
+		want int
+	}{{"30", 30}, {"0", 0}, {"10000", 10000}} {
+		clearEnv(t)
+		t.Setenv("ASSISTANT_SHARE_RATE_LIMIT", tc.env)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("ASSISTANT_SHARE_RATE_LIMIT=%s: %v", tc.env, err)
+		}
+		if cfg.Scheduler.AssistantShareRateLimit != tc.want {
+			t.Errorf("share rate limit = %d, want %d", cfg.Scheduler.AssistantShareRateLimit, tc.want)
+		}
+	}
+	for _, bad := range []string{"-1", "10001", "abc"} {
+		clearEnv(t)
+		t.Setenv("ASSISTANT_SHARE_RATE_LIMIT", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("ASSISTANT_SHARE_RATE_LIMIT=%s must fail", bad)
 		}
 	}
 }

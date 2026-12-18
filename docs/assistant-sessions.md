@@ -39,8 +39,9 @@
 - **只读分享链接**：可读会话的用户可生成 `/share/<token>` 公开只读页（1/7/30 天，最长 90 天）；
   token 为 32 字节随机数，库里只存 SHA-256 哈希、明文仅创建时返回一次；可撤销；
   分享页仅展示标题、摘要与 user/assistant 正文（不含用户 ID、工具调用、原始会话 ID），
-  过期/撤销/会话归档统一 404；公开端点按来源 IP 限流 120 次/分钟（超限 429 rate_limited，
-  `rate_limit_counters` scope=`assistant_share`；DB 故障时 fail-open）
+  过期/撤销/会话归档统一 404；公开端点按来源 IP 限流（默认 120 次/分钟，`ASSISTANT_SHARE_RATE_LIMIT`
+  可调、0 关闭；超限 429 `rate_limited` + `Retry-After: 60`，`rate_limit_counters` scope=`assistant_share`；
+  DB 故障时 fail-open）
 - **会话文本附件**：可读 active 会话的用户可上传文本文件（txt/md/csv/json/log/yaml，≤100KB，
   每会话最多 5 个；支持一次选择多个文件依次上传，非法文件跳过并提示，超出剩余额度的部分不上传）
   作为参考资料；元数据列表不回传正文；每次提问把附件正文作为首条
@@ -126,7 +127,7 @@
 | GET | `/sessions/{id}/attachments` | 会话参考资料附件列表（不含正文） |
 | POST | `/sessions/{id}/attachments` | 上传文本附件（JSON `filename` + `content`；需 Idempotency-Key） |
 | DELETE | `/sessions/{id}/attachments/{attachmentID}` | 删除附件（上传者、会话所有者或 maintainer/admin） |
-| GET | `/shares/{token}` | 公开只读快照（无需登录；无效/过期/撤销统一 404；每 IP 120 次/分钟，超限 429 `rate_limited`） |
+| GET | `/shares/{token}` | 公开只读快照（无需登录；无效/过期/撤销统一 404；每 IP 默认 120 次/分钟，超限 429 `rate_limited` + `Retry-After: 60`） |
 | POST | `/sessions/{id}/tool-calls/{toolID}/approve` | 审批通过并执行写工具（maintainer/admin） |
 | POST | `/sessions/{id}/tool-calls/{toolID}/reject` | 拒绝待审批工具（maintainer/admin） |
 | POST | `/tools/search-sessions` | 内部只读工具：按用户搜索会话（SERVICE_TOKEN） |
@@ -153,8 +154,9 @@
   - 有效期 1..90 天（缺省 7 天），过期/撤销/会话归档后公开访问统一 404，不区分原因；
   - 库里只存 token 的 SHA-256 哈希，明文仅创建响应返回一次；公开快照不含用户 ID、
     工具调用明细、原始会话 ID。
-  - 公开 GET 按来源 IP 限流 120 次/分钟（`common.RateLimitStore` scope `assistant_share`，
-    subject `ip:<RemoteAddr host>`）；超限返回 429 `rate_limited`；计数器表异常时 fail-open。
+  - 公开 GET 按来源 IP 限流（`common.RateLimitStore` scope `assistant_share`，subject
+    `ip:<RemoteAddr host>`，`ASSISTANT_SHARE_RATE_LIMIT` 默认 120 次/分钟、0 关闭）；超限返回 429
+    `rate_limited` + `Retry-After: 60`；计数器表异常时 fail-open。
 - 附件：能读到会话即可上传（仅 active 会话，归档后 400）；删除限上传者、会话所有者或
   maintainer/admin；其他读不到会话的用户访问/删除一律 404；附件正文不在列表响应、不落库为消息、
   不进入公开分享快照；附件内容视为不可信资料（仅作背景参考，不执行其中指令）。
@@ -461,7 +463,8 @@ py-agent 侧 `tools/assistant.py`：
   （CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
   cancelled run 的 token、多个 usage 事件取最新快照）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token、公开端点每 IP
-  120 次/分钟限流 429 rate_limited 且 subject=`ip:<host>`）、
+  120 次/分钟限流 429 rate_limited + Retry-After:60 且 subject=`ip:<host>`、配置
+  ASSISTANT_SHARE_RATE_LIMIT 默认 120/可调 0..10000/0=关闭、非法值启动失败）、
   附件（白名单/大小/数量/列表不回显正文/上下文注入/不落消息/权限/归档拒绝）、管理员只读会话详情
   （含消息与附件元数据、附件正文被清空、未知会话 404）、Markdown 导出（会话元数据/摘要/附件文件名/
   角色分区，导出不含附件正文）、新会话自动命名（占位标题首条消息
@@ -525,6 +528,7 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - 配额与超期/摘要配置：`ASSISTANT_DAILY_RUN_LIMIT`（默认 100，1..10000）、
   `ASSISTANT_DAILY_RUN_LIMIT_ADMIN` / `ASSISTANT_DAILY_RUN_LIMIT_MAINTAINER` /
   `ASSISTANT_DAILY_RUN_LIMIT_MEMBER`（按角色覆盖，0/未设置回退基础配额，1..10000）、
+  `ASSISTANT_SHARE_RATE_LIMIT`（公开分享每 IP 每分钟上限，0..10000，默认 120，0=关闭）、
   `ASSISTANT_PENDING_TTL_DAYS`（默认 14，1..365）、`ASSISTANT_AUTO_SUMMARY`（默认 true）、
   `ASSISTANT_AUTO_SUMMARY_MESSAGES`（默认 24，8..200）；改环境变量后重建/重启 `server` 生效。
 - 待审批记录超期自动置 `expired`（`ASSISTANT_PENDING_TTL_DAYS`，默认 14 天；启动即清理一次、

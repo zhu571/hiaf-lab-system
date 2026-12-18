@@ -81,6 +81,8 @@ type Scheduler struct {
 	AssistantDailyRunLimitAdmin      int
 	AssistantDailyRunLimitMaintainer int
 	AssistantDailyRunLimitMember     int
+	// AssistantShareRateLimit 是公开只读分享链接每来源 IP 每分钟请求上限（默认 120；0 = 关闭限流）。
+	AssistantShareRateLimit int
 	// AssistantAutoSummary 控制 run 结束后是否后台自动生成/更新会话摘要。
 	AssistantAutoSummary bool
 	// AssistantAutoSummaryMessages 是自动摘要触发阈值（消息数，默认 24）。
@@ -165,6 +167,13 @@ func Load() (*Config, error) {
 	if assistantDailyLimit < 1 || assistantDailyLimit > 10000 {
 		return nil, fmt.Errorf("config: ASSISTANT_DAILY_RUN_LIMIT invalid (%d)", assistantDailyLimit)
 	}
+	assistantShareRateLimit, err := envInt("ASSISTANT_SHARE_RATE_LIMIT", 120)
+	if err != nil {
+		return nil, fmt.Errorf("config: ASSISTANT_SHARE_RATE_LIMIT: %w", err)
+	}
+	if assistantShareRateLimit < 0 || assistantShareRateLimit > 10000 {
+		return nil, fmt.Errorf("config: ASSISTANT_SHARE_RATE_LIMIT invalid (%d)", assistantShareRateLimit)
+	}
 	var assistantDailyAdmin, assistantDailyMaintainer, assistantDailyMember int
 	assistantRoleDaily := map[string]*int{
 		"ASSISTANT_DAILY_RUN_LIMIT_ADMIN":      &assistantDailyAdmin,
@@ -243,6 +252,7 @@ func Load() (*Config, error) {
 			AssistantDailyRunLimitAdmin:      assistantDailyAdmin,
 			AssistantDailyRunLimitMaintainer: assistantDailyMaintainer,
 			AssistantDailyRunLimitMember:     assistantDailyMember,
+			AssistantShareRateLimit:          assistantShareRateLimit,
 			AssistantAutoSummary:             assistantAutoSummary,
 			AssistantAutoSummaryMessages:     assistantAutoSummaryMsgs,
 		},
