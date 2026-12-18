@@ -313,6 +313,12 @@
    中途事件由 Python TestClient 与 Go replier 测试覆盖）；Go `TestDBCancelRun` 已断言取消时
    中途 usage 13/7 回填到返回结果与数据库 `assistant_runs`；文档已知限制改为「依赖已收到的快照，
    若 provider 到 finish_reason 才返回 usage 且此前取消该轮仍可能 0」。
+25. **附件多选上传（#404，生产 `b3a8b98`）**：`input.assistant-attachment-input` 加 `multiple`；
+    `onAttachmentFile` 遍历多文件：逐个校验并跳过非法文件（提示 attachmentInvalid）、超出剩余额度只上传
+    前面的合法文件（提示新 i18n attachmentLimit）、单文件失败不中断其它、完成后同会话才刷新附件列表；
+    新增 2 个 vitest（多选含非法文件、剩余额度截断），全量 88 文件 / 537 用例、`vue-tsc --noEmit`、
+    coverage 门禁通过；生产静态 `index-B-lTqJhc.js`，容器内 `AssistantView-ewuX8YOe.js` 含
+    attachmentLimit、index 含「附件数量已达上限」；`lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
