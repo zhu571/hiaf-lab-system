@@ -621,7 +621,8 @@ py-agent 侧 `tools/assistant.py`：
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
   生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
   `result.messages` 只包含本轮新增的用户/助手消息：前端先移除 `__streaming__` 占位，再按 id 合并
-  （已存在 id 原位更新、新 id 追加），不会覆盖已加载的会话历史消息。
+  （已存在 id 原位更新、新 id 追加），不会覆盖已加载的会话历史消息；result 到达时仅当草稿仍等于
+  本轮发送内容才清空，用户生成期间输入的下一个问题草稿不会被清掉。
 - 流式占位回答为 `reactive` 对象，delta 到达即触发重绘；流式状态绑定发起会话 `streamingSessionId`，
   切换会话后迟到的 delta/result 不会写入当前会话，停止按钮只在发起会话显示且取消的仍是原会话；
   切回发起会话时 `loadMessages` 会把尚未落库的本地占位回答合并回列表。`loadMessages`/`loadToolCalls`/
@@ -695,6 +696,7 @@ py-agent 侧 `tools/assistant.py`：
   生成摘要 loading 只属发起会话、切走后摘要按钮禁用且不重复请求、结果写回原会话、
   归档/恢复等待期间切换会话后新会话按钮不 loading 且 disabled、
   从有更早消息的旧会话新建会话后不继承 has_more、新会话流式输出和 result 后均不出现「加载更早消息」、
+  流式期间输入的下一个问题草稿在 result 到达时保留、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

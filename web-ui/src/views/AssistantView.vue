@@ -1071,7 +1071,8 @@ async function sendMessage() {
             }
           }
           messages.value = merged
-          draft.value = ''
+          // 流式期间用户可能已经在输入下一个问题：只有草稿仍等于本轮发送的内容时才清空
+          if (draft.value.trim() === content) draft.value = ''
           if (stickToBottom) void scrollMessagesToBottom()
         }
         streamingMessage = null
