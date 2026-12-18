@@ -495,6 +495,15 @@
     生产只读 API 复验：100 条时 scrollTop=6578（scrollHeight 6943/clientHeight 365，贴底），点击
     「加载更早」后 scrollTop=37 = 0 + (6980-6943)、消息 101 条；`/health` 200、`lab-server` healthy，
     首页引用 index-Cf9pKRXs.js。
+47. **会话级操作 loading 归属发起会话 + busy guard（#448，生产 `70a56fc`）**：新增
+    `archivingSessionId`/`restoringSessionId`/`renamingSessionId`/`exportingSessionId`/`summarizingSessionId`
+    与对应 `*Current` computed；模板仅发起会话按钮显示 loading，其它会话按钮在操作进行中 disabled；
+    `createSession`、`summarizeActive`、`exportActive`、`renameActive`、`archiveActive`、`restoreActive`
+    均加 busy guard 防重复请求，finally 清空 id。新增 1 个 vitest（摘要 pending 时 A loading、切 B 后
+    B 无 loading/dis 且点击不增加调用、resolve 后摘要只写回 A）+ 扩展既有归档/恢复用例断言 B 按钮
+    不 loading 且 disabled；`npx vitest run` 88 文件 / 567 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-EHG6NjE6.js（111 文件），生产部署 `70a56fc` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-EHG6NjE6.js。
 
 ## 5. 回复链路
 
