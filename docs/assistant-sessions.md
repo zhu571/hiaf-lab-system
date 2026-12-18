@@ -419,6 +419,8 @@ py-agent 侧 `tools/assistant.py`：
 - 会话列表支持搜索、显示已归档、共享/归档标记。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
+- 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
+  流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
@@ -461,7 +463,7 @@ py-agent 侧 `tools/assistant.py`：
   只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示）、
   会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页、admin 工具调用满 50 条显示
   「加载更多调用记录」并点击按 offset=50 追加 tool_50、配额用完显示提示且发送按钮禁用
-  （Ctrl+Enter 不触发 run））、
+  （Ctrl+Enter 不触发 run）、助手回答「复制回答」按钮调用 clipboard.writeText 并传入回答正文）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

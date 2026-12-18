@@ -151,6 +151,15 @@
           <div v-for="m in messages" :key="m.id" :class="['assistant-message', m.role]">
             <div class="assistant-message-role">{{ messageAuthor(m) }}</div>
             <div class="assistant-message-content">{{ messageText(m) }}</div>
+            <el-button
+              v-if="m.role === 'assistant' && m.id !== '__streaming__'"
+              class="assistant-message-copy"
+              link
+              size="small"
+              @click="copyMessage(m)"
+            >
+              {{ t('assistant.copyAnswer') }}
+            </el-button>
           </div>
         </div>
         <div class="assistant-compose">
@@ -911,6 +920,16 @@ async function copyShareUrl() {
     ElMessage.success(t('assistant.shareCopied'))
   } catch {
     showApiError(new Error('copy failed'), t('assistant.shareCopyFailed'))
+  }
+}
+
+async function copyMessage(m: AssistantMessage) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(m.content)
+    ElMessage.success(t('assistant.answerCopied'))
+  } catch {
+    showApiError(new Error('copy failed'), t('assistant.copyFailed'))
   }
 }
 
