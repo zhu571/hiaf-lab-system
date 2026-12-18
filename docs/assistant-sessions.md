@@ -321,6 +321,11 @@
     新增 2 个 vitest（多选含非法文件、剩余额度截断），全量 88 文件 / 537 用例、`vue-tsc --noEmit`、
     coverage 门禁通过；生产静态 `index-B-lTqJhc.js`，容器内 `AssistantView-ewuX8YOe.js` 含
     attachmentLimit、index 含「附件数量已达上限」；`lab-server` healthy、`/health` 200。
+26. **会话列表分页（#406，生产 `24593c0`）**：`GET /api/v1/assistant/sessions?limit=2&offset=0`
+   返回 2 条、`offset=2` 返回另外 2 条（两组 id 无重叠）、`offset=999` 返回 `[]`；handler 单测断言
+   `limit=20&offset=40` 透传；前端满 50 条显示「加载更多会话」→ 点击以 `offset=50` 追加第 51 条并
+   隐藏按钮；全量 88 文件 / 538 用例、`vue-tsc --noEmit` 通过；生产静态 `index-DAroWqYj.js`、
+   `lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
