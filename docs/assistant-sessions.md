@@ -472,6 +472,15 @@
     回 A 可见已拒绝）；`npx vitest run` 88 文件 / 564 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-Ch3qtKwp.js（111 文件），生产部署 `bab8004` 后
     `/health` 200、`lab-server` healthy，首页引用 index-Ch3qtKwp.js。
+45. **附件上传/删除并发防护（#444，生产 `abf6e6e`）**：新增 `uploadingAttachmentSessionId` 与
+    `uploadingAttachmentCurrent`，仅上传发起会话的「附件」按钮显示 loading，其它会话在
+    `uploadingAttachment` 期间禁用；`pickAttachment`/`onAttachmentFile` 对上传中事件直接返回，防止
+    重复选择超额上传；上传/删除进行中禁用上传按钮、隐藏所有标签关闭按钮。`removeAttachment` 捕获
+    发起时 sessionId + `deletingAttachmentId` 防重复删除，成功后仅当仍处原会话才 `loadAttachments()`。
+    新增 2 个 vitest（上传期间 B 不显示 loading/禁用上传、重复 change 不增加调用；删除期间关闭图标
+    隐藏、切到 B 不额外刷新 B 附件且 resolve 后恢复可关闭）；全量 `npx vitest run` 88 文件 / 566 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CFY9YpnN.js（111 文件），
+    生产部署 `abf6e6e` 后 `/health` 200、`lab-server` healthy，首页引用 index-CFY9YpnN.js。
 
 ## 5. 回复链路
 
