@@ -45,6 +45,8 @@ import {
   listAssistantSessions,
   listAssistantMessages,
   createAssistantSession,
+  updateAssistantSession,
+  archiveAssistantSession,
   getAssistantUsage,
   getAssistantStats,
   listAssistantToolCalls,
@@ -1278,5 +1280,126 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('新的命中')
     expect(wrapper.text()).not.toContain('旧会话-50')
     expect(wrapper.findAll('.assistant-session')).toHaveLength(1)
+  })
+
+  it('归档当前会话成功后移除该项并切到剩余首个会话', async () => {
+    const a = makeSession({ id: 'sess_a', title: '会话A' })
+    const b = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [a, b] })
+    vi.mocked(listAssistantMessages).mockImplementation(async (id) => ({
+      items: [makeMessage({ id: `msg_${id}`, session_id: id, content: `${id} 的消息` })]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(archiveAssistantSession).mockReset()
+    vi.mocked(archiveAssistantSession).mockResolvedValue({ archived: true })
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('sess_a 的消息')
+
+    await wrapper.findAll('button').find((b2) => b2.text().includes('归档'))!.trigger('click')
+    await flushPromises()
+    expect(archiveAssistantSession).toHaveBeenCalledWith('sess_a')
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('会话A')
+    expect(wrapper.find('.assistant-main-head strong').text()).toContain('会话B')
+    expect(wrapper.text()).toContain('sess_b 的消息')
+  })
+
+  it('归档等待期间切换会话：只移除被归档项，不误删也不打断新选中的会话', async () => {
+    const a = makeSession({ id: 'sess_a', title: '会话A' })
+    const b = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [a, b] })
+    vi.mocked(listAssistantMessages).mockImplementation(async (id) => ({
+      items: [makeMessage({ id: `msg_${id}`, session_id: id, content: `${id} 的消息` })]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let resolveArchive!: (value: { archived: boolean }) => void
+    vi.mocked(archiveAssistantSession).mockReset()
+    vi.mocked(archiveAssistantSession).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveArchive = resolve
+        })
+    )
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b2) => b2.text().includes('归档'))!.trigger('click')
+    await flushPromises()
+    expect(archiveAssistantSession).toHaveBeenCalledWith('sess_a')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.assistant-main-head strong').text()).toContain('会话B')
+    expect(wrapper.text()).toContain('sess_b 的消息')
+
+    resolveArchive({ archived: true })
+    await flushPromises()
+    const titles = wrapper.findAll('.assistant-session').map((n) => n.text())
+    expect(titles.some((text) => text.includes('会话A'))).toBe(false)
+    expect(titles.some((text) => text.includes('会话B'))).toBe(true)
+    expect(wrapper.find('.assistant-main-head strong').text()).toContain('会话B')
+    expect(wrapper.text()).toContain('sess_b 的消息')
+    expect(wrapper.text()).not.toContain('sess_a 的消息')
+  })
+
+  it('恢复等待期间切换会话：只移除已恢复项，不误删也不打断新选中的会话', async () => {
+    const a = makeSession({ id: 'sess_a', title: '归档A', status: 'archived' })
+    const b = makeSession({ id: 'sess_b', title: '归档B', status: 'archived' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [a, b] })
+    vi.mocked(listAssistantMessages).mockImplementation(async (id) => ({
+      items: [makeMessage({ id: `msg_${id}`, session_id: id, content: `${id} 的消息` })]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let resolveRestore!: (value: AssistantSession) => void
+    vi.mocked(updateAssistantSession).mockReset()
+    vi.mocked(updateAssistantSession).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRestore = resolve
+        })
+    )
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b2) => b2.text().includes('恢复'))!.trigger('click')
+    await flushPromises()
+    expect(updateAssistantSession).toHaveBeenCalledWith('sess_a', { status: 'active' })
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('归档B'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.assistant-main-head strong').text()).toContain('归档B')
+    expect(wrapper.text()).toContain('sess_b 的消息')
+
+    resolveRestore({ ...a, status: 'active' })
+    await flushPromises()
+    const titles = wrapper.findAll('.assistant-session').map((n) => n.text())
+    expect(titles.some((text) => text.includes('归档A'))).toBe(false)
+    expect(titles.some((text) => text.includes('归档B'))).toBe(true)
+    expect(wrapper.find('.assistant-main-head strong').text()).toContain('归档B')
+    expect(wrapper.text()).toContain('sess_b 的消息')
+    expect(wrapper.text()).not.toContain('sess_a 的消息')
   })
 })

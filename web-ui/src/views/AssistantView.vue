@@ -1030,13 +1030,18 @@ function shareStatusLabel(share: AssistantShare) {
 }
 
 async function archiveActive() {
-  if (!activeId.value) return
+  const sessionId = activeId.value
+  if (!sessionId) return
   archiving.value = true
   try {
-    await archiveAssistantSession(activeId.value)
-    sessions.value = sessions.value.filter((s) => s.id !== activeId.value)
+    await archiveAssistantSession(sessionId)
+    sessions.value = sessions.value.filter((s) => s.id !== sessionId)
+    // 等待期间用户可能已切到其它会话：只移除被归档项，不打断当前查看的会话
+    if (activeId.value !== sessionId) return
     activeId.value = sessions.value[0]?.id ?? ''
     messages.value = []
+    toolCalls.value = []
+    attachments.value = []
     if (activeId.value) await loadMessages()
   } catch (err) {
     showApiError(err, t('assistant.archiveFailed'))
@@ -1046,10 +1051,11 @@ async function archiveActive() {
 }
 
 async function summarizeActive() {
-  if (!activeSession.value) return
+  const target = activeSession.value
+  if (!target) return
   summarizing.value = true
   try {
-    const updated = await summarizeAssistantSession(activeSession.value.id)
+    const updated = await summarizeAssistantSession(target.id)
     const idx = sessions.value.findIndex((s) => s.id === updated.id)
     if (idx >= 0) sessions.value[idx] = updated
   } catch (err) {
@@ -1060,15 +1066,16 @@ async function summarizeActive() {
 }
 
 async function exportActive() {
-  if (!activeSession.value) return
+  const target = activeSession.value
+  if (!target) return
   exporting.value = true
   try {
-    const markdown = await exportAssistantSession(activeSession.value.id)
+    const markdown = await exportAssistantSession(target.id)
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `assistant-${activeSession.value.id}.md`
+    link.download = `assistant-${target.id}.md`
     link.click()
     URL.revokeObjectURL(url)
   } catch (err) {
@@ -1078,11 +1085,13 @@ async function exportActive() {
   }
 }
 
-async function renameActive() {  if (!activeSession.value) return
+async function renameActive() {
+  const target = activeSession.value
+  if (!target) return
   let result: { value: string } | null = null
   try {
     result = await ElMessageBox.prompt(t('assistant.renamePrompt'), t('assistant.rename'), {
-      inputValue: activeSession.value.title,
+      inputValue: target.title,
       confirmButtonText: t('common.confirm'),
       cancelButtonText: t('common.cancel')
     })
@@ -1093,7 +1102,7 @@ async function renameActive() {  if (!activeSession.value) return
   if (!title) return
   renaming.value = true
   try {
-    const updated = await updateAssistantSession(activeSession.value.id, { title })
+    const updated = await updateAssistantSession(target.id, { title })
     const idx = sessions.value.findIndex((s) => s.id === updated.id)
     if (idx >= 0) sessions.value[idx] = updated
   } catch (err) {
@@ -1103,13 +1112,19 @@ async function renameActive() {  if (!activeSession.value) return
   }
 }
 
-async function restoreActive() {  if (!activeId.value) return
+async function restoreActive() {
+  const sessionId = activeId.value
+  if (!sessionId) return
   restoring.value = true
   try {
-    await updateAssistantSession(activeId.value, { status: 'active' })
-    sessions.value = sessions.value.filter((s) => s.id !== activeId.value)
+    await updateAssistantSession(sessionId, { status: 'active' })
+    sessions.value = sessions.value.filter((s) => s.id !== sessionId)
+    // 等待期间已切换会话时不改变当前选择
+    if (activeId.value !== sessionId) return
     activeId.value = sessions.value[0]?.id ?? ''
     messages.value = []
+    toolCalls.value = []
+    attachments.value = []
     if (activeId.value) await loadMessages()
   } catch (err) {
     showApiError(err, t('assistant.restoreFailed'))
