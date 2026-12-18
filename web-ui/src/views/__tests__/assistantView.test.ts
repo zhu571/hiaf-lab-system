@@ -4,7 +4,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import AssistantView from '@/views/AssistantView.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
-import type { AssistantMessage, AssistantRunResult, AssistantSession, AssistantToolCall } from '@/api/assistant'
+import type {
+  AssistantMessage,
+  AssistantRunResult,
+  AssistantSession,
+  AssistantStreamHandlers,
+  AssistantToolCall
+} from '@/api/assistant'
 
 vi.mock('@/api/assistant', () => ({
   listAssistantSessions: vi.fn(),
@@ -915,5 +921,186 @@ describe('AssistantView', () => {
 
     finish()
     await flushPromises()
+  })
+
+  it('流式增量在 result 返回前实时显示', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          finish = () => {
+            h.onResult({
+              run: {
+                id: 'run_01',
+                session_id: 'sess_01',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [makeMessage({ id: 'msg_02', role: 'assistant', content: '第一段第二段' })]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('长问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+
+    handlers.onRun?.('run_01')
+    handlers.onDelta?.('第一段')
+    await flushPromises()
+    expect(wrapper.text()).toContain('第一段')
+    expect(wrapper.text()).not.toContain('复制回答')
+    handlers.onDelta?.('第二段')
+    await flushPromises()
+    expect(wrapper.text()).toContain('第一段第二段')
+
+    finish()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('第一段第二段第一段')
+  })
+
+  it('生成中切换会话：增量与结果不串台，停止仍取消原会话并恢复未落库增量', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    const msgA = makeMessage({ id: 'msg_a', session_id: 'sess_a', content: 'A 的问题' })
+    const msgB = makeMessage({ id: 'msg_b', session_id: 'sess_b', content: 'B 的问题' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockImplementation(async (id) => ({
+      items: id === 'sess_a' ? [msgA] : [msgB]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(cancelAssistantRun).mockResolvedValue({ cancelled: true })
+    let handlers!: AssistantStreamHandlers
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          finish = () => {
+            h.onResult({
+              run: {
+                id: 'run_a',
+                session_id: 'sess_a',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [
+                msgA,
+                makeMessage({ id: 'msg_a2', session_id: 'sess_a', role: 'assistant', content: 'A 的最终回答' })
+              ]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('A 新问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    expect(startAssistantRunStream).toHaveBeenCalledWith('sess_a', 'A 新问题', expect.any(Object))
+    handlers.onRun?.('run_a')
+    handlers.onDelta?.('第一段')
+    await flushPromises()
+    expect(wrapper.text()).toContain('第一段')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('B 的问题')
+    expect(wrapper.text()).not.toContain('A 的问题')
+    expect(wrapper.text()).not.toContain('第一段')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('停止'))).toBeFalsy()
+
+    await textarea.setValue('B 的草稿')
+    handlers.onDelta?.('第二段')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('第二段')
+    expect((textarea.element as HTMLTextAreaElement).value).toBe('B 的草稿')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话A'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('A 的问题')
+    expect(wrapper.text()).toContain('第一段第二段')
+    const stopBtn = wrapper.findAll('button').find((b) => b.text().includes('停止'))
+    expect(stopBtn).toBeTruthy()
+    await stopBtn!.trigger('click')
+    await flushPromises()
+    expect(cancelAssistantRun).toHaveBeenCalledWith('sess_a', 'run_a')
+
+    finish()
+    await flushPromises()
+    expect(wrapper.text()).toContain('A 的最终回答')
+    expect(wrapper.text()).not.toContain('第一段第二段')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('停止'))).toBeFalsy()
+  })
+
+  it('快速切换会话时旧的消息响应不会覆盖当前会话', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    let resolveA!: (value: { items: AssistantMessage[] }) => void
+    vi.mocked(listAssistantMessages).mockImplementation((id) => {
+      if (id === 'sess_a') {
+        return new Promise((resolve) => {
+          resolveA = resolve
+        })
+      }
+      return Promise.resolve({ items: [makeMessage({ id: 'msg_b', session_id: 'sess_b', content: 'B 的消息' })] })
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('B 的消息')
+
+    resolveA({ items: [makeMessage({ id: 'msg_a', session_id: 'sess_a', content: 'A 的消息' })] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('B 的消息')
+    expect(wrapper.text()).not.toContain('A 的消息')
+    expect(wrapper.find('.assistant-messages-loading').exists()).toBe(false)
   })
 })
