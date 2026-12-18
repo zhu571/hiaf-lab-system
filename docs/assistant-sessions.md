@@ -399,6 +399,14 @@
     恢复等待期间切换不改变当前选择）；全量 `npx vitest run` 88 文件 / 551 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-CYEpSpIR.js（111 文件），生产部署 `934723c` 后
     `/health` 200、`lab-server` healthy，首页引用 index-CYEpSpIR.js。
+37. **管理端请求版本校验（#428，生产 `ce06b9f`）**：新增 `adminCallsSeq`/`adminCallsMoreSeq`，
+    `loadAdminCalls` 开始新查询时递增两者并复位 `loadingMoreCalls`/`hasMoreCalls`，旧筛选的首屏与
+    「加载更多」响应迟到即丢弃，旧分页的 finally 不会干扰新查询加载态；`loadMoreAdminCalls` 在首屏
+    加载中直接返回；`adminSessionSeq` 使管理员只读会话弹窗只采纳最后一次打开的详情；
+    `loadMoreSessions` 在会话列表刷新期间不触发。新增 3 个 vitest（筛选切换旧首屏不覆盖新结果、
+    旧加载更多不追加、管理员只读会话旧详情不覆盖新打开）；全量 `npx vitest run` 88 文件 / 554 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-x52CmJra.js（111 文件），
+    生产部署 `ce06b9f` 后 `/health` 200、`lab-server` healthy，首页引用 index-x52CmJra.js。
 
 ## 5. 回复链路
 
