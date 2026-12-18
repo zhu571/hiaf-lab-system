@@ -446,6 +446,14 @@
     全量 `npx vitest run` 88 文件 / 560 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-kCffIzgV.js（111 文件），生产部署 `0c9dfab` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-kCffIzgV.js。
+42. **消息区自动跟随滚动（#438，生产 `257a614`）**：新增 `isMessagesNearBottom()`（距底部 ≤48px）与
+    `scrollMessagesToBottom()`（`nextTick` 后 `scrollTop=scrollHeight`）。`loadMessages` 成功后定位到
+    最新消息底部；`sendMessage` 时用户主动发送贴底；`onDelta`/`onResult` 变更前记录 `stickToBottom`，
+    仅接近底部时继续跟随，用户上翻阅读历史后不被强制拉到底，回到底部后恢复。与「加载更早」锚点补偿
+    互不干扰。新增 2 个 vitest（进入会话自动贴底 640；底部跟随、上翻后 delta 保持 scrollTop=100、
+    回底后 result 高度增长继续到 900）；全量 `npx vitest run` 88 文件 / 562 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-C9D-dEK7.js（111 文件），生产部署 `257a614` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-C9D-dEK7.js。
 
 ## 5. 回复链路
 
