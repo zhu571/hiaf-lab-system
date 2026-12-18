@@ -101,6 +101,32 @@ func TestHTTPReplierReplyStreamCapturesUsage(t *testing.T) {
 	}
 }
 
+func TestHTTPReplierReplyStreamKeepsLatestProgressiveUsage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"delta\":\"你\"}\n\n")
+		fmt.Fprint(w, "event: usage\ndata: {\"input_tokens\":9,\"output_tokens\":1}\n\n")
+		fmt.Fprint(w, "data: {\"delta\":\"好\"}\n\n")
+		fmt.Fprint(w, "event: usage\ndata: {\"input_tokens\":9,\"output_tokens\":2}\n\n")
+		fmt.Fprint(w, "event: done\ndata: {}\n\n")
+	}))
+	defer srv.Close()
+
+	sink := &TokenUsage{}
+	ctx := WithUsageSink(context.Background(), sink)
+	r := &httpReplier{client: srv.Client(), url: srv.URL}
+	answer, err := r.ReplyStream(ctx, []Message{{Role: "user", Content: "hi"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer != "你好" {
+		t.Fatalf("answer = %q", answer)
+	}
+	if sink.InputTokens != 9 || sink.OutputTokens != 2 {
+		t.Fatalf("usage = %d/%d, want latest 9/2", sink.InputTokens, sink.OutputTokens)
+	}
+}
+
 func TestHTTPReplierReplyCapturesUsage(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

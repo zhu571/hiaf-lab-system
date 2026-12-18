@@ -74,6 +74,12 @@ class AssistantReplier:
         acc = _UsageAccumulator()
         for chunk in stream:
             acc.feed(chunk)
+            if usage is not None:
+                # 中途也回填「已结算轮次 + 当前轮累计快照」的用量，供 SSE 提前下发；
+                # 客户端取消后 Go 侧可据此把已消耗 token 记到 cancelled run 上。
+                snap = acc.current()
+                if snap.get("input_tokens") != usage.get("input_tokens") or snap.get("output_tokens") != usage.get("output_tokens"):
+                    usage.update(snap)
             text = _chunk_text(chunk)
             if not text:
                 continue
@@ -322,6 +328,16 @@ class _UsageAccumulator:
     def close(self):
         if not self._closed:
             self._flush()
+
+    def current(self):
+        """已结算轮次 + 当前轮尚未 flush 的累计快照（供流式期间提前上报；不含已 flush 的尾随重复快照）。"""
+        input_tokens, output_tokens = self.input_tokens, self.output_tokens
+        if not self._closed:
+            snap = self._snap or self._fallback
+            if snap is not None:
+                input_tokens += snap[0]
+                output_tokens += snap[1]
+        return {"input_tokens": input_tokens, "output_tokens": output_tokens}
 
     def result(self):
         return {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens}

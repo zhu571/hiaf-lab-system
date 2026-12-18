@@ -533,6 +533,11 @@ func (b blockingReplier) ReplyStream(ctx context.Context, _ []Message, onDelta f
 	if err := onDelta("部分回答"); err != nil {
 		return "", err
 	}
+	// 模拟 provider 已回传中途 usage 快照：取消后应把已消耗 token 记到 cancelled run。
+	if sink := usageSinkFromContext(ctx); sink != nil {
+		sink.InputTokens = 13
+		sink.OutputTokens = 7
+	}
 	if b.started != nil {
 		close(b.started)
 	}
@@ -583,6 +588,17 @@ func TestDBCancelRun(t *testing.T) {
 	msgs, err := svc.Messages(ctx, dbTestUserID, sess.ID)
 	if err != nil || len(msgs) != 2 || msgs[1].Content != "部分回答" {
 		t.Fatalf("persisted messages = %v, %v", msgs, err)
+	}
+	// 中途 usage 快照：取消后 run 与返回结果都应保留已消耗 token（不再恒为 0）。
+	if out.r.Run.InputTokens != 13 || out.r.Run.OutputTokens != 7 {
+		t.Fatalf("cancelled run tokens = %d/%d, want 13/7", out.r.Run.InputTokens, out.r.Run.OutputTokens)
+	}
+	var dbIn, dbOut int
+	if err := db.QueryRow(`SELECT input_tokens, output_tokens FROM assistant_runs WHERE id = $1::uuid`, runID).Scan(&dbIn, &dbOut); err != nil {
+		t.Fatalf("query cancelled run tokens: %v", err)
+	}
+	if dbIn != 13 || dbOut != 7 {
+		t.Fatalf("persisted cancelled run tokens = %d/%d, want 13/7", dbIn, dbOut)
 	}
 	// 已结束的 run 再次取消 → ErrInvalid。
 	if err := svc.CancelRun(ctx, dbTestUserID, "member", sess.ID, runID); !errors.Is(err, ErrInvalid) {

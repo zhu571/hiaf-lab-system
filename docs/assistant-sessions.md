@@ -225,8 +225,9 @@
      `messages` 保留 user + 部分 assistant 回答；
    - DB：`assistant_runs.status=cancelled`、`error=cancelled by user`，assistant 消息
      `content_json={"cancelled":true}`；重复取消 400；测试会话已归档；
-   - 已知：**中途取消的 run token 记 0**（流被中断，provider 的 usage 来不及回传）；
-     需要计费精确可在后续用 provider 侧账单核对。
+   - token：py-agent 流式期间提前下发 usage 累计快照后，取消时 Go 会用已收到的最新快照回填
+     cancelled run 的 input/output_tokens（`finishCancelledRun`）；若 provider 直到 finish_reason
+     才返回 usage 且在到达前取消，该轮 token 仍可能记 0，需要更精确时用 provider 侧账单核对。
 8. **自动摘要（#371，生产 `eb673a4`）**：容器 env 透传 `ASSISTANT_AUTO_SUMMARY=true`、
    `ASSISTANT_AUTO_SUMMARY_MESSAGES=24`；会话写入 24 条背景消息 + 1 次 run 后，约 5 秒内
    自动生成摘要并回填 `summary_upto`（当时 26 条消息），run 回复正常返回（1169/56 tokens）；
@@ -345,6 +346,10 @@ py-agent 侧 `tools/assistant.py`：
 - 流式请求带 `stream_options.include_usage`（放在 `metadata.extra_body`），`reply`（非流式）
   内部也走流式收集以拿到 usage；`_UsageAccumulator` 按轮取 usage 快照并累加
   （每轮 finish_reason 处取最后一次快照；仅尾块带 usage 的 provider 在尾块结算）；
+- 流式期间 `_UsageAccumulator.current()` 返回「已结算轮次 + 当前轮累计快照」，`reply_stream`
+  在收到 chunk 时把它写回 `usage` 字典，`serve.py` 在每个 `delta` 后若发现 usage 变化就提前下发
+  `event: usage`（最终变化快照只发一次）；Go 的 SSE 解析对多个 usage 事件取最新快照，
+  因此取消时 `finishCancelledRun` 能回填已消耗 token（不再必然为 0）；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
 - 四个工具的内部请求都带 `run_id`（由服务端上下文传给 py-agent，模型不能伪造），Go 端据此写审计行；
@@ -393,14 +398,16 @@ py-agent 侧 `tools/assistant.py`：
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、运行取消
-  （CancelRun 权限/部分回答保存/SSE result 而非 error）、自动摘要（阈值/无新消息不重复/
+  （CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
+  cancelled run 的 token、多个 usage 事件取最新快照）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token）、
   附件（白名单/大小/数量/列表不回显正文/上下文注入/不落消息/权限/归档拒绝）、管理员只读会话详情
   （含消息与附件元数据、附件正文被清空、未知会话 404）、Markdown 导出（会话元数据/摘要/附件文件名/
   角色分区，导出不含附件正文）、新会话自动命名（占位标题首条消息
   前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
-  工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。
+  工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
+  流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃、admin 展开行查看他人会话
