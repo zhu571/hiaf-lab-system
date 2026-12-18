@@ -2586,4 +2586,60 @@ describe('AssistantView', () => {
     const revokeBtnAfter = wrapper.findAll('button').find((b) => b.text().trim() === '撤销')!
     expect(revokeBtnAfter.classes()).not.toContain('is-loading')
   })
+
+  it('管理员批准工具调用后刷新健康度统计', async () => {
+    const pendingTool = makeAdminCall('tc_stats', 'propose_log_entry')
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    let approved = false
+    vi.mocked(listAssistantToolCalls).mockReset()
+    vi.mocked(listAssistantToolCalls).mockImplementation(async () => ({
+      items: [{ ...pendingTool, status: approved ? 'approved' : 'pending_approval' }]
+    }))
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(getAssistantStats).mockReset()
+    vi.mocked(getAssistantStats).mockImplementation(async () => ({
+      window_days: 7,
+      sessions: 1,
+      active_sessions: 1,
+      project_sessions: 0,
+      runs: 0,
+      failed_runs: 0,
+      avg_run_duration_ms: 0,
+      pending_tool_calls: approved ? 0 : 1,
+      approved_tool_calls: approved ? 1 : 0,
+      rejected_tool_calls: 0,
+      failed_tool_calls: 0,
+      expired_tool_calls: 0,
+      input_tokens: 0,
+      output_tokens: 0
+    }))
+    let resolveApprove!: (value: AssistantToolCall) => void
+    vi.mocked(approveAssistantToolCall).mockReset()
+    vi.mocked(approveAssistantToolCall).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveApprove = resolve
+        })
+    )
+    const wrapper = await mountView('admin')
+    expect(wrapper.text()).toContain('待审批 1')
+    expect(getAssistantStats).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button').find((b) => b.text().trim() === '批准')!.trigger('click')
+    await flushPromises()
+    approved = true
+    resolveApprove({ ...pendingTool, status: 'approved' })
+    await flushPromises()
+    expect(getAssistantStats).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('待审批 0')
+    expect(wrapper.text()).toContain('已批准')
+  })
 })
