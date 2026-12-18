@@ -353,6 +353,13 @@
    新增 vitest（点击按钮 → writeText 收到回答正文），全量 88 文件 / 541 用例、`vue-tsc --noEmit` 通过；
    生产静态 `index-B_0tTbU6.js`、容器内 AssistantView chunk 含 copyAnswer/「复制回答」、
    `lab-server` healthy、`/health` 200。
+31. **公开分享链接按 IP 限流（#416，生产 `4236ed9`）**：`assistant.Handler` 注入
+   `common.RateLimitStore(db,"assistant_share",120,time.Minute)`；`GET /shares/{token}` 取 token 前按
+   `ip:<RemoteAddr host>` 判定，超限 `429 rate_limited`。Handler 单测 deny → 429 且 subject=ip:10.0.0.9、
+   allow → 200。**生产实测**：同一来源连续 130 次请求 → 120 次 404 + 10 次 429，429 响应
+   `{"error":{"code":"rate_limited","message":"请求过于频繁，请稍后再试"}}`；`rate_limit_counters`
+   出现 `scope=assistant_share, subject=ip:172.18.0.1, count=130`（host 直连的 RemoteAddr）；
+   `lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
