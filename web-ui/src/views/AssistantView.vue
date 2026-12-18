@@ -980,11 +980,16 @@ async function loadProjects() {  try {
   }
 }
 
+let usageRequestSeq = 0
+
 async function loadUsage() {
+  const seq = ++usageRequestSeq
   try {
-    usage.value = await getAssistantUsage()
+    const res = await getAssistantUsage()
+    if (seq !== usageRequestSeq) return
+    usage.value = res
   } catch {
-    usage.value = null
+    if (seq === usageRequestSeq) usage.value = null
   }
 }
 
@@ -1106,6 +1111,9 @@ async function sendMessage() {
           // 占位回答已移除，草稿保持供用户重试/修改。
           void loadMessages()
         }
+        // run 创建即计入配额，失败尝试也计数；user 消息落库时还可能触发首条自动命名
+        void loadUsage()
+        void refreshSessionsAfterRun()
         showApiError(new Error(message), t('assistant.sendFailed'))
       }
     })
