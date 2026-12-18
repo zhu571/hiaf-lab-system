@@ -1707,4 +1707,69 @@ describe('AssistantView', () => {
     expect(wrapper.find('.assistant-share-link').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('tok_old')
   })
+
+  it('发送新消息后保留会话已加载的历史消息', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [
+        makeMessage({ id: 'msg_old_u', content: '旧问题' }),
+        makeMessage({ id: 'msg_old_a', role: 'assistant', content: '旧回答' })
+      ]
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          finish = () => {
+            h.onResult({
+              run: {
+                id: 'run_new',
+                session_id: 'sess_01',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:01:00+08:00'
+              },
+              messages: [
+                makeMessage({ id: 'msg_new_u', content: '新问题' }),
+                makeMessage({ id: 'msg_new_a', role: 'assistant', content: '新回答' })
+              ]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('旧回答')
+    await wrapper.find('textarea').setValue('新问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    handlers.onDelta?.('新')
+    await flushPromises()
+    expect(wrapper.text()).toContain('旧回答')
+    finish()
+    await flushPromises()
+
+    expect(wrapper.findAll('.assistant-message-content').map((n) => n.text())).toEqual([
+      '旧问题',
+      '旧回答',
+      '新问题',
+      '新回答'
+    ])
+  })
 })
