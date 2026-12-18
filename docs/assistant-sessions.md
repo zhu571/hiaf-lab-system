@@ -481,6 +481,20 @@
     隐藏、切到 B 不额外刷新 B 附件且 resolve 后恢复可关闭）；全量 `npx vitest run` 88 文件 / 566 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CFY9YpnN.js（111 文件），
     生产部署 `abf6e6e` 后 `/health` 200、`lab-server` healthy，首页引用 index-CFY9YpnN.js。
+46. **首屏自动贴底时序修复 + Playwright 消息分页 E2E（#446，生产 `4b7a28a`）**：新增
+    `web-ui/e2e/assistant-messages-pagination.spec.ts`（API 种 101 条消息，真实浏览器验证首屏 100 条
+    自动贴底、点击「加载更早消息」后 101 条且 scrollTop 按新增高度补偿）。首轮 `workflow_dispatch`
+    run 50286084585：22 passed / 1 failed —— 新用例发现 100 条已渲染但 scrollTop=0、距底 6578px；
+    根因是 `scrollMessagesToBottom` 只等一次 `nextTick`，`messages` 与 `loadingMessages` 同轮变化时
+    早于实际 DOM patch、`messagesBox` 为 null；改为等待两次 `nextTick`。同时修正 E2E 锚点断言：
+    先 `scrollIntoViewIfNeeded()`（Playwright 点击会自动滚动按钮）再记录 before；按
+    `playwright test --list` 实际数校正 AGENTS 为 19 spec / 23 用例（此前 23/18 比实际 22/18 多 1）。
+    修复后 dispatch run 50288743298 success：Playwright **23 passed (1.4m)**，新 spec ✓ 3.5s；PR/push CI
+    success；全量 `npx vitest run` 88 文件 / 566 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
+    通过；静态产物重建 index-Cf9pKRXs.js（111 文件）。生产部署 `4b7a28a` 后用本地真实 Chrome +
+    生产只读 API 复验：100 条时 scrollTop=6578（scrollHeight 6943/clientHeight 365，贴底），点击
+    「加载更早」后 scrollTop=37 = 0 + (6980-6943)、消息 101 条；`/health` 200、`lab-server` healthy，
+    首页引用 index-Cf9pKRXs.js。
 
 ## 5. 回复链路
 
