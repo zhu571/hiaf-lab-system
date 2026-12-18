@@ -86,6 +86,23 @@ function makeMessage(overrides: Partial<AssistantMessage> = {}): AssistantMessag
   }
 }
 
+function makeAdminCall(id: string, toolName: string, sessionId = 'sess_01'): AssistantToolCall {
+  return {
+    id,
+    run_id: `run_${id}`,
+    session_id: sessionId,
+    user_id: 'user_other',
+    seq: 1,
+    tool_name: toolName,
+    params: '{}',
+    status: 'pending_approval',
+    duration_ms: 1,
+    created_at: '2026-12-01T10:00:00+08:00'
+  }
+}
+
+type AdminSessionDetail = Awaited<ReturnType<typeof getAdminAssistantSession>>
+
 async function mountView(role = 'member') {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -1401,5 +1418,185 @@ describe('AssistantView', () => {
     expect(wrapper.find('.assistant-main-head strong').text()).toContain('归档B')
     expect(wrapper.text()).toContain('sess_b 的消息')
     expect(wrapper.text()).not.toContain('sess_a 的消息')
+  })
+
+  it('跨用户工具调用：筛选切换后先前发出的首屏响应不会覆盖新结果', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const initial = makeAdminCall('tc_initial', 'tool_initial')
+    const oldApproved = makeAdminCall('tc_approved', 'tool_approved_old')
+    const rejected = makeAdminCall('tc_rejected', 'tool_rejected_new')
+    let resolveApproved!: (value: { items: AssistantToolCall[] }) => void
+    let resolveRejected!: (value: { items: AssistantToolCall[] }) => void
+    vi.mocked(listAdminAssistantToolCalls).mockReset()
+    vi.mocked(listAdminAssistantToolCalls).mockImplementation((params = {}) => {
+      if (params.status === 'approved') {
+        return new Promise((resolve) => {
+          resolveApproved = resolve
+        })
+      }
+      if (params.status === 'rejected') {
+        return new Promise((resolve) => {
+          resolveRejected = resolve
+        })
+      }
+      return Promise.resolve({ items: [initial] })
+    })
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('tool_initial')
+    const statusSelect = wrapper.find('.assistant-calls-filters').findAllComponents({ name: 'ElSelect' })[0]
+    expect(statusSelect).toBeTruthy()
+    expect(statusSelect.props('modelValue')).toBe('')
+
+    statusSelect.vm.$emit('update:modelValue', 'approved')
+    statusSelect.vm.$emit('change', 'approved')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenLastCalledWith({
+      days: 7,
+      status: 'approved',
+      limit: 50,
+      offset: 0
+    })
+    statusSelect.vm.$emit('update:modelValue', 'rejected')
+    statusSelect.vm.$emit('change', 'rejected')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenLastCalledWith({
+      days: 7,
+      status: 'rejected',
+      limit: 50,
+      offset: 0
+    })
+
+    resolveRejected({ items: [rejected] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('tool_rejected_new')
+    expect(wrapper.text()).not.toContain('tool_approved_old')
+    resolveApproved({ items: [oldApproved] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('tool_rejected_new')
+    expect(wrapper.text()).not.toContain('tool_approved_old')
+  })
+
+  it('跨用户工具调用：切换筛选后旧的加载更多结果不再追加', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const firstPage = Array.from({ length: 50 }, (_, i) => makeAdminCall(`tc_${i}`, `tool_page_${i}`))
+    const oldMore = [makeAdminCall('tc_old_more', 'tool_old_more')]
+    const filtered = [makeAdminCall('tc_filtered', 'tool_filtered_new')]
+    let resolveMore!: (value: { items: AssistantToolCall[] }) => void
+    vi.mocked(listAdminAssistantToolCalls).mockReset()
+    vi.mocked(listAdminAssistantToolCalls).mockImplementation((params = {}) => {
+      if (params.status === 'failed') return Promise.resolve({ items: filtered })
+      if ((params.offset ?? 0) > 0) {
+        return new Promise((resolve) => {
+          resolveMore = resolve
+        })
+      }
+      return Promise.resolve({ items: firstPage })
+    })
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!.trigger('click')
+    await flushPromises()
+    const loadMore = wrapper.findAll('button').find((b) => b.text().includes('加载更多调用记录'))
+    expect(loadMore).toBeTruthy()
+    await loadMore!.trigger('click')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenLastCalledWith({
+      days: 7,
+      status: '',
+      limit: 50,
+      offset: 50
+    })
+
+    const statusSelect = wrapper.find('.assistant-calls-filters').findAllComponents({ name: 'ElSelect' })[0]
+    statusSelect.vm.$emit('update:modelValue', 'failed')
+    statusSelect.vm.$emit('change', 'failed')
+    await flushPromises()
+    expect(wrapper.text()).toContain('tool_filtered_new')
+
+    resolveMore({ items: oldMore })
+    await flushPromises()
+    expect(wrapper.text()).toContain('tool_filtered_new')
+    expect(wrapper.text()).not.toContain('tool_old_more')
+  })
+
+  it('管理员只读查看会话：后打开的会话详情不会被先前慢响应覆盖', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAdminAssistantToolCalls).mockReset()
+    vi.mocked(listAdminAssistantToolCalls).mockResolvedValue({
+      items: [
+        makeAdminCall('tc_admin_a', 'tool_admin_a', 'sess_admin_a'),
+        makeAdminCall('tc_admin_b', 'tool_admin_b', 'sess_admin_b')
+      ]
+    })
+    let resolveA!: (value: AdminSessionDetail) => void
+    let resolveB!: (value: AdminSessionDetail) => void
+    vi.mocked(getAdminAssistantSession).mockReset()
+    vi.mocked(getAdminAssistantSession).mockImplementation((id) => {
+      if (id === 'sess_admin_a') {
+        return new Promise((resolve) => {
+          resolveA = resolve
+        })
+      }
+      return new Promise((resolve) => {
+        resolveB = resolve
+      })
+    })
+    const detail = (id: string, title: string): AdminSessionDetail => ({
+      session: makeSession({ id, title, user_id: 'user_other' }),
+      messages: [makeMessage({ id: `msg_${id}`, session_id: id, content: `${title} 的内容` })],
+      attachments: []
+    })
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.el-table__expand-icon')).toHaveLength(2)
+    await wrapper.findAll('.el-table__expand-icon')[0].trigger('click')
+    await flushPromises()
+    await wrapper.findAll('.el-table__expand-icon')[1].trigger('click')
+    await flushPromises()
+    const viewButtons = wrapper.findAll('button').filter((b) => b.text().includes('查看会话内容'))
+    expect(viewButtons).toHaveLength(2)
+    await viewButtons[0].trigger('click')
+    await flushPromises()
+    expect(getAdminAssistantSession).toHaveBeenCalledWith('sess_admin_a')
+    await viewButtons[1].trigger('click')
+    await flushPromises()
+    expect(getAdminAssistantSession).toHaveBeenCalledWith('sess_admin_b')
+
+    resolveB(detail('sess_admin_b', '管理员查看B'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('管理员查看B 的内容')
+    resolveA(detail('sess_admin_a', '管理员查看A'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('管理员查看B 的内容')
+    expect(wrapper.text()).not.toContain('管理员查看A 的内容')
   })
 })

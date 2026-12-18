@@ -533,9 +533,17 @@ function openAdminCalls() {
   void loadAdminCalls()
 }
 
+let adminCallsSeq = 0
+let adminCallsMoreSeq = 0
+
 async function loadAdminCalls() {
   if (!isAdmin.value) return
+  const seq = ++adminCallsSeq
+  // 新一轮查询作废进行中的分页与加载态，避免旧筛选的结果/下一页追加到新列表
+  adminCallsMoreSeq++
+  loadingMoreCalls.value = false
   loadingCalls.value = true
+  hasMoreCalls.value = false
   try {
     const res = await listAdminAssistantToolCalls({
       days: callsDays.value,
@@ -543,20 +551,24 @@ async function loadAdminCalls() {
       limit: 50,
       offset: 0
     })
+    if (seq !== adminCallsSeq) return
     const items = res.items ?? []
     adminCalls.value = items
     hasMoreCalls.value = items.length === 50
   } catch (err) {
+    if (seq !== adminCallsSeq) return
     adminCalls.value = []
     hasMoreCalls.value = false
     showApiError(err, t('assistant.adminCallsFailed'))
   } finally {
-    loadingCalls.value = false
+    if (seq === adminCallsSeq) loadingCalls.value = false
   }
 }
 
 async function loadMoreAdminCalls() {
-  if (!isAdmin.value || loadingMoreCalls.value || !hasMoreCalls.value) return
+  if (!isAdmin.value || loadingCalls.value || loadingMoreCalls.value || !hasMoreCalls.value) return
+  const seq = adminCallsSeq
+  const moreSeq = ++adminCallsMoreSeq
   loadingMoreCalls.value = true
   try {
     const res = await listAdminAssistantToolCalls({
@@ -565,14 +577,16 @@ async function loadMoreAdminCalls() {
       limit: 50,
       offset: adminCalls.value.length
     })
+    if (seq !== adminCallsSeq || moreSeq !== adminCallsMoreSeq) return
     const items = res.items ?? []
     const known = new Set(adminCalls.value.map((c) => c.id))
     adminCalls.value = [...adminCalls.value, ...items.filter((c) => !known.has(c.id))]
     hasMoreCalls.value = items.length === 50
   } catch (err) {
+    if (seq !== adminCallsSeq || moreSeq !== adminCallsMoreSeq) return
     showApiError(err, t('assistant.adminCallsFailed'))
   } finally {
-    loadingMoreCalls.value = false
+    if (moreSeq === adminCallsMoreSeq) loadingMoreCalls.value = false
   }
 }
 
@@ -606,7 +620,7 @@ async function loadSessions() {
 }
 
 async function loadMoreSessions() {
-  if (loadingMoreSessions.value || !hasMoreSessions.value) return
+  if (loadingSessions.value || loadingMoreSessions.value || !hasMoreSessions.value) return
   const seq = sessionListSeq
   loadingMoreSessions.value = true
   try {
@@ -940,17 +954,23 @@ async function stopGeneration() {
 }
 
 // openAdminSession：管理员只读查看他人会话内容（服务端每次读取写审计；附件仅显示文件名）。
+let adminSessionSeq = 0
+
 async function openAdminSession(sessionId: string) {
+  const seq = ++adminSessionSeq
   adminSessionLoading.value = true
   adminSessionDialog.value = true
   adminSessionDetail.value = null
   try {
-    adminSessionDetail.value = await getAdminAssistantSession(sessionId)
+    const detail = await getAdminAssistantSession(sessionId)
+    if (seq !== adminSessionSeq) return
+    adminSessionDetail.value = detail
   } catch (err) {
+    if (seq !== adminSessionSeq) return
     adminSessionDialog.value = false
     showApiError(err, t('assistant.adminSessionLoadFailed'))
   } finally {
-    adminSessionLoading.value = false
+    if (seq === adminSessionSeq) adminSessionLoading.value = false
   }
 }
 
