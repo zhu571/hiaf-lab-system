@@ -14,7 +14,8 @@
 - py-agent 真实回复（无工具、无技能）
 - 项目成员 ACL
 - 每日 run 配额与用量查询
-- 搜索、重命名、归档/恢复、Markdown 导出
+- 搜索、重命名、归档/恢复、Markdown 导出（含会话 ID/创建与更新时间/状态/项目/摘要、
+  附件文件名列表〔不含附件正文〕，消息按「用户/助手」角色分区）
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
 - 流式回答可停止：SSE `event: run` 下发 run_id，`POST /sessions/{id}/runs/{runID}/cancel`
   由发起人或 maintainer/admin 取消；run 置 `cancelled`，已生成的部分回答保存
@@ -112,7 +113,7 @@
 | POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/run/delta/result/done/error`（`run` 下发 run_id） |
 | POST | `/sessions/{id}/runs/{runID}/cancel` | 取消正在运行的 run（发起人或 maintainer/admin；需 Idempotency-Key） |
 | POST | `/sessions/{id}/summary` | 生成并保存摘要 |
-| GET | `/sessions/{id}/export` | Markdown 附件 |
+| GET | `/sessions/{id}/export` | Markdown 附件（标题、会话元数据与摘要、附件文件名（不含正文）、用户/助手消息） |
 | GET | `/sessions/{id}/tool-calls` | 会话内工具调用（含待审批） |
 | GET | `/sessions/{id}/shares` | 分享链接列表（无 token 明文） |
 | POST | `/sessions/{id}/shares` | 创建只读分享（需 Idempotency-Key；token 明文只返回一次） |
@@ -385,7 +386,8 @@ py-agent 侧 `tools/assistant.py`：
   （CancelRun 权限/部分回答保存/SSE result 而非 error）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token）、
   附件（白名单/大小/数量/列表不回显正文/上下文注入/不落消息/权限/归档拒绝）、管理员只读会话详情
-  （含消息与附件元数据、附件正文被清空、未知会话 404）、新会话自动命名（占位标题首条消息
+  （含消息与附件元数据、附件正文被清空、未知会话 404）、Markdown 导出（会话元数据/摘要/附件文件名/
+  角色分区，导出不含附件正文）、新会话自动命名（占位标题首条消息
   前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）。

@@ -663,10 +663,43 @@ func (s *Service) Export(ctx context.Context, userID, id string) (string, error)
 	if err != nil {
 		return "", err
 	}
+	atts, err := s.repo.ListAttachmentsBySession(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	title := sess.Title
+	if title == "" {
+		title = defaultSessionTitle
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# %s\n\n", sess.Title)
+	fmt.Fprintf(&b, "# %s\n\n", title)
+	fmt.Fprintf(&b, "- 会话 ID：`%s`\n", sess.ID)
+	fmt.Fprintf(&b, "- 创建时间：%s\n", sess.CreatedAt.Format(time.RFC3339))
+	fmt.Fprintf(&b, "- 更新时间：%s\n", sess.UpdatedAt.Format(time.RFC3339))
+	fmt.Fprintf(&b, "- 状态：%s\n", sess.Status)
+	if sess.ProjectID != nil && *sess.ProjectID != "" {
+		fmt.Fprintf(&b, "- 项目：`%s`\n", *sess.ProjectID)
+	}
+	if strings.TrimSpace(sess.Summary) != "" {
+		fmt.Fprintf(&b, "- 摘要：%s\n", strings.TrimSpace(sess.Summary))
+	}
+	if len(atts) > 0 {
+		names := make([]string, 0, len(atts))
+		for _, a := range atts {
+			names = append(names, a.Filename)
+		}
+		fmt.Fprintf(&b, "- 附件（仅文件名，不含正文）：%s\n", strings.Join(names, "、"))
+	}
+	b.WriteString("\n")
 	for _, m := range msgs {
-		fmt.Fprintf(&b, "## %s\n\n%s\n\n", m.Role, m.Content)
+		role := m.Role
+		switch m.Role {
+		case "user":
+			role = "用户"
+		case "assistant":
+			role = "助手"
+		}
+		fmt.Fprintf(&b, "## %s\n\n%s\n\n", role, m.Content)
 	}
 	return b.String(), nil
 }

@@ -668,6 +668,46 @@ func TestDBShareLifecycle(t *testing.T) {
 	}
 }
 
+func TestDBExportMetadataAndAttachments(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeReplier{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "导出验收"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "导出问题"); err != nil {
+		t.Fatalf("StartRun: %v", err)
+	}
+	if _, err := svc.CreateAttachment(ctx, dbTestUserID, sess.ID, CreateAttachmentRequest{
+		Filename: "notes.txt", Content: "SECRET_EXPORT_BODY_XYZ"}); err != nil {
+		t.Fatalf("CreateAttachment: %v", err)
+	}
+	md, err := svc.Export(ctx, dbTestUserID, sess.ID)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	for _, want := range []string{
+		"# 导出验收",
+		"- 会话 ID：`" + sess.ID + "`",
+		"- 状态：active",
+		"- 附件（仅文件名，不含正文）：notes.txt",
+		"## 用户",
+		"导出问题",
+		"## 助手",
+		"fake answer",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("export markdown missing %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "SECRET_EXPORT_BODY_XYZ") {
+		t.Fatalf("export markdown leaked attachment content:\n%s", md)
+	}
+}
+
 func TestDBAdminSessionDetail(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))
