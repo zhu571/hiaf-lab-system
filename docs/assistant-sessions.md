@@ -565,7 +565,10 @@ py-agent 侧 `tools/assistant.py`：
   打开弹窗时先清空上一会话的列表；`createShare`/`revokeShare` 捕获发起时的 `sessionId`，
   等待期间切到其它会话后旧响应不再写入当前弹窗（不显示旧会话的链接 URL、不触发错误的列表刷新）。
 - 输入区「附件」按钮：选择本地文本文件（≤100KB，最多 5 个）上传为会话参考资料，显示文件名标签
-  可逐个删除；归档会话禁用上传。
+  可逐个删除；归档会话禁用上传。上传绑定发起会话 `uploadingAttachmentSessionId`：仅该会话显示
+  loading/其它会话禁用上传，上传期间忽略重复文件选择事件，结束后仅在原会话 `loadAttachments()`；
+  删除绑定发起时 sessionId + `deletingAttachmentId`：进行中所有标签隐藏关闭按钮（防重复删除），
+  等待期间切走不刷新新会话附件列表，返回原会话重新加载。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
   生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
   `result.messages` 只包含本轮新增的用户/助手消息：前端先移除 `__streaming__` 占位，再按 id 合并
@@ -638,6 +641,8 @@ py-agent 侧 `tools/assistant.py`：
   进入会话加载消息后自动定位到最新消息底部、流式增量仅在接近底部时跟随滚动且上翻后不强制拉到底、
   批准工具调用期间按钮禁用且重复点击/拒绝不会重复请求、成功后刷新为已批准、
   拒绝等待期间切换会话不刷新新会话工具列表且返回原会话可见已拒绝状态、
+  附件上传期间忽略重复选择且 loading 仅显示在上传会话、删除期间锁定关闭按钮且切换会话后不刷新
+  新会话附件列表、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

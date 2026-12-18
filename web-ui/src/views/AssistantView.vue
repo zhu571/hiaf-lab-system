@@ -195,8 +195,8 @@
           <div class="assistant-attachments">
             <el-button
               size="small"
-              :loading="uploadingAttachment"
-              :disabled="activeSession.status === 'archived' || attachments.length >= attachmentMaxCount"
+              :loading="uploadingAttachmentCurrent"
+              :disabled="activeSession.status === 'archived' || attachments.length >= attachmentMaxCount || uploadingAttachment || !!deletingAttachmentId"
               :title="t('assistant.attachmentTip')"
               @click="pickAttachment"
             >
@@ -214,7 +214,7 @@
               v-for="att in attachments"
               :key="att.id"
               size="small"
-              closable
+              :closable="!deletingAttachmentId && !uploadingAttachment"
               :title="att.filename"
               @close="removeAttachment(att)"
             >
@@ -493,6 +493,8 @@ const shareDays = ref(7)
 const createdShareUrl = ref('')
 const attachments = ref<AssistantAttachment[]>([])
 const uploadingAttachment = ref(false)
+const uploadingAttachmentSessionId = ref('')
+const deletingAttachmentId = ref('')
 const attachmentInput = ref<HTMLInputElement | null>(null)
 const messagesBox = ref<HTMLElement | null>(null)
 // 当前进行中的流式占位回答；独立于 messages，切换会话后回来仍能恢复未落库的增量
@@ -512,6 +514,10 @@ async function scrollMessagesToBottom() {
 }
 
 const activeSession = computed(() => sessions.value.find((s) => s.id === activeId.value))
+// 上传中仅发起会话的「附件」按钮显示 loading；其它会话只是暂时禁用上传
+const uploadingAttachmentCurrent = computed(
+  () => uploadingAttachment.value && uploadingAttachmentSessionId.value === activeId.value
+)
 // 仅当流式运行属于当前查看的会话时，停止按钮/发送 loading 才归属于该会话
 const sendingCurrent = computed(() => sending.value && streamingSessionId.value === activeId.value)
 const quotaExhausted = computed(() => {
@@ -800,6 +806,7 @@ async function loadAttachments() {
 }
 
 function pickAttachment() {
+  if (uploadingAttachment.value || deletingAttachmentId.value) return
   attachmentInput.value?.click()
 }
 
@@ -807,6 +814,7 @@ async function onAttachmentFile(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files ?? [])
   input.value = ''
+  if (uploadingAttachment.value) return
   const sessionId = activeId.value
   if (!files.length || !sessionId) return
 
@@ -825,6 +833,7 @@ async function onAttachmentFile(event: Event) {
   if (!toUpload.length) return
 
   uploadingAttachment.value = true
+  uploadingAttachmentSessionId.value = sessionId
   try {
     for (const file of toUpload) {
       try {
@@ -837,16 +846,22 @@ async function onAttachmentFile(event: Event) {
     if (activeId.value === sessionId) await loadAttachments()
   } finally {
     uploadingAttachment.value = false
+    uploadingAttachmentSessionId.value = ''
   }
 }
 
 async function removeAttachment(att: AssistantAttachment) {
-  if (!activeId.value) return
+  const sessionId = activeId.value
+  if (!sessionId || deletingAttachmentId.value) return
+  deletingAttachmentId.value = att.id
   try {
-    await deleteAssistantAttachment(activeId.value, att.id)
-    await loadAttachments()
+    await deleteAssistantAttachment(sessionId, att.id)
+    // 等待期间已切到其它会话时，不刷新新会话的附件列表；原会话下次进入时会重新加载
+    if (activeId.value === sessionId) await loadAttachments()
   } catch (err) {
     showApiError(err, t('assistant.attachmentDeleteFailed'))
+  } finally {
+    deletingAttachmentId.value = ''
   }
 }
 
