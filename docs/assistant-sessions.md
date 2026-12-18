@@ -19,6 +19,10 @@
   已加载条数分段重拉（单次 limit ≤100），保留已展开的多页；新一轮列表查询开始后丢弃更早的
   列表/加载更多响应；可见性按「可见会话」计数
   （仓库分批扫描后在 Service 过滤不可读项目会话，再按 offset/limit 切片，不可见项目会话不占名额）
+- 消息列表分页：`GET /sessions/{id}/messages?limit=&before=`；不传 `limit` 保持旧行为返回全部；
+  传 `limit` 返回最新 N 条（默认 100，上限 200），`before=<message_id>` 取该条之前更早的 N 条；
+  `items` 按时间正序（旧→新），`has_more` 表示更早仍有消息；`before` 非法 UUID 返回 400。
+  前端首屏取最近 100 条，顶部「加载更早消息」按最早消息 id 游标向前取一页去重合并。
 - 搜索、重命名、归档/恢复、Markdown 导出（含会话 ID/创建与更新时间/状态/项目/摘要、
   附件文件名列表〔不含附件正文〕，消息按「用户/助手」角色分区）
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
@@ -115,7 +119,7 @@
 | GET | `/sessions/{id}` | 详情 |
 | PATCH | `/sessions/{id}` | 改标题/状态（仅创建者） |
 | DELETE | `/sessions/{id}` | 归档（仅创建者） |
-| GET | `/sessions/{id}/messages` | 消息列表 |
+| GET | `/sessions/{id}/messages` | 消息列表；`limit`/`before` 游标分页，返回 `{items,has_more}`（不传 `limit` 兼容返回全部） |
 | POST | `/sessions/{id}/messages` | 只追加 user 消息（兼容旧前端） |
 | POST | `/sessions/{id}/runs` | 提问并生成回复；返回 run + 本次消息 |
 | POST | `/sessions/{id}/runs/stream` | 同上，SSE：`start/run/delta/result/done/error`（`run` 下发 run_id） |
@@ -496,6 +500,9 @@ py-agent 侧 `tools/assistant.py`：
 - 会话列表支持搜索、显示已归档、共享/归档标记。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
+- 长会话消息分页：首屏 `listAssistantMessages(id, {limit:100})`；`has_more` 时消息区顶部显示
+  「加载更早消息」，以当前最早消息 id 为 `before` 取更早一页并去重拼到列表头部；切换会话或
+  发送/result 到达后，旧的分页响应由 `messageRequestSeq` 判为过期并丢弃，`has_more` 随分页结果更新。
 - 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
   流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
@@ -549,7 +556,9 @@ py-agent 侧 `tools/assistant.py`：
   前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）、会话列表分页（offset 分页、
   越界返回空、负数 offset 按 0、List 兼容 offset 0；不可读项目会话在分页前过滤、不占名额）、
   admin 工具调用分页（AllToolCallsPage offset 分页、limit=1 offset 0/1 两行不同、越界为空、
-  负数 offset 按 0）。
+  负数 offset 按 0）、消息分页（不传 limit 旧行为返回全部；limit 取最新 N 条按时间正序；
+  before 游标向前翻页、has_more、缺省 limit 100、上限 200、非法 before 报错、越权拒绝；
+  Handler 非法 limit 400）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。
@@ -570,6 +579,8 @@ py-agent 侧 `tools/assistant.py`：
   新结果、旧加载更多结果不追加、管理员只读会话后打开的详情不被先前慢响应覆盖、
   分享弹窗切换会话后旧分享列表响应不覆盖当前列表、旧会话创建链接响应不显示到当前弹窗、
   发送新消息后保留已加载的历史消息并合并本轮结果（移除流式占位、不重复）、
+  长会话首屏取最近 100 条并显示「加载更早消息」、点击按 before 游标向前合并且按钮随 has_more 消失、
+  切换会话后旧会话的加载更早响应不拼进当前会话、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

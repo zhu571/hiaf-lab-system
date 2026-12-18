@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/zhu571/hiaf-lab-system/go-server/auth"
 )
 
@@ -89,6 +90,10 @@ const (
 	maxHistoryMessages = 12
 	// maxSummaryInjected 限制注入的会话摘要长度（字符），避免挤占上下文。
 	maxSummaryInjected = 2000
+	// defaultMessagePageSize / maxMessagePageSize 控制 GET messages 分页大小（limit 缺省仅在使用
+	// before/limit 时生效；不传 limit 的旧调用仍返回全部消息）。
+	defaultMessagePageSize = 100
+	maxMessagePageSize     = 200
 )
 
 type Service struct {
@@ -346,6 +351,39 @@ func (s *Service) Messages(ctx context.Context, userID, id string) ([]Message, e
 		return nil, err
 	}
 	return s.repo.ListMessagesBySession(ctx, id)
+}
+
+// MessagesPage 是带分页的消息列表：limit<=0 且未传 before 时保持旧行为返回全部消息；
+// 传 limit 后返回最新 limit 条（beforeID 非空则返回该条之前更早的 limit 条），items 按时间正序。
+func (s *Service) MessagesPage(ctx context.Context, userID, id string, limit int, beforeID string) (MessagePage, error) {
+	if _, err := s.Get(ctx, userID, id); err != nil {
+		return MessagePage{}, err
+	}
+	beforeID = strings.TrimSpace(beforeID)
+	if beforeID != "" && uuid.Validate(beforeID) != nil {
+		return MessagePage{}, ErrInvalid
+	}
+	if limit <= 0 {
+		if beforeID == "" {
+			items, err := s.repo.ListMessagesBySession(ctx, id)
+			if err != nil {
+				return MessagePage{}, err
+			}
+			if items == nil {
+				items = []Message{}
+			}
+			return MessagePage{Items: items}, nil
+		}
+		limit = defaultMessagePageSize
+	}
+	if limit > maxMessagePageSize {
+		limit = maxMessagePageSize
+	}
+	items, hasMore, err := s.repo.ListMessagesPage(ctx, id, limit, beforeID)
+	if err != nil {
+		return MessagePage{}, err
+	}
+	return MessagePage{Items: items, HasMore: hasMore}, nil
 }
 
 func (s *Service) Usage(ctx context.Context, userID string) (Usage, error) {

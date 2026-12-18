@@ -151,6 +151,57 @@ func (r *Repository) ListMessagesBySession(ctx context.Context, sessionID string
 	return out, rows.Err()
 }
 
+// ListMessagesPage 返回 beforeID 之前（不含该条）的最新 limit 条消息，按时间正序；
+// hasMore 表示更早还有消息。beforeID 为空时从最新一条开始取。多取一条用于判断 hasMore。
+func (r *Repository) ListMessagesPage(ctx context.Context, sessionID string, limit int, beforeID string) ([]Message, bool, error) {
+	if limit <= 0 {
+		return []Message{}, false, nil
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, session_id, run_id, user_id, role, content, content_json, created_at
+		 FROM assistant_messages
+		 WHERE session_id = $1::uuid
+		   AND ($2::uuid IS NULL OR (created_at, id) < (
+		         SELECT created_at, id FROM assistant_messages
+		         WHERE session_id = $1::uuid AND id = $2::uuid))
+		 ORDER BY created_at DESC, id DESC
+		 LIMIT $3`, sessionID, nullableUUID(beforeID), limit+1)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	out := make([]Message, 0, limit+1)
+	for rows.Next() {
+		var m Message
+		var raw []byte
+		if err := rows.Scan(&m.ID, &m.SessionID, &m.RunID, &m.UserID, &m.Role, &m.Content, &raw, &m.CreatedAt); err != nil {
+			return nil, false, err
+		}
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &m.ContentJSON)
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	hasMore := len(out) > limit
+	if hasMore {
+		out = out[:limit]
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out, hasMore, nil
+}
+
+func nullableUUID(value string) any {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	return value
+}
+
 func (r *Repository) CreateRun(ctx context.Context, run *Run) error {
 	return r.db.QueryRowContext(ctx,
 		`INSERT INTO assistant_runs (session_id, user_id, status, model, prompt_version)
