@@ -533,6 +533,14 @@
     workflow_dispatch run 50301539237 success：Playwright **24 passed (1.4m)**（原分页用例 3.1s、新用例
     5.4s）；pull_request CI 50301532609 / push CI 50301505716 success。仅测试/文档改动，未重新部署，
     生产仍为 `caf9318`（index-CwITacEK.js）。
+52. **分享创建/撤销 loading 隔离 + 防重复撤销（#458，生产 `d671e3d`）**：新增 `creatingShareSessionId` /
+    `creatingShareCurrent`，创建按钮 loading 只属发起会话、其它会话按钮 disabled 且不误 loading；
+    `createShare` finally 清 id。新增 `revokingShareId`：撤销请求期间所有撤销按钮 disabled、仅被点项
+    loading，入口加 busy guard 防重复请求。新增 2 个 vitest（A 创建 pending 时 A loading、切 B 重开
+    弹窗后 B 不 loading/disabled 且点击不重复调用、A 旧响应 resolve 后不显示链接；撤销 pending 时
+    loading/disabled、重复点击不重复调用、resolve 后清除）；全量 `npx vitest run` 88 文件 / 572 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-DjQES7I8.js（111 文件），
+    生产部署 `d671e3d` 后 `/health` 200、`lab-server` healthy，首页引用 index-DjQES7I8.js。
 
 ## 5. 回复链路
 
