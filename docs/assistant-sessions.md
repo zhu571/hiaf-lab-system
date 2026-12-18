@@ -541,6 +541,13 @@
     loading/disabled、重复点击不重复调用、resolve 后清除）；全量 `npx vitest run` 88 文件 / 572 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-DjQES7I8.js（111 文件），
     生产部署 `d671e3d` 后 `/health` 200、`lab-server` healthy，首页引用 index-DjQES7I8.js。
+53. **失败 run 后刷新用量与自动标题（#460，生产 `4d43b81`）**：`onError` 总是调用 `loadUsage()` 与
+    `refreshSessionsAfterRun()`（失败尝试也计入每日配额，user 消息落库可能触发首条自动命名）；
+    `loadUsage` 新增 `usageRequestSeq` 只采纳最新响应。扩展 SSE error vitest：错误后 runs=1 →
+    界面「今日用量 1/100」、`getAssistantUsage` 调用 2 次、侧栏显示自动命名后的「这次的问题」、
+    会话列表重新拉取 ≥2 次；全量 `npx vitest run` 88 文件 / 572 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-DifzqbDF.js（111 文件），生产部署 `4d43b81` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-DifzqbDF.js。
 
 ## 5. 回复链路
 
