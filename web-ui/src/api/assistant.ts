@@ -83,7 +83,7 @@ export type AssistantStats = {
   output_tokens: number
 }
 
-export function listAssistantSessions(params: { status?: string; limit?: number; q?: string } = {}) {
+export function listAssistantSessions(params: { status?: string; limit?: number; q?: string; offset?: number } = {}) {
   return request<{ items: AssistantSession[] }>({ url: '/assistant/sessions', params })
 }
 

@@ -14,6 +14,8 @@
 - py-agent 真实回复（无工具、无技能）
 - 项目成员 ACL
 - 每日 run 配额与用量查询
+- 会话列表分页：`GET /sessions?limit=&offset=`（limit ≤100 默认 50）；前端每页 50 条，满页时显示
+  「加载更多会话」按 offset 追加并去重；搜索/切换归档筛选时回到第一页
 - 搜索、重命名、归档/恢复、Markdown 导出（含会话 ID/创建与更新时间/状态/项目/摘要、
   附件文件名列表〔不含附件正文〕，消息按「用户/助手」角色分区）
 - SSE 进度流与 token 级流式（py-agent `stream=True`）
@@ -103,7 +105,7 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/usage` | 当日用量与上限 |
-| GET | `/sessions?status=&q=&limit=` | 可见会话（私有 + 项目共享） |
+| GET | `/sessions?status=&q=&limit=&offset=` | 可见会话（私有 + 项目共享；limit ≤100 默认 50，offset 分页） |
 | POST | `/sessions` | 新建；`project_id` 为空=私有 |
 | GET | `/sessions/{id}` | 详情 |
 | PATCH | `/sessions/{id}` | 改标题/状态（仅创建者） |
@@ -418,7 +420,8 @@ py-agent 侧 `tools/assistant.py`：
   附件（白名单/大小/数量/列表不回显正文/上下文注入/不落消息/权限/归档拒绝）、管理员只读会话详情
   （含消息与附件元数据、附件正文被清空、未知会话 404）、Markdown 导出（会话元数据/摘要/附件文件名/
   角色分区，导出不含附件正文）、新会话自动命名（占位标题首条消息
-  前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）。
+  前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）、会话列表分页（offset 分页、
+  越界返回空、负数 offset 按 0、List 兼容 offset 0）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。
@@ -426,7 +429,8 @@ py-agent 侧 `tools/assistant.py`：
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   多选上传跳过非法文件、剩余额度不足只传前面文件、
   空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃、admin 展开行查看他人会话
-  只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示））、
+  只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示）、
+  会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
