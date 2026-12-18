@@ -426,6 +426,18 @@
     全量 `npx vitest run` 88 文件 / 557 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-CavcBzpE.js（111 文件），生产部署 `e6fdab8` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-CavcBzpE.js。
+40. **长会话消息游标分页（#434，生产 `5aef3e7`）**：`GET /sessions/{id}/messages?limit=&before=`；
+    新增 `MessagePage{items,has_more}`，`Repository.ListMessagesPage` 按 `(created_at,id)` 游标向前取
+    `limit+1` 条后截取、再反转成时间正序；`Service.MessagesPage` 沿用会话 ACL、校验 `before` 为 UUID、
+    缺省 100 / 上限 200、不传 `limit` 保持返回全部；Handler 对非正整数 limit 返回 400。前端
+    `listAssistantMessages(id,{limit,before})`；首屏 `limit=100`，`has_more` 时顶部显示「加载更早消息」，
+    以最早消息 id 取一页去重后前置合并，`messageRequestSeq` 作废过期分页响应。Go：DB 游标分页用例
+    （最新 2→更早 2→最早 1→空页、默认 100、legacy 全量、越权、非法 before）与 Handler 用例通过，
+    `go test ./assistant` 全绿；前端新增 2 个 vitest，全量 88 文件 / 559 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物 index-w_eXv2nl.js（111 文件）。生产实测会话
+    `2d12441e…`（26 条消息）：`limit=5` 逐页 before 共 6 页 26 条无重复、末页 `has_more=false`，
+    按页前置合并后顺序与旧全量一致；`limit=abc` 与非法 before 均 400；`/health` 200、`lab-server` healthy，
+    首页引用 index-w_eXv2nl.js。
 
 ## 5. 回复链路
 
