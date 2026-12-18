@@ -73,12 +73,21 @@
    - 助手内部工具 `POST /api/v1/assistant/tools/my-todos`（admin、2026-12-17）→ `items=0`；
    - `assistant` 的“今日待办”问答不再列出那 60 条伪造 AI 任务。
 
-## 6. 后续观察（需时间验证，上线次日补齐）
+## 6. 上线后生产观察（2026-12-18 10:10 CST 核对，已通过）
 
-- **2026-12-17 23:00** `todos.generate`：若当天仍没有新的非空日报，`created` 应只来自 issue 规则项
-  （当前无在途 issue 待办则为 0），不再出现 `daily_llm`；若当天有人写了非空日报，则正常生成 ≤4 条当日 AI 建议。
-- **2026-12-18 08:30** `todos.rollover`：detail 应带 `rolled/expired`；前一日未处理的 `pending daily_llm`
-  应变为 `cancelled` 留在前一日，今日待办不再被 AI 建议塞满（人工/issue 待办照常顺延）。
+- **2026-12-17 23:00 `todos.generate`**：`{"date":"2026-12-18","users":4,"created":0,"succeeded":4}`
+  — 当日仍没有新的非空日报（`daily_reports` 自 2026-12-15 起无行），LLM 延续未调用，也没有产生
+  `daily_llm` 或 issue 待办；修复前每天该时刻会新增 2–4 条 `daily_llm`。
+- **2026-12-18 08:30 `todos.rollover`**：`{"date":"2026-12-18","count":0,"rolled":0,"expired":0}`
+  — 新口径字段 `rolled/expired` 已出现在生产审计；因前一日没有未处理的 `daily_llm pending`，
+  本次两条分支均为 0（`expired>0` 的过期分支由 `TestRunRolloverExpiresAIPendingButKeepsUserDeferred`
+  与真实 PG 的 `TestRepositoryRolloverAndIssueSync` 覆盖，生产实数据待下次出现未处理 AI 建议时观察）。
+- 当前 `todos`：`created_for >= 2026-12-16` 仅 2026-12-17 的 60 条 `daily_llm`（全部 `cancelled`）；
+  `daily_llm` 全表 60 条 `cancelled`、0 条 `pending/deferred`；2026-12-18 无任何待办行。
+- 结论：AI 每日建议已停止从陈旧日报持续生成与顺延，今日待办不再被 AI 建议塞满。若有人写出当日非空日报，
+  今晚 23:00 会按新口径正常生成 ≤4 条当日有效的 AI 建议。
+- 仍需下次观察：某条 `daily_llm` 在次日 08:30 仍 `pending` → `cancelled` 且 `expired>0` 的真实数据路径；
+  以及有当日日报时的正常生成路径（真实 LLM）。
 - 若发现某用户确实需要长期保留某条 AI 建议：可由用户在当日直接「推迟」（多保留一天）或手工新建待办；
   需要长期跟踪的应转为人工/issue 待办。
 
