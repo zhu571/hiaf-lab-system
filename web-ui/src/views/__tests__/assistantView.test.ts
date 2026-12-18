@@ -396,7 +396,7 @@ describe('AssistantView', () => {
     expect(btn).toBeTruthy()
     await btn!.trigger('click')
     await flushPromises()
-    expect(listAdminAssistantToolCalls).toHaveBeenCalledWith({ days: 7, status: '', limit: 50 })
+    expect(listAdminAssistantToolCalls).toHaveBeenCalledWith({ days: 7, status: '', limit: 50, offset: 0 })
     expect(adminWrapper.text()).toContain('跨用户提议内容')
     expect(adminWrapper.text()).toContain('propose_log_entry')
     const expandIcon = adminWrapper.find('.el-table__expand-icon')
@@ -755,5 +755,70 @@ describe('AssistantView', () => {
     expect(wrapper.findAll('.assistant-session')).toHaveLength(51)
     expect(wrapper.text()).toContain('会话-50')
     expect(wrapper.findAll('button').some((b) => b.text().includes('加载更多会话'))).toBe(false)
+  })
+
+  it('admin 工具调用分页：满 50 条显示加载更多，点击按 offset=50 追加', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(getAssistantStats).mockResolvedValue({
+      window_days: 7,
+      sessions: 0,
+      active_sessions: 0,
+      project_sessions: 0,
+      runs: 0,
+      failed_runs: 0,
+      avg_run_duration_ms: 0,
+      pending_tool_calls: 0,
+      approved_tool_calls: 0,
+      rejected_tool_calls: 0,
+      failed_tool_calls: 0,
+      expired_tool_calls: 0,
+      input_tokens: 0,
+      output_tokens: 0
+    })
+    const makeCall = (i: number) => ({
+      id: `tc_${i}`,
+      run_id: 'run_1',
+      session_id: 'sess_01',
+      user_id: 'user_01',
+      seq: i,
+      tool_name: `tool_${i}`,
+      params: '{}',
+      result_digest: '',
+      audit_request_id: '',
+      status: 'approved',
+      duration_ms: 1,
+      created_at: '2026-12-01T10:00:00+08:00'
+    })
+    const first = Array.from({ length: 50 }, (_, i) => makeCall(i))
+    const more = [makeCall(50)]
+    vi.mocked(listAdminAssistantToolCalls)
+      .mockResolvedValueOnce({ items: first })
+      .mockResolvedValueOnce({ items: more })
+    const wrapper = await mountView('admin')
+    const openBtn = wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!
+    await openBtn.trigger('click')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenCalledWith({ days: 7, status: '', limit: 50, offset: 0 })
+    const loadMore = wrapper.findAll('button').find((b) => b.text().includes('加载更多调用记录'))
+    expect(loadMore).toBeTruthy()
+    await loadMore!.trigger('click')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenLastCalledWith({
+      days: 7,
+      status: '',
+      limit: 50,
+      offset: 50
+    })
+    expect(wrapper.text()).toContain('tool_50')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更多调用记录'))).toBe(false)
   })
 })

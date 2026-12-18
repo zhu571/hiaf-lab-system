@@ -276,6 +276,16 @@
           <template #default="{ row }"><span :title="row.params">{{ toolCallSummary(row) }}</span></template>
         </el-table-column>
       </el-table>
+      <el-button
+        v-if="hasMoreCalls"
+        class="assistant-load-more"
+        size="small"
+        text
+        :loading="loadingMoreCalls"
+        @click="loadMoreAdminCalls"
+      >
+        {{ t('assistant.loadMoreCalls') }}
+      </el-button>
     </el-dialog>
     <el-dialog v-model="shareDialog" :title="t('assistant.shareTitle')" width="620px">
       <div class="assistant-share-create">
@@ -407,6 +417,8 @@ const callsStatus = ref('')
 const callsDays = ref(7)
 const loadingCalls = ref(false)
 const adminCalls = ref<AssistantToolCall[]>([])
+const hasMoreCalls = ref(false)
+const loadingMoreCalls = ref(false)
 const hasMoreSessions = ref(false)
 const loadingMoreSessions = ref(false)
 const adminSessionDialog = ref(false)
@@ -507,14 +519,39 @@ async function loadAdminCalls() {
     const res = await listAdminAssistantToolCalls({
       days: callsDays.value,
       status: callsStatus.value,
-      limit: 50
+      limit: 50,
+      offset: 0
     })
-    adminCalls.value = res.items ?? []
+    const items = res.items ?? []
+    adminCalls.value = items
+    hasMoreCalls.value = items.length === 50
   } catch (err) {
     adminCalls.value = []
+    hasMoreCalls.value = false
     showApiError(err, t('assistant.adminCallsFailed'))
   } finally {
     loadingCalls.value = false
+  }
+}
+
+async function loadMoreAdminCalls() {
+  if (!isAdmin.value || loadingMoreCalls.value || !hasMoreCalls.value) return
+  loadingMoreCalls.value = true
+  try {
+    const res = await listAdminAssistantToolCalls({
+      days: callsDays.value,
+      status: callsStatus.value,
+      limit: 50,
+      offset: adminCalls.value.length
+    })
+    const items = res.items ?? []
+    const known = new Set(adminCalls.value.map((c) => c.id))
+    adminCalls.value = [...adminCalls.value, ...items.filter((c) => !known.has(c.id))]
+    hasMoreCalls.value = items.length === 50
+  } catch (err) {
+    showApiError(err, t('assistant.adminCallsFailed'))
+  } finally {
+    loadingMoreCalls.value = false
   }
 }
 

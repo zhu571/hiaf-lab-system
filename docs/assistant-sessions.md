@@ -133,7 +133,7 @@
 | POST | `/tools/propose-log` | 内部写工具入口：登记待审批日志（SERVICE_TOKEN） |
 | POST | `/tools/my-todos` | 内部只读工具：某用户某天的未完成待办（SERVICE_TOKEN） |
 | GET | `/api/v1/admin/assistant/stats?days=7` | 管理员健康度汇总（窗口 1..90 天，默认 7） |
-| GET | `/api/v1/admin/assistant/tool-calls?days=&status=&limit=` | 管理员跨用户工具调用列表（状态过滤、窗口 ≤90 天、limit ≤200） |
+| GET | `/api/v1/admin/assistant/tool-calls?days=&status=&limit=&offset=` | 管理员跨用户工具调用列表（状态过滤、窗口 ≤90 天、limit ≤200、offset 分页） |
 | GET | `/api/v1/admin/assistant/sessions/{id}` | 管理员只读查看任意会话（session + messages + attachments 元数据，不含附件正文）；每次读取写审计 `assistant.admin_session_read` |
 
 ## 4. 权限
@@ -415,7 +415,8 @@ py-agent 侧 `tools/assistant.py`：
 - admin 侧栏显示近 7 天健康度（会话/运行/失败/平均耗时/待审批/已过期/Token 入出），
   并提供「跨用户工具调用」弹窗（状态/窗口筛选、时间/状态/工具/用户/会话/参数摘要；
   行展开看完整 ID、审计请求号、结果摘要、耗时、格式化参数；展开行「查看会话内容」打开管理员只读弹窗
-  （会话标题/状态/所属用户/摘要、消息正文、附件文件名、审计提示））。
+  （会话标题/状态/所属用户/摘要、消息正文、附件文件名、审计提示）；调用列表满 50 条时显示
+  「加载更多调用记录」，按 offset 追加下一页）。
 - 消息区上方显示该会话的工具调用（工具名/参数摘要/状态）；审批按钮只对
   maintainer/admin 的待审批项显示，其他成员只读可见。
 - 日志详情/Issue 抽屉提供「问 AI」：带入引用草稿后助手页自动新建「引用：…」会话并预填输入框，
@@ -433,7 +434,9 @@ py-agent 侧 `tools/assistant.py`：
   （含消息与附件元数据、附件正文被清空、未知会话 404）、Markdown 导出（会话元数据/摘要/附件文件名/
   角色分区，导出不含附件正文）、新会话自动命名（占位标题首条消息
   前 40 字/空白折叠/第二条不改/自定义标题保留/历史占位会话）、会话列表分页（offset 分页、
-  越界返回空、负数 offset 按 0、List 兼容 offset 0；不可读项目会话在分页前过滤、不占名额）。
+  越界返回空、负数 offset 按 0、List 兼容 offset 0；不可读项目会话在分页前过滤、不占名额）、
+  admin 工具调用分页（AllToolCallsPage offset 分页、limit=1 offset 0/1 两行不同、越界为空、
+  负数 offset 按 0）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。
@@ -442,7 +445,8 @@ py-agent 侧 `tools/assistant.py`：
   多选上传跳过非法文件、剩余额度不足只传前面文件、
   空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃、admin 展开行查看他人会话
   只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示）、
-  会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页）、
+  会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页、admin 工具调用满 50 条显示
+  「加载更多调用记录」并点击按 offset=50 追加 tool_50）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
@@ -476,7 +480,7 @@ curl -s "http://127.0.0.1:8000/api/v1/admin/assistant/stats?days=7" \
 - `GET /api/v1/admin/assistant/tool-calls?days=7&status=pending_approval&limit=50`（admin-only）：
   跨用户列出工具调用（含 `session_id`、`user_id`、`tool_name`、参数、状态、`result_digest`），
   `status` 取 `pending_approval/approved/rejected/failed/expired` 或留空；`days` 默认 7（1..90），
-  `limit` 默认 50（≤200）。只读 `assistant_*` 表，不写审计；前端入口在 `/assistant` 侧栏
+  `limit` 默认 50（≤200）、`offset` 分页（前端满 50 条显示「加载更多调用记录」）。只读 `assistant_*` 表，不写审计；前端入口在 `/assistant` 侧栏
   「跨用户工具调用」弹窗（先列已见字段；不提供详情/跳转）。
 
 ## 10. 运维

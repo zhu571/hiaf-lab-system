@@ -641,6 +641,11 @@ func (s *Service) StartPendingExpiry(ctx context.Context, ttl time.Duration) {
 
 // AllToolCalls 管理员跨用户审计视图：窗口内全部工具调用（可按状态过滤）。
 func (s *Service) AllToolCalls(ctx context.Context, role, status string, days, limit int) ([]ToolCall, error) {
+	return s.AllToolCallsPage(ctx, role, status, days, limit, 0)
+}
+
+// AllToolCallsPage 与 AllToolCalls 相同，额外支持 offset 分页（offset<0 按 0 处理）。
+func (s *Service) AllToolCallsPage(ctx context.Context, role, status string, days, limit, offset int) ([]ToolCall, error) {
 	if role != auth.RoleAdmin {
 		return nil, ErrForbidden
 	}
@@ -656,7 +661,10 @@ func (s *Service) AllToolCalls(ctx context.Context, role, status string, days, l
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	calls, err := s.repo.ListAllToolCalls(ctx, time.Now().AddDate(0, 0, -days), status, limit)
+	if offset < 0 {
+		offset = 0
+	}
+	calls, err := s.repo.ListAllToolCalls(ctx, time.Now().AddDate(0, 0, -days), status, limit, offset)
 	if err != nil {
 		return nil, err
 	}

@@ -22,6 +22,8 @@ type fakeService struct {
 	lastStatus string
 	lastLimit  int
 	lastOffset int
+	lastCallsLimit  int
+	lastCallsOffset int
 	// 工具调用审计捕获
 	recordedRunID  string
 	recordedTool   string
@@ -208,6 +210,12 @@ func (f *fakeService) AllToolCalls(_ context.Context, role, status string, days,
 	return []ToolCall{{ID: "tc1", ToolName: "propose_log_entry", Status: "approved", SessionID: "s1"}}, nil
 }
 
+func (f *fakeService) AllToolCallsPage(ctx context.Context, role, status string, days, limit, offset int) ([]ToolCall, error) {
+	f.lastCallsLimit = limit
+	f.lastCallsOffset = offset
+	return f.AllToolCalls(ctx, role, status, days, limit)
+}
+
 func authedRequest(method, target string, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	claims := &middleware.UserClaims{UserID: "u1", Username: "tester"}
@@ -268,13 +276,17 @@ func TestHandlerSearchSessionsToolRequiresService(t *testing.T) {
 }
 
 func TestHandlerAdminToolCalls(t *testing.T) {
-	h := NewHandler(&fakeService{})
-	req := authedRequest(http.MethodGet, "/api/v1/admin/assistant/tool-calls?days=30&status=approved&limit=10", "")
+	svc := &fakeService{}
+	h := NewHandler(svc)
+	req := authedRequest(http.MethodGet, "/api/v1/admin/assistant/tool-calls?days=30&status=approved&limit=10&offset=20", "")
 	middleware.GetUserClaims(req.Context()).Role = "admin"
 	w := httptest.NewRecorder()
 	h.AdminToolCalls(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d", w.Code)
+	}
+	if svc.lastCallsLimit != 10 || svc.lastCallsOffset != 20 {
+		t.Fatalf("unexpected calls paging args: limit=%d offset=%d", svc.lastCallsLimit, svc.lastCallsOffset)
 	}
 	var body struct {
 		Data struct {
