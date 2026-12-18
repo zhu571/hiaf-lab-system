@@ -367,6 +367,12 @@
    默认 120；部署后容器 env 实测 `ASSISTANT_SHARE_RATE_LIMIT=120`；生产同一来源 125 次请求 →
    120×404 + 5×429，429 响应头含 `Retry-After: 60`；config 单测（默认 120、30/0/10000、-1/10001/abc 失败）
    与 handler 单测（Retry-After）通过；`/health` 200、`lab-server` healthy。
+33. **生成中禁止重复发送（#420，生产 `aaddfa4`）**：`AssistantView.sendMessage` 开头
+   `if (sending.value) return`，流式生成期间重复点击发送或 Ctrl+Enter 不会再并发发起第二个 run；
+   新增 vitest 用例（生成中 Ctrl+Enter 仍只调用一次 `startAssistantRunStream`，run 完成后正常收尾）。
+   前端全量 `npx vitest run` 88 文件 / 542 用例通过、`npx vue-tsc --noEmit` 通过；前端产物重建同步
+   （index-CW7tjSJz.js），生产部署 `aaddfa4` 后 `/health` 200、`lab-server` healthy，首页引用
+   index-CW7tjSJz.js。
 
 ## 5. 回复链路
 
