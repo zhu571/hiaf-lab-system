@@ -518,6 +518,13 @@
     后 textarea 仍保留该草稿且回答正常显示）；全量 `npx vitest run` 88 文件 / 569 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CHjX_cKW.js（111 文件），
     生产部署 `da2ee84` 后 `/health` 200、`lab-server` healthy，首页引用 index-CHjX_cKW.js。
+50. **SSE error 后重拉已持久化消息（#454，生产 `caf9318`）**：上游失败时后端已把本轮 user 消息落库
+    （run 为 failed），但前端 `onError` 原先只移除占位，界面上看不到已保存的提问。改为 `onError`
+    清空本地 `streamingMessage`，若仍在发起会话则移除 `__streaming__` 后 `void loadMessages()` 重拉；
+    配额等未落库错误重拉仍得到原历史；草稿保留。新增 1 个 vitest（onDelta 显示「部分回答」→
+    onError → 重拉返回「旧消息 + 这次的问题」→ 占位消失、问题显示）；全量 `npx vitest run` 88 文件 /
+    570 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CwITacEK.js
+    （111 文件），生产部署 `caf9318` 后 `/health` 200、`lab-server` healthy，首页引用 index-CwITacEK.js。
 
 ## 5. 回复链路
 
