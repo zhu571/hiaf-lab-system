@@ -548,6 +548,12 @@
     会话列表重新拉取 ≥2 次；全量 `npx vitest run` 88 文件 / 572 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-DifzqbDF.js（111 文件），生产部署 `4d43b81` 后
     `/health` 200、`lab-server` healthy，首页引用 index-DifzqbDF.js。
+54. **管理员健康度统计刷新（#462，生产 `3bccd8a`）**：`loadStats` 新增 `statsRequestSeq` 只采纳
+    最新响应；创建/引用会话、归档/恢复、run result/SSE error、工具批准/拒绝成功后均 `loadStats()`
+    刷新管理员面板。新增 vitest：admin 初始「待审批 1」→ 批准 pending 工具（approved 后 resolve）→
+    `getAssistantStats` 调用 2 次、界面「待审批 0」且工具「已批准」；全量 `npx vitest run` 88 文件 /
+    573 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CPKeZ9ke.js
+    （111 文件），生产部署 `3bccd8a` 后 `/health` 200、`lab-server` healthy，首页引用 index-CPKeZ9ke.js。
 
 ## 5. 回复链路
 
