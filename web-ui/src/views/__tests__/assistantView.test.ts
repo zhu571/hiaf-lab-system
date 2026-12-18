@@ -1864,4 +1864,55 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('A 的更早消息')
     expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
   })
+
+  it('加载更早消息后保持当前阅读锚点（补偿前置新增高度）', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    const latest = [
+      makeMessage({ id: 'm_latest_0', content: '最新1' }),
+      makeMessage({ id: 'm_latest_1', content: '最新2' })
+    ]
+    let resolveOlder!: (value: { items: AssistantMessage[]; has_more: boolean }) => void
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation((_id, params = {}) => {
+      if (params.before) {
+        return new Promise((resolve) => {
+          resolveOlder = resolve
+        })
+      }
+      return Promise.resolve({ items: latest, has_more: true })
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    const box = wrapper.find('.assistant-messages').element as HTMLElement
+    let scrollHeight = 500
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => scrollHeight })
+    box.scrollTop = 40
+    await wrapper.findAll('button').find((b) => b.text().includes('加载更早消息'))!.trigger('click')
+    await flushPromises()
+    expect(listAssistantMessages).toHaveBeenLastCalledWith('sess_01', { limit: 100, before: 'm_latest_0' })
+
+    scrollHeight = 760
+    resolveOlder({
+      items: [makeMessage({ id: 'm_old_0', content: '更早1' }), makeMessage({ id: 'm_old_1', content: '更早2' })],
+      has_more: false
+    })
+    await flushPromises()
+    expect(box.scrollTop).toBe(760 - 500 + 40)
+    expect(wrapper.findAll('.assistant-message-content').map((n) => n.text())).toEqual([
+      '更早1',
+      '更早2',
+      '最新1',
+      '最新2'
+    ])
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
+  })
 })
