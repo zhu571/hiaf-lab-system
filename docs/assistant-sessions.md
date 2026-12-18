@@ -415,6 +415,13 @@
     `npx vitest run` 88 文件 / 556 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-D5-VPBHz.js（111 文件），生产部署 `1612737` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-D5-VPBHz.js。
+39. **发送后保留已加载历史（#432，生产 `e6fdab8`）**：`onResult` 原先直接 `messages.value = result.messages`，
+    但 `RunResult.Messages` 只含本轮新增的用户/助手消息（正常与取消路径均如此），导致发送后旧问答从
+    界面消失；改为先移除 `__streaming__` 占位，再按 id 合并（已存在 id 原位更新，新 id 追加）。
+    新增回归 vitest：已有「旧问题/旧回答」+ 流式 delta + result 后仍按序保留四条消息；修复前该测试失败。
+    全量 `npx vitest run` 88 文件 / 557 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-CavcBzpE.js（111 文件），生产部署 `e6fdab8` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-CavcBzpE.js。
 
 ## 5. 回复链路
 
