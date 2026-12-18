@@ -523,6 +523,19 @@ async function loadSessions() {
   if (activeId.value) void loadMessages()
 }
 
+// refreshSessionsAfterRun：run 成功后刷新会话列表（服务端可能刚用首条消息自动命名会话），不重载消息。
+async function refreshSessionsAfterRun() {
+  try {
+    const res = await listAssistantSessions({
+      status: showArchived.value ? 'archived' : 'active',
+      q: search.value.trim()
+    })
+    sessions.value = res.items ?? []
+  } catch {
+    // 标题刷新失败不影响本轮回复展示
+  }
+}
+
 async function loadMessages() {
   if (!activeId.value) return
   loadingMessages.value = true
@@ -707,6 +720,7 @@ async function sendMessage() {
         currentRunId.value = ''
         stopping.value = false
         void loadUsage()
+        void refreshSessionsAfterRun()
       },
       onError: (message) => {
         messages.value = messages.value.filter((m) => m.id !== streamingId)

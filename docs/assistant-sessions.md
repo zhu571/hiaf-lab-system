@@ -26,7 +26,8 @@
   手动「生成摘要」按钮保留
 - **新会话自动命名**：未填标题的新会话以「新会话」为占位（已有自定义标题不受影响）；首条用户消息落库时
   自动把标题设为该消息折叠空白后的前 40 字，之后消息不再改标题；历史遗留占位「新会话」的会话
-  在下一条用户消息到来时同样自动命名
+  在下一条用户消息到来时同样自动命名；前端在 run 成功的 `onResult` 后刷新会话列表（不重载消息），
+  标题无需刷新页面即可更新
 - **跨页引用（问 AI）**：日志详情 / Issue 抽屉的「问 AI」把当前记录整理成带分隔线的引用文本，
   经 `sessionStorage` 一次性传草稿到 `/assistant`；助手页挂载时消费后自动新建
   「引用：日志 xxxxxxxx」/「引用：Issue xxxxxxxx」会话并预填输入框（文本截断到 6000 字，
@@ -391,7 +392,7 @@ py-agent 侧 `tools/assistant.py`：
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃、admin 展开行查看他人会话
-  只读弹窗与接口参数）、
+  只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示））、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
