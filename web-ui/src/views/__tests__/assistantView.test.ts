@@ -1103,4 +1103,180 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('A 的消息')
     expect(wrapper.find('.assistant-messages-loading').exists()).toBe(false)
   })
+
+  it('run 结束后刷新保留已加载的多页会话并更新标题', async () => {
+    const originals = Array.from({ length: 60 }, (_, i) =>
+      makeSession({ id: `s_${i}`, title: `会话-${i}` })
+    )
+    const renamed = originals.map((s, i) => (i === 0 ? { ...s, title: '会话-0 改名' } : s))
+    let afterRun = false
+    vi.mocked(listAssistantSessions).mockImplementation(async (params = {}) => {
+      const list = afterRun ? renamed : originals
+      const offset = params.offset ?? 0
+      const limit = params.limit ?? 50
+      return { items: list.slice(offset, offset + limit) }
+    })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            afterRun = true
+            h.onResult({
+              run: {
+                id: 'run_01',
+                session_id: 's_0',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: []
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    const loadMore = wrapper.findAll('button').find((b) => b.text().includes('加载更多会话'))
+    await loadMore!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(60)
+    expect(wrapper.text()).toContain('会话-59')
+
+    await wrapper.find('textarea').setValue('触发自动命名')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    finish()
+    await flushPromises()
+    await flushPromises()
+
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '',
+      limit: 60,
+      offset: 0
+    })
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(60)
+    expect(wrapper.text()).toContain('会话-0 改名')
+    expect(wrapper.text()).toContain('会话-59')
+  })
+
+  it('连续搜索时先发出的旧列表响应不会覆盖新搜索的结果', async () => {
+    const initial = makeSession({ id: 'sess_initial', title: '初始会话' })
+    const hitA = makeSession({ id: 'sess_a', title: '命中甲' })
+    const hitB = makeSession({ id: 'sess_b', title: '命中乙' })
+    let resolveA!: (value: { items: AssistantSession[] }) => void
+    let resolveB!: (value: { items: AssistantSession[] }) => void
+    vi.mocked(listAssistantSessions).mockImplementation((params = {}) => {
+      if (params.q === '甲') {
+        return new Promise((resolve) => {
+          resolveA = resolve
+        })
+      }
+      if (params.q === '乙') {
+        return new Promise((resolve) => {
+          resolveB = resolve
+        })
+      }
+      return Promise.resolve({ items: [initial] })
+    })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    const input = wrapper.find('.assistant-search input')
+    await input.setValue('甲')
+    await input.trigger('keyup.enter')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '甲',
+      limit: 50,
+      offset: 0
+    })
+    await input.setValue('乙')
+    await input.trigger('keyup.enter')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '乙',
+      limit: 50,
+      offset: 0
+    })
+
+    resolveB({ items: [hitB] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('命中乙')
+    expect(wrapper.text()).not.toContain('命中甲')
+
+    resolveA({ items: [hitA] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('命中乙')
+    expect(wrapper.text()).not.toContain('命中甲')
+  })
+
+  it('新搜索开始后不再追加之前未返回的加载更多结果', async () => {
+    const first = Array.from({ length: 50 }, (_, i) => makeSession({ id: `s_${i}`, title: `旧会话-${i}` }))
+    const oldMore = [makeSession({ id: 's_50', title: '旧会话-50' })]
+    const hit = makeSession({ id: 's_hit', title: '新的命中' })
+    let resolveMore!: (value: { items: AssistantSession[] }) => void
+    vi.mocked(listAssistantSessions).mockImplementation((params = {}) => {
+      if (params.q === '新') return Promise.resolve({ items: [hit] })
+      if ((params.offset ?? 0) > 0) {
+        return new Promise((resolve) => {
+          resolveMore = resolve
+        })
+      }
+      return Promise.resolve({ items: first })
+    })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().includes('加载更多会话'))!.trigger('click')
+    await flushPromises()
+
+    const input = wrapper.find('.assistant-search input')
+    await input.setValue('新')
+    await input.trigger('keyup.enter')
+    await flushPromises()
+    expect(wrapper.text()).toContain('新的命中')
+
+    resolveMore({ items: oldMore })
+    await flushPromises()
+    expect(wrapper.text()).toContain('新的命中')
+    expect(wrapper.text()).not.toContain('旧会话-50')
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(1)
+  })
 })

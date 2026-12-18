@@ -577,8 +577,11 @@ async function loadMoreAdminCalls() {
 }
 
 const sessionPageSize = 50
+// sessionListSeq 在开启新一轮列表查询（loadSessions / refresh）时递增；loadMore 捕获它以便新查询丢弃旧页。
+let sessionListSeq = 0
 
 async function loadSessions() {
+  const seq = ++sessionListSeq
   loadingSessions.value = true
   try {
     const res = await listAssistantSessions({
@@ -587,14 +590,16 @@ async function loadSessions() {
       limit: sessionPageSize,
       offset: 0
     })
+    if (seq !== sessionListSeq) return
     const items = res.items ?? []
     sessions.value = items
     hasMoreSessions.value = items.length === sessionPageSize
     if (!activeId.value && sessions.value.length) activeId.value = sessions.value[0].id
   } catch (err) {
+    if (seq !== sessionListSeq) return
     showApiError(err, t('assistant.loadFailed'))
   } finally {
-    loadingSessions.value = false
+    if (seq === sessionListSeq) loadingSessions.value = false
   }
   // 消息单独加载：会话列表不再等消息接口，避免消息慢时整个列表一直转圈
   if (activeId.value) void loadMessages()
@@ -602,6 +607,7 @@ async function loadSessions() {
 
 async function loadMoreSessions() {
   if (loadingMoreSessions.value || !hasMoreSessions.value) return
+  const seq = sessionListSeq
   loadingMoreSessions.value = true
   try {
     const res = await listAssistantSessions({
@@ -610,11 +616,13 @@ async function loadMoreSessions() {
       limit: sessionPageSize,
       offset: sessions.value.length
     })
+    if (seq !== sessionListSeq) return
     const items = res.items ?? []
     const known = new Set(sessions.value.map((s) => s.id))
     sessions.value = [...sessions.value, ...items.filter((s) => !known.has(s.id))]
     hasMoreSessions.value = items.length === sessionPageSize
   } catch (err) {
+    if (seq !== sessionListSeq) return
     showApiError(err, t('assistant.loadFailed'))
   } finally {
     loadingMoreSessions.value = false
@@ -622,16 +630,35 @@ async function loadMoreSessions() {
 }
 
 // refreshSessionsAfterRun：run 成功后刷新会话列表（服务端可能刚用首条消息自动命名会话），不重载消息。
+// 已加载多页时按当前已加载条数重新拉取，避免把用户已展开的列表截断回第一页；期间若 loadMore
+// 追加了页，则动态提高目标条数。用户开启新一轮 loadSessions 或更新的刷新时本次结果作废。
 async function refreshSessionsAfterRun() {
+  const querySeq = ++sessionListSeq
+  const status = showArchived.value ? 'archived' : 'active'
+  const q = search.value.trim()
+  const previousHasMore = hasMoreSessions.value
+  let targetCount = Math.max(sessionPageSize, sessions.value.length)
+  const collected: AssistantSession[] = []
   try {
-    const res = await listAssistantSessions({
-      status: showArchived.value ? 'archived' : 'active',
-      q: search.value.trim(),
-      limit: sessionPageSize,
-      offset: 0
-    })
-    sessions.value = res.items ?? []
-    hasMoreSessions.value = sessions.value.length === sessionPageSize
+    let offset = 0
+    let exhausted = false
+    while (true) {
+      targetCount = Math.max(targetCount, sessions.value.length)
+      if (collected.length >= targetCount) break
+      const limit = Math.min(100, targetCount - collected.length)
+      const res = await listAssistantSessions({ status, q, limit, offset })
+      if (querySeq !== sessionListSeq) return
+      const items = res.items ?? []
+      collected.push(...items)
+      offset += items.length
+      if (items.length < limit) {
+        exhausted = true
+        break
+      }
+    }
+    if (querySeq !== sessionListSeq) return
+    sessions.value = collected
+    hasMoreSessions.value = exhausted ? false : previousHasMore
   } catch {
     // 标题刷新失败不影响本轮回复展示
   }
