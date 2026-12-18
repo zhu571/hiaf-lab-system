@@ -464,6 +464,14 @@
     （带生产只读测试库，25.6s）全绿。仅后端改动，无静态产物变化（index-C9D-dEK7.js 仍为 111 文件）；
     生产部署 `895a477` 后消息分页实测仍为 26 条 / 6 页、合并顺序与旧全量一致，`/health` 200、
     `lab-server` healthy。
+44. **工具审批按钮锁定 + 会话绑定（#442，生产 `bab8004`）**：新增 `toolActionId` / `toolActionKind`，
+    审批/拒绝进行中禁用全部审批按钮、仅被点按钮 loading，重复点击直接返回；`decideToolCall` 捕获
+    发起时 sessionId + tool id，请求成功后仅在仍处于原会话时 `loadToolCalls()`，等待期间切走则不刷新
+    新会话的工具列表，回到原会话由 selectSession 重新拉取最新状态。新增 2 个 vitest（批准期间重复
+    批准/点拒绝不再发请求、成功后刷新为已批准且按钮消失；拒绝等待期间切到会话 B 不额外刷新 B、
+    回 A 可见已拒绝）；`npx vitest run` 88 文件 / 564 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-Ch3qtKwp.js（111 文件），生产部署 `bab8004` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-Ch3qtKwp.js。
 
 ## 5. 回复链路
 
