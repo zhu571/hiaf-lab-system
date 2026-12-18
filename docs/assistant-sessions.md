@@ -384,6 +384,14 @@
    全量 `npx vitest run` 88 文件 / 545 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
    静态产物重建 index-jDgUCl-N.js（111 文件），生产部署 `9cbe331` 后 `/health` 200、`lab-server` healthy，
    首页引用 index-jDgUCl-N.js。
+35. **run 结束刷新保留已加载分页 + 列表请求版本校验（#424，生产 `ebcd65a`）**：`sessionListSeq`
+   在 `loadSessions`/`refreshSessionsAfterRun` 开始时递增，旧列表响应与旧 `loadMoreSessions` 响应迟到即丢弃；
+   `refreshSessionsAfterRun` 按 `max(50, 已加载条数)` 分段重拉（单次 `limit=min(100, 剩余)`），期间
+   `loadMoreSessions` 追加则动态提高目标条数，不再把已展开的第 2 页截断回第一页；新增 3 个 vitest
+   （刷新保留 60 条并更新标题、连续搜索旧响应不覆盖新结果、新搜索后旧加载更多结果不追加）；
+   全量 `npx vitest run` 88 文件 / 548 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+   静态产物重建 index-DHj6md9T.js（111 文件），生产部署 `ebcd65a` 后 `/health` 200、`lab-server` healthy，
+   首页引用 index-DHj6md9T.js。
 
 ## 5. 回复链路
 
