@@ -4,6 +4,7 @@ export default {
     new: 'New session',
     search: 'Search sessions',
     emptySessions: 'No sessions yet',
+    loadMoreSessions: 'Load more sessions',
     selectSession: 'Select or create a session',
     emptyMessages: 'No messages yet. Tell the assistant what you need.',
     placeholder: 'Ask a question, Ctrl+Enter to send',

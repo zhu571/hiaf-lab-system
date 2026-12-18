@@ -226,13 +226,21 @@ func (s *Service) Create(ctx context.Context, userID string, req CreateSessionRe
 }
 
 func (s *Service) List(ctx context.Context, userID, status, query string, limit int) ([]Session, error) {
+	return s.ListPage(ctx, userID, status, query, limit, 0)
+}
+
+// ListPage 与 List 相同，额外支持 offset 分页（offset<0 按 0 处理）。
+func (s *Service) ListPage(ctx context.Context, userID, status, query string, limit, offset int) ([]Session, error) {
 	if status != "" && status != statusActive && status != statusArchived {
 		return nil, ErrInvalid
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	items, err := s.repo.ListVisibleSessions(ctx, userID, status, strings.TrimSpace(query), limit)
+	if offset < 0 {
+		offset = 0
+	}
+	items, err := s.repo.ListVisibleSessions(ctx, userID, status, strings.TrimSpace(query), limit, offset)
 	if err != nil {
 		return nil, err
 	}

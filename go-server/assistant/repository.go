@@ -87,7 +87,7 @@ func (r *Repository) UpdateSession(ctx context.Context, userID, id string, title
 	return &s, nil
 }
 
-func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, query string, limit int) ([]Session, error) {
+func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, query string, limit, offset int) ([]Session, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, user_id, project_id, title, status, summary, summary_upto, last_message_at, created_at, updated_at
 		 FROM assistant_sessions
@@ -95,12 +95,12 @@ func (r *Repository) ListVisibleSessions(ctx context.Context, userID, status, qu
 		   AND ($2 = '' OR status = $2)
 		   AND ($3 = '' OR title ILIKE '%' || $3 || '%' OR summary ILIKE '%' || $3 || '%')
 		 ORDER BY COALESCE(last_message_at, created_at) DESC
-		 LIMIT $4`, userID, status, query, limit)
+		 LIMIT $4 OFFSET $5`, userID, status, query, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Session
+	out := []Session{}
 	for rows.Next() {
 		var s Session
 		if err := rows.Scan(&s.ID, &s.UserID, &s.ProjectID, &s.Title, &s.Status, &s.Summary, &s.SummaryUpto,

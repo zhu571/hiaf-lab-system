@@ -20,6 +20,8 @@ type fakeService struct {
 	lastUser   string
 	lastQuery  string
 	lastStatus string
+	lastLimit  int
+	lastOffset int
 	// 工具调用审计捕获
 	recordedRunID  string
 	recordedTool   string
@@ -41,6 +43,12 @@ func (f *fakeService) List(_ context.Context, userID, status, query string, _ in
 		return nil, f.listErr
 	}
 	return []Session{{ID: "s1", UserID: userID, Title: "t"}}, nil
+}
+
+func (f *fakeService) ListPage(ctx context.Context, userID, status, query string, limit, offset int) ([]Session, error) {
+	f.lastLimit = limit
+	f.lastOffset = offset
+	return f.List(ctx, userID, status, query, limit)
 }
 
 func (f *fakeService) Get(_ context.Context, userID, id string) (*Session, error) {
@@ -215,7 +223,7 @@ func withParam(req *http.Request, key, value string) *http.Request {
 func TestHandlerListPassesUserAndFilters(t *testing.T) {
 	svc := &fakeService{}
 	h := NewHandler(svc)
-	req := authedRequest(http.MethodGet, "/assistant/sessions?status=archived&q=rf", "")
+	req := authedRequest(http.MethodGet, "/assistant/sessions?status=archived&q=rf&limit=20&offset=40", "")
 	w := httptest.NewRecorder()
 	h.List(w, req)
 	if w.Code != http.StatusOK {
@@ -223,6 +231,9 @@ func TestHandlerListPassesUserAndFilters(t *testing.T) {
 	}
 	if svc.lastUser != "u1" || svc.lastStatus != "archived" || svc.lastQuery != "rf" {
 		t.Fatalf("unexpected args: %+v", svc)
+	}
+	if svc.lastLimit != 20 || svc.lastOffset != 40 {
+		t.Fatalf("unexpected paging args: limit=%d offset=%d", svc.lastLimit, svc.lastOffset)
 	}
 }
 

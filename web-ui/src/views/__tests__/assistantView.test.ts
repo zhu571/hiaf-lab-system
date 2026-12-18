@@ -716,4 +716,44 @@ describe('AssistantView', () => {
     expect(createAssistantAttachment).toHaveBeenCalledTimes(1)
     expect(createAssistantAttachment).toHaveBeenCalledWith('sess_01', 'first.txt', '1')
   })
+
+  it('会话列表分页：第一页满 50 条显示加载更多，点击后追加下一页', async () => {
+    const first = Array.from({ length: 50 }, (_, i) => makeSession({ id: `s_${i}`, title: `会话-${i}` }))
+    const more = [makeSession({ id: 's_50', title: '会话-50' })]
+    vi.mocked(listAssistantSessions)
+      .mockResolvedValueOnce({ items: first })
+      .mockResolvedValueOnce({ items: more })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenCalledWith({
+      status: 'active',
+      q: '',
+      limit: 50,
+      offset: 0
+    })
+    const loadMore = wrapper.findAll('button').find((b) => b.text().includes('加载更多会话'))
+    expect(loadMore).toBeTruthy()
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(50)
+
+    await loadMore!.trigger('click')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenCalledWith({
+      status: 'active',
+      q: '',
+      limit: 50,
+      offset: 50
+    })
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(51)
+    expect(wrapper.text()).toContain('会话-50')
+    expect(wrapper.findAll('button').some((b) => b.text().includes('加载更多会话'))).toBe(false)
+  })
 })

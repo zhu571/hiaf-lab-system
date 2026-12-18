@@ -684,6 +684,50 @@ func TestDBShareLifecycle(t *testing.T) {
 	}
 }
 
+func TestDBListSessionsPagination(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	ctx := context.Background()
+	var ids []string
+	for _, title := range []string{"分页一", "分页二", "分页三"} {
+		sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: title})
+		if err != nil {
+			t.Fatalf("Create %s: %v", title, err)
+		}
+		ids = append(ids, sess.ID)
+	}
+	page1, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, 0)
+	if err != nil || len(page1) != 2 {
+		t.Fatalf("page1 len=%d err=%v", len(page1), err)
+	}
+	page2, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, 2)
+	if err != nil || len(page2) != 1 {
+		t.Fatalf("page2 len=%d err=%v", len(page2), err)
+	}
+	seen := map[string]bool{}
+	for _, s := range append(page1, page2...) {
+		seen[s.ID] = true
+	}
+	for _, id := range ids {
+		if !seen[id] {
+			t.Fatalf("session %s missing from paginated pages", id)
+		}
+	}
+	none, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, 99)
+	if err != nil || len(none) != 0 {
+		t.Fatalf("offset beyond end len=%d err=%v", len(none), err)
+	}
+	// 负数 offset 按 0 处理；List 兼容旧行为（offset 0）。
+	first, err := svc.ListPage(ctx, dbTestUserID, statusActive, "", 2, -5)
+	if err != nil || len(first) != 2 {
+		t.Fatalf("negative offset len=%d err=%v", len(first), err)
+	}
+	all, err := svc.List(ctx, dbTestUserID, statusActive, "", 50)
+	if err != nil || len(all) != 3 {
+		t.Fatalf("List len=%d err=%v", len(all), err)
+	}
+}
+
 func TestDBExportMetadataAndAttachments(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))

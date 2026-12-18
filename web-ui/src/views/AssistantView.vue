@@ -73,6 +73,16 @@
           <span class="assistant-session-time">{{ s.last_message_at ? formatDate(s.last_message_at) : '' }}</span>
         </li>
       </ul>
+      <el-button
+        v-if="hasMoreSessions"
+        class="assistant-load-more"
+        size="small"
+        text
+        :loading="loadingMoreSessions"
+        @click="loadMoreSessions"
+      >
+        {{ t('assistant.loadMoreSessions') }}
+      </el-button>
     </aside>
 
     <section class="assistant-main">
@@ -397,6 +407,8 @@ const callsStatus = ref('')
 const callsDays = ref(7)
 const loadingCalls = ref(false)
 const adminCalls = ref<AssistantToolCall[]>([])
+const hasMoreSessions = ref(false)
+const loadingMoreSessions = ref(false)
 const adminSessionDialog = ref(false)
 const adminSessionLoading = ref(false)
 const adminSessionDetail = ref<AdminAssistantSessionDetail | null>(null)
@@ -506,14 +518,20 @@ async function loadAdminCalls() {
   }
 }
 
+const sessionPageSize = 50
+
 async function loadSessions() {
   loadingSessions.value = true
   try {
     const res = await listAssistantSessions({
       status: showArchived.value ? 'archived' : 'active',
-      q: search.value.trim()
+      q: search.value.trim(),
+      limit: sessionPageSize,
+      offset: 0
     })
-    sessions.value = res.items ?? []
+    const items = res.items ?? []
+    sessions.value = items
+    hasMoreSessions.value = items.length === sessionPageSize
     if (!activeId.value && sessions.value.length) activeId.value = sessions.value[0].id
   } catch (err) {
     showApiError(err, t('assistant.loadFailed'))
@@ -524,14 +542,38 @@ async function loadSessions() {
   if (activeId.value) void loadMessages()
 }
 
+async function loadMoreSessions() {
+  if (loadingMoreSessions.value || !hasMoreSessions.value) return
+  loadingMoreSessions.value = true
+  try {
+    const res = await listAssistantSessions({
+      status: showArchived.value ? 'archived' : 'active',
+      q: search.value.trim(),
+      limit: sessionPageSize,
+      offset: sessions.value.length
+    })
+    const items = res.items ?? []
+    const known = new Set(sessions.value.map((s) => s.id))
+    sessions.value = [...sessions.value, ...items.filter((s) => !known.has(s.id))]
+    hasMoreSessions.value = items.length === sessionPageSize
+  } catch (err) {
+    showApiError(err, t('assistant.loadFailed'))
+  } finally {
+    loadingMoreSessions.value = false
+  }
+}
+
 // refreshSessionsAfterRun：run 成功后刷新会话列表（服务端可能刚用首条消息自动命名会话），不重载消息。
 async function refreshSessionsAfterRun() {
   try {
     const res = await listAssistantSessions({
       status: showArchived.value ? 'archived' : 'active',
-      q: search.value.trim()
+      q: search.value.trim(),
+      limit: sessionPageSize,
+      offset: 0
     })
     sessions.value = res.items ?? []
+    hasMoreSessions.value = sessions.value.length === sessionPageSize
   } catch {
     // 标题刷新失败不影响本轮回复展示
   }

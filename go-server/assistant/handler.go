@@ -19,6 +19,7 @@ import (
 type serviceAPI interface {
 	Create(ctx context.Context, userID string, req CreateSessionRequest) (*Session, error)
 	List(ctx context.Context, userID, status, query string, limit int) ([]Session, error)
+	ListPage(ctx context.Context, userID, status, query string, limit, offset int) ([]Session, error)
 	Get(ctx context.Context, userID, id string) (*Session, error)
 	Update(ctx context.Context, userID, id string, req UpdateSessionRequest) (*Session, error)
 	Archive(ctx context.Context, userID, id string) error
@@ -60,7 +61,8 @@ func NewHandler(svc serviceAPI) *Handler { return &Handler{svc: svc} }
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserClaims(r.Context()).UserID
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	items, err := h.svc.List(r.Context(), userID, r.URL.Query().Get("status"), r.URL.Query().Get("q"), limit)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	items, err := h.svc.ListPage(r.Context(), userID, r.URL.Query().Get("status"), r.URL.Query().Get("q"), limit, offset)
 	if err != nil {
 		writeError(w, r, err)
 		return
