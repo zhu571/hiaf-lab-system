@@ -186,7 +186,7 @@ func renderPushTemplate(date string, u UserSnapshot, items []Todo, hints []Clean
 			source = "（来自 issue）"
 			systemCount++
 		case SourceDailyLLM:
-			source = "（昨日延续）"
+			source = "（AI 每日建议）"
 			systemCount++
 		case SourceLLM:
 			// 来源标注四类之一（方案 §3）：LLM 添加

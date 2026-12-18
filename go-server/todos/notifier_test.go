@@ -25,7 +25,7 @@ func TestRenderPushTemplate(t *testing.T) {
 	if !strings.Contains(msg, "（张三添加）") {
 		t.Fatalf("display_name cleaning/source missing: %q", msg)
 	}
-	if !strings.Contains(msg, "（来自 issue）") || !strings.Contains(msg, "（昨日延续）") {
+	if !strings.Contains(msg, "（来自 issue）") || !strings.Contains(msg, "（AI 每日建议）") {
 		t.Fatalf("system source labels missing: %q", msg)
 	}
 	if !strings.Contains(msg, "1 条由张三添加") || !strings.Contains(msg, "2 条由系统生成") {

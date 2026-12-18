@@ -600,25 +600,25 @@ const sections: ManualSection[] = [
       zh: [
         '按日期查看清单，可筛选范围（全部 / 我的 / 项目共享）和状态（待办 / 已完成 / 已取消）。',
         '操作：勾选完成、推迟到明天、编辑、删除、手动添加。',
-        '四种来源标签：手动添加、来自进行中的问题、每日 LLM 生成（昨日延续）、LLM 解析添加。',
+        '四种来源标签：手动添加、来自进行中的问题、AI 每日建议（当日有效）、LLM 解析添加。',
         'ntfy 订阅：在订阅面板生成凭据并兑换，得到个人 topic 的订阅地址和账号密码，在 ntfy App 里登录订阅即可接收推送。'
       ],
       en: [
         'Browse by date; filter by scope (all / mine / shared with project) and status (open / done / cancelled).',
         'Actions: check off, postpone to tomorrow, edit, delete, add manually.',
-        'Four source tags: manual, from open issues, daily LLM generation (carried over from yesterday), and LLM-parsed additions.',
+        'Four source tags: manual, from open issues, AI daily suggestions (valid for the same day only), and LLM-parsed additions.',
         'ntfy subscription: generate a credential in the subscription panel and redeem it for your personal topic URL and account; sign in with the ntfy app to receive pushes.'
       ]
     },
     tips: {
       zh: [
-        '每晚 23:00（次日为工作日时）系统自动为每人生成明日待办：未关闭问题按严重度取前 8 条，AI 再结合昨日日报补充至多 4 条（自动去重）。',
-        '每天 08:30 把过期未完成的待办自动顺延到今天；工作日 09:00 通过 ntfy 推送今日清单。',
+        '每晚 23:00（次日为工作日时）系统自动为每人生成明日待办：未关闭问题按严重度取前 8 条；只有当天存在非空日报时，AI 才结合该日报补充至多 4 条当日有效的建议（与在途待办、近 14 天 AI 建议自动去重）。',
+        '每天 08:30 把手工、issue、LLM 解析等非 AI 每日建议的未完成待办顺延到今天；前一日未处理的 AI 每日建议过期作废（变为已取消、留在原日，不再顺延）；用户当天主动「推迟」的 AI 建议可延至次日；工作日 09:00 通过 ntfy 推送今日清单。',
         '推迟 / 编辑 / 删除仅限待办创建者本人；勾选完成不限本人。'
       ],
       en: [
-        'At 23:00 every night (when the next day is a workday) the system generates tomorrow\'s todos per user: up to 8 open issues ordered by severity, plus up to 4 AI-suggested items from your latest report (deduplicated).',
-        'At 08:30 overdue unfinished todos roll over to today; at 09:00 on workdays the list is pushed via ntfy.',
+        'At 23:00 every night (when the next day is a workday) the system generates tomorrow\'s todos per user: up to 8 open issues ordered by severity; only when that day has a non-empty report does AI add up to 4 same-day-valid suggestions from that report (deduplicated against open todos and the last 14 days of AI suggestions).',
+        'At 08:30 unfinished manual, issue and LLM-parsed todos roll over to today; unhandled AI daily suggestions from the previous day expire (cancelled, kept on their original date, no longer rolled over); AI items the user explicitly postpones during the day may carry to the next day. At 09:00 on workdays the list is pushed via ntfy.',
         'Postpone / edit / delete are limited to the todo\'s creator; checking off is not.'
       ]
     }

@@ -42,7 +42,7 @@ export default {
     created: '已创建',
     createFailed: '创建失败',
     sourceIssue: '来自 issue',
-    sourceDaily: '昨日延续',
+    sourceDaily: 'AI 每日建议（当日有效）',
     sourceLLM: 'AI 添加',
     sourceManual: '手动添加',
     subscribeTitle: 'ntfy 订阅',

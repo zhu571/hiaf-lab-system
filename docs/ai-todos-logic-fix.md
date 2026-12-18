@@ -41,6 +41,9 @@
   目标日含已被用户显式「推迟」到明天的 `deferred` 项，见 PR #389）+ 近 14 天 `daily_llm` 标题
   （`RecentLLMTitles(userID, fromDate, toDate)`，含已取消/已完成）；归一比较继续用 `normalizeTitle`。
 - 未改：issue 来源 ≤8 条、LLM 补充 ≤4 条、并发 4、23:00 生成 / 23:30 清理 / 09:00 推送的调度时刻。
+- 文案同步：`daily_llm` 在待办页/仪表盘来源标签由「昨日延续」改为「AI 每日建议（当日有效）」
+  （en: AI daily suggestion (today only)），09:00 ntfy 推送中为「（AI 每日建议）」；应用内使用手册
+  （ManualView）的生成/顺延说明改为新口径（仅当日非空日报生成、未处理 AI 建议次日过期不滚入）。
 
 ## 4. 变更与测试
 
