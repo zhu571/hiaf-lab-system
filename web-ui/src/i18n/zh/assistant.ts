@@ -16,6 +16,7 @@ export default {
     attachmentInvalid: '仅支持文本文件（txt/md/csv/json/log/yaml），且不超过 100KB',
     attachmentUploadFailed: '上传附件失败',
     attachmentDeleteFailed: '删除附件失败',
+    attachmentLimit: '附件数量已达上限（5 个），超出部分未上传',
     share: '分享',
     shareTitle: '分享只读链接',
     shareCreate: '创建链接',

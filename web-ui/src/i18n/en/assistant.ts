@@ -17,6 +17,7 @@ export default {
     attachmentInvalid: 'Text files only (txt/md/csv/json/log/yaml), and no more than 100KB',
     attachmentUploadFailed: 'Failed to upload attachment',
     attachmentDeleteFailed: 'Failed to delete attachment',
+    attachmentLimit: 'Attachment limit reached (5); extra files were not uploaded',
     share: 'Share',
     shareTitle: 'Share read-only link',
     shareCreate: 'Create link',

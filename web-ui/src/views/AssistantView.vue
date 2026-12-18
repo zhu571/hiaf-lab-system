@@ -166,6 +166,7 @@
               ref="attachmentInput"
               class="assistant-attachment-input"
               type="file"
+              multiple
               :accept="attachmentAccept"
               @change="onAttachmentFile"
             />
@@ -575,21 +576,36 @@ function pickAttachment() {
 
 async function onAttachmentFile(event: Event) {
   const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+  const files = Array.from(input.files ?? [])
   input.value = ''
-  if (!file || !activeId.value) return
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  if (!attachmentExts.includes(ext) || file.size === 0 || file.size > attachmentMaxBytes) {
+  const sessionId = activeId.value
+  if (!files.length || !sessionId) return
+
+  const valid = files.filter((file) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+    return attachmentExts.includes(ext) && file.size > 0 && file.size <= attachmentMaxBytes
+  })
+  if (valid.length !== files.length) {
     showApiError(new Error('invalid attachment'), t('assistant.attachmentInvalid'))
-    return
   }
+  const remaining = Math.max(0, attachmentMaxCount - attachments.value.length)
+  const toUpload = valid.slice(0, remaining)
+  if (valid.length > toUpload.length) {
+    ElMessage.warning(t('assistant.attachmentLimit'))
+  }
+  if (!toUpload.length) return
+
   uploadingAttachment.value = true
   try {
-    const content = await file.text()
-    await createAssistantAttachment(activeId.value, file.name, content)
-    await loadAttachments()
-  } catch (err) {
-    showApiError(err, t('assistant.attachmentUploadFailed'))
+    for (const file of toUpload) {
+      try {
+        const content = await file.text()
+        await createAssistantAttachment(sessionId, file.name, content)
+      } catch (err) {
+        showApiError(err, t('assistant.attachmentUploadFailed'))
+      }
+    }
+    if (activeId.value === sessionId) await loadAttachments()
   } finally {
     uploadingAttachment.value = false
   }
