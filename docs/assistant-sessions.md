@@ -584,6 +584,9 @@ py-agent 侧 `tools/assistant.py`：
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
   归档/恢复捕获点击时的 sessionId：等待接口期间切换会话时只更新/移除原会话，不误删新选中会话、不改
   当前选择；归档/恢复导致当前会话变化时清空旧 messages/tool-calls/attachments 再加载。
+  `archivingSessionId`/`restoringSessionId`/`renamingSessionId`/`exportingSessionId`/`summarizingSessionId`
+  与对应 `*Current` computed 让只有发起会话的按钮显示 loading，其它会话的同类按钮在操作期间禁用；
+  `creating`/`summarizing`/`exporting`/`renaming`/`archiving`/`restoring` 入口均有 busy guard 防重复请求。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
   只读展示标题、摘要与对话，不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，
@@ -668,6 +671,8 @@ py-agent 侧 `tools/assistant.py`：
   拒绝等待期间切换会话不刷新新会话工具列表且返回原会话可见已拒绝状态、
   附件上传期间忽略重复选择且 loading 仅显示在上传会话、删除期间锁定关闭按钮且切换会话后不刷新
   新会话附件列表、
+  生成摘要 loading 只属发起会话、切走后摘要按钮禁用且不重复请求、结果写回原会话、
+  归档/恢复等待期间切换会话后新会话按钮不 loading 且 disabled、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

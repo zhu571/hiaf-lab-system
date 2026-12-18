@@ -56,6 +56,7 @@ import {
   listAdminAssistantToolCalls,
   startAssistantRunStream,
   cancelAssistantRun,
+  summarizeAssistantSession,
   createAssistantShare,
   listAssistantShares,
   revokeAssistantShare,
@@ -1377,6 +1378,9 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.find('.assistant-main-head strong').text()).toContain('会话B')
     expect(wrapper.text()).toContain('sess_b 的消息')
+    const archiveBtnB = wrapper.findAll('button').find((b2) => b2.text().trim() === '归档')!
+    expect(archiveBtnB.classes()).not.toContain('is-loading')
+    expect(archiveBtnB.attributes('disabled')).toBeDefined()
 
     resolveArchive({ archived: true })
     await flushPromises()
@@ -1422,6 +1426,9 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.find('.assistant-main-head strong').text()).toContain('归档B')
     expect(wrapper.text()).toContain('sess_b 的消息')
+    const restoreBtnB = wrapper.findAll('button').find((b2) => b2.text().trim() === '恢复')!
+    expect(restoreBtnB.classes()).not.toContain('is-loading')
+    expect(restoreBtnB.attributes('disabled')).toBeDefined()
 
     resolveRestore({ ...a, status: 'active' })
     await flushPromises()
@@ -2247,5 +2254,53 @@ describe('AssistantView', () => {
     await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话A'))!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).not.toContain('a.txt')
+  })
+
+  it('生成摘要 loading 只属发起会话，切走后禁用摘要且不重复请求，结果写回原会话', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let resolveSummary!: (value: AssistantSession) => void
+    vi.mocked(summarizeAssistantSession).mockReset()
+    vi.mocked(summarizeAssistantSession).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSummary = resolve
+        })
+    )
+    const wrapper = await mountView()
+    const summarizeA = wrapper.findAll('button').find((b) => b.text().trim() === '生成摘要')!
+    await summarizeA.trigger('click')
+    await flushPromises()
+    expect(summarizeAssistantSession).toHaveBeenCalledWith('sess_a')
+    expect(summarizeA.classes()).toContain('is-loading')
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    const summarizeB = wrapper.findAll('button').find((b) => b.text().trim() === '生成摘要')!
+    expect(summarizeB.classes()).not.toContain('is-loading')
+    expect(summarizeB.attributes('disabled')).toBeDefined()
+    await summarizeB.trigger('click')
+    await flushPromises()
+    expect(summarizeAssistantSession).toHaveBeenCalledTimes(1)
+
+    resolveSummary({ ...sessionA, summary: '已生成摘要内容' })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('已生成摘要内容')
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话A'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已生成摘要内容')
+    expect(wrapper.findAll('button').find((b) => b.text().trim() === '生成摘要')!.classes()).not.toContain('is-loading')
   })
 })
