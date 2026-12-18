@@ -2116,4 +2116,136 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('已拒绝')
   })
+
+  it('附件上传期间忽略重复选择，loading 仅显示在上传会话', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const createdAttachment = {
+      id: 'att_new',
+      session_id: 'sess_a',
+      user_id: 'user_01',
+      filename: 'new.txt',
+      content_type: 'text/plain',
+      size_bytes: 1,
+      created_at: '2026-12-20T10:00:00+08:00'
+    }
+    let uploaded = false
+    vi.mocked(listAssistantAttachments).mockReset()
+    vi.mocked(listAssistantAttachments).mockImplementation(async (id) => ({
+      items: id === 'sess_a' && uploaded ? [createdAttachment] : []
+    }))
+    let resolveCreate!: (value: typeof createdAttachment) => void
+    vi.mocked(createAssistantAttachment).mockReset()
+    vi.mocked(createAssistantAttachment).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        })
+    )
+    const wrapper = await mountView()
+    const file = new File(['a'], 'new.txt', { type: 'text/plain' })
+    Object.defineProperty(file, 'text', { value: () => Promise.resolve('a') })
+    const input = wrapper.find('input.assistant-attachment-input')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(createAssistantAttachment).toHaveBeenCalledTimes(1)
+    expect(createAssistantAttachment).toHaveBeenCalledWith('sess_a', 'new.txt', 'a')
+    const attachBtn = wrapper.findAll('button').find((b) => b.text().trim() === '附件')!
+    expect(attachBtn.classes()).toContain('is-loading')
+    expect(attachBtn.attributes('disabled')).toBeDefined()
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    const attachBtnB = wrapper.findAll('button').find((b) => b.text().trim() === '附件')!
+    expect(attachBtnB.classes()).not.toContain('is-loading')
+    expect(attachBtnB.attributes('disabled')).toBeDefined()
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(createAssistantAttachment).toHaveBeenCalledTimes(1)
+
+    uploaded = true
+    resolveCreate(createdAttachment)
+    await flushPromises()
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话A'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('new.txt')
+  })
+
+  it('删除附件期间锁定关闭按钮，切换会话后不刷新新会话附件列表', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const attA = {
+      id: 'att_a',
+      session_id: 'sess_a',
+      user_id: 'user_01',
+      filename: 'a.txt',
+      content_type: 'text/plain',
+      size_bytes: 1,
+      created_at: '2026-12-20T10:00:00+08:00'
+    }
+    const attB = { ...attA, id: 'att_b', session_id: 'sess_b', filename: 'b.txt' }
+    let deletedA = false
+    let bCalls = 0
+    vi.mocked(listAssistantAttachments).mockReset()
+    vi.mocked(listAssistantAttachments).mockImplementation(async (id) => {
+      if (id === 'sess_b') {
+        bCalls++
+        return { items: [attB] }
+      }
+      return { items: deletedA ? [] : [attA] }
+    })
+    let resolveDelete!: (value: { deleted: boolean }) => void
+    vi.mocked(deleteAssistantAttachment).mockReset()
+    vi.mocked(deleteAssistantAttachment).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDelete = resolve
+        })
+    )
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('a.txt')
+    await wrapper.find('.assistant-attachments .el-tag__close').trigger('click')
+    await flushPromises()
+    expect(deleteAssistantAttachment).toHaveBeenCalledWith('sess_a', 'att_a')
+    expect(wrapper.findAll('.assistant-attachments .el-tag__close')).toHaveLength(0)
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('b.txt')
+    const bCallsBefore = bCalls
+    expect(wrapper.findAll('.assistant-attachments .el-tag__close')).toHaveLength(0)
+    deletedA = true
+    resolveDelete({ deleted: true })
+    await flushPromises()
+    expect(bCalls).toBe(bCallsBefore)
+    expect(wrapper.findAll('.assistant-attachments .el-tag__close')).toHaveLength(1)
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话A'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('a.txt')
+  })
 })
