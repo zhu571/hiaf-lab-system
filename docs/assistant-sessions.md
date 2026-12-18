@@ -345,6 +345,11 @@
    显示提示、Ctrl+Enter 不调用 startAssistantRunStream），全量 88 文件 / 540 用例、`vue-tsc` 通过；
    生产静态 `index-DdLl6erR.js`（AssistantView chunk 含 quotaExhausted/「今日提问次数已用完」）、
    `lab-server` healthy、`/health` 200。
+30. **助手回答复制（#414，生产 `595fb42`）**：assistant 消息（非 `__streaming__` 占位）下方显示
+   「复制回答」链接按钮 → `navigator.clipboard.writeText(m.content)`，成功/失败提示沿用既有模式；
+   新增 vitest（点击按钮 → writeText 收到回答正文），全量 88 文件 / 541 用例、`vue-tsc --noEmit` 通过；
+   生产静态 `index-B_0tTbU6.js`、容器内 AssistantView chunk 含 copyAnswer/「复制回答」、
+   `lab-server` healthy、`/health` 200。
 
 ## 5. 回复链路
 
