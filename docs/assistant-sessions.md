@@ -456,6 +456,14 @@
     回底后 result 高度增长继续到 900）；全量 `npx vitest run` 88 文件 / 562 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-C9D-dEK7.js（111 文件），生产部署 `257a614` 后
     `/health` 200、`lab-server` healthy，首页引用 index-C9D-dEK7.js。
+43. **列表排序稳定 tie-break（#440，生产 `895a477`）**：`ListVisibleSessions` 增加 `id DESC`（与
+    `ListSessions` 一致）；`ListMessagesBySession` 改为 `ORDER BY created_at, id`（与分页反转后的
+    正序一致）；`ListToolCallsBySession` 增加 `tc.id DESC`；`ListSharesBySession` 增加 `id DESC`；
+    `ListAttachmentsBySession` 增加 `id`。新增 DB 用例 `TestDBTieBreakOrdering`：并列时间戳会话按
+    id DESC 稳定 offset 分页、并列时间戳消息旧全量/分页均按升序 id 且分页为后两条；`go test ./assistant`
+    （带生产只读测试库，25.6s）全绿。仅后端改动，无静态产物变化（index-C9D-dEK7.js 仍为 111 文件）；
+    生产部署 `895a477` 后消息分页实测仍为 26 条 / 6 页、合并顺序与旧全量一致，`/health` 200、
+    `lab-server` healthy。
 
 ## 5. 回复链路
 
