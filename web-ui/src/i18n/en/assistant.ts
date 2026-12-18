@@ -26,6 +26,9 @@ export default {
     shareCopy: 'Copy',
     shareCopied: 'Link copied',
     shareCopyFailed: 'Failed to copy link',
+    copyAnswer: 'Copy answer',
+    answerCopied: 'Answer copied',
+    copyFailed: 'Copy failed',
     shareLinkHint:
       'Anyone with the link can view this session read-only. It stops working once expired or revoked. The full link is shown only once.',
     shareDays1: 'Valid 1 day',

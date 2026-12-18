@@ -843,4 +843,27 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(startAssistantRunStream).not.toHaveBeenCalled()
   })
+
+  it('助手回答可一键复制', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [makeMessage({ id: 'm_ans', role: 'assistant', content: '检查密封圈并复测' })]
+    })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const wrapper = await mountView()
+    const copyBtn = wrapper.findAll('button').find((b) => b.text().includes('复制回答'))
+    expect(copyBtn).toBeTruthy()
+    await copyBtn!.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('检查密封圈并复测')
+  })
 })

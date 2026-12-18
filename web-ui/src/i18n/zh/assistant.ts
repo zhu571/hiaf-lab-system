@@ -25,6 +25,9 @@ export default {
     shareCopy: '复制',
     shareCopied: '链接已复制',
     shareCopyFailed: '复制链接失败',
+    copyAnswer: '复制回答',
+    answerCopied: '已复制回答',
+    copyFailed: '复制失败',
     shareLinkHint:
       '任何拿到链接的人都能只读查看本会话；过期或撤销后立即失效，完整链接只在创建时显示一次，请立即复制。',
     shareDays1: '1 天内有效',
