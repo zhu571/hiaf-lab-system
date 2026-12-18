@@ -404,6 +404,8 @@ py-agent 侧 `tools/assistant.py`：
 - run 创建时计数，失败尝试也计入，防止刷接口。
 - 超限返回 `429 quota_exceeded`。
 - `GET /usage` 返回 `runs/input_tokens/output_tokens/run_limit`，前端显示“今日用量”与 Token 入/出。
+- 前端配额用尽提示：`usage.runs >= usage.run_limit` 时发送按钮禁用并显示 `quotaExhausted` 提示，
+  Ctrl+Enter 也被前端拦截（服务端 429 quota_exceeded 仍兜底）；配额按角色区分。
 
 ## 7. 前端
 
@@ -452,7 +454,8 @@ py-agent 侧 `tools/assistant.py`：
   空会话 messages/tool-calls/attachments 返回 `items: null` 时防渲染崩溃、admin 展开行查看他人会话
   只读弹窗与接口参数、run 成功后刷新会话列表（首条消息自动命名即时显示）、
   会话列表满 50 条显示「加载更多会话」并点击按 offset=50 追加下一页、admin 工具调用满 50 条显示
-  「加载更多调用记录」并点击按 offset=50 追加 tool_50）、
+  「加载更多调用记录」并点击按 offset=50 追加 tool_50、配额用完显示提示且发送按钮禁用
+  （Ctrl+Enter 不触发 run））、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

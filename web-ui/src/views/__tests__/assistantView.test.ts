@@ -821,4 +821,26 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('tool_50')
     expect(wrapper.findAll('button').some((b) => b.text().includes('加载更多调用记录'))).toBe(false)
   })
+
+  it('配额用完：显示提示且发送按钮禁用，Ctrl+Enter 也不发送', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 100,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('还能问吗')
+    const sendBtn = wrapper.findAll('button').find((b) => b.text().includes('发送'))!
+    expect(sendBtn.attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('今日提问次数已用完')
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(startAssistantRunStream).not.toHaveBeenCalled()
+  })
 })
