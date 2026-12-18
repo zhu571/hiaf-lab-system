@@ -525,6 +525,9 @@ py-agent 侧 `tools/assistant.py`：
   发送/result 到达后，旧的分页响应由 `messageRequestSeq` 判为过期并丢弃，`has_more` 随分页结果更新。
   `messagesBox` 在插入前记录 `scrollHeight`/`scrollTop`，`nextTick` 后按新增高度补偿 `scrollTop`，
   保持点击前的阅读锚点（不会因前置历史突然跳到顶部旧消息）。
+- 消息区自动滚动：首屏/切换会话加载消息后定位到最新消息底部；用户主动发送时贴底；流式 delta 与
+  result 仅在接近底部（`scrollHeight - scrollTop - clientHeight <= 48`）时自动跟随，用户上翻阅读
+  历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`，均经 `nextTick`）。
 - 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
   流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
@@ -603,6 +606,7 @@ py-agent 侧 `tools/assistant.py`：
   发送新消息后保留已加载的历史消息并合并本轮结果（移除流式占位、不重复）、
   长会话首屏取最近 100 条并显示「加载更早消息」、点击按 before 游标向前合并且按钮随 has_more 消失、
   切换会话后旧会话的加载更早响应不拼进当前会话、加载更早消息后按新增高度补偿 scrollTop 保持阅读锚点、
+  进入会话加载消息后自动定位到最新消息底部、流式增量仅在接近底部时跟随滚动且上翻后不强制拉到底、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
