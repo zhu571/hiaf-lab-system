@@ -205,6 +205,50 @@ describe('AssistantView', () => {
     expect((textarea.element as HTMLTextAreaElement).value).toBe('')
   })
 
+  it('run 成功后刷新会话列表：首条消息自动命名立即显示', async () => {
+    vi.mocked(listAssistantSessions)
+      .mockResolvedValueOnce({ items: [makeSession({ title: '新会话' })] })
+      .mockResolvedValue({ items: [makeSession({ title: '怎么排查真空异常' })] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const reply: AssistantRunResult = {
+      run: {
+        id: 'run_01',
+        session_id: 'sess_01',
+        user_id: 'user_01',
+        status: 'done',
+        model: 'py-agent',
+        prompt_version: 'v1',
+        input_tokens: 0,
+        output_tokens: 0,
+        started_at: '2026-12-01T10:00:00+08:00'
+      },
+      messages: [
+        makeMessage({ id: 'msg_02', content: '怎么排查真空异常' }),
+        makeMessage({ id: 'msg_03', role: 'assistant', content: '建议检查前级泵与密封' })
+      ]
+    }
+    vi.mocked(startAssistantRunStream).mockImplementation(async (_id, _content, handlers) => {
+      handlers.onResult(reply)
+    })
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('新会话')
+    await wrapper.find('textarea').setValue('怎么排查真空异常')
+    const sendBtn = wrapper.findAll('button').find((b) => b.text().includes('发送'))!
+    await sendBtn.trigger('click')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('怎么排查真空异常')
+    expect(wrapper.text()).not.toContain('新会话')
+  })
+
   it('admin 展示近 7 天健康度，member 不请求', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
