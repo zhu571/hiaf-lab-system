@@ -627,4 +627,93 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(deleteAssistantAttachment).toHaveBeenCalledWith('sess_01', 'att_01')
   })
+
+  it('附件：一次选择多个文件依次上传，跳过非法文件', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(createAssistantAttachment).mockResolvedValue({
+      id: 'att_x',
+      session_id: 'sess_01',
+      user_id: 'user_01',
+      filename: 'a.txt',
+      content_type: 'text/plain',
+      size_bytes: 1,
+      created_at: '2026-12-16T10:00:00+08:00'
+    })
+    const makeFile = (name: string, content: string) => {
+      const f = new File([content], name, { type: 'text/plain' })
+      Object.defineProperty(f, 'text', { value: () => Promise.resolve(content) })
+      return f
+    }
+    const wrapper = await mountView()
+    await flushPromises()
+    const input = wrapper.find('input.assistant-attachment-input')
+    Object.defineProperty(input.element, 'files', {
+      value: [makeFile('a.txt', 'a'), makeFile('bad.exe', 'x'), makeFile('b.md', 'b')],
+      configurable: true
+    })
+    await input.trigger('change')
+    await flushPromises()
+    expect(createAssistantAttachment).toHaveBeenCalledTimes(2)
+    expect(createAssistantAttachment).toHaveBeenNthCalledWith(1, 'sess_01', 'a.txt', 'a')
+    expect(createAssistantAttachment).toHaveBeenNthCalledWith(2, 'sess_01', 'b.md', 'b')
+  })
+
+  it('附件：剩余额度不足时只上传前面的文件', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({
+      items: ['att_1', 'att_2', 'att_3', 'att_4'].map((id) => ({
+        id,
+        session_id: 'sess_01',
+        user_id: 'user_01',
+        filename: `${id}.txt`,
+        content_type: 'text/plain',
+        size_bytes: 1,
+        created_at: '2026-12-16T10:00:00+08:00'
+      }))
+    })
+    vi.mocked(createAssistantAttachment).mockResolvedValue({
+      id: 'att_5',
+      session_id: 'sess_01',
+      user_id: 'user_01',
+      filename: 'first.txt',
+      content_type: 'text/plain',
+      size_bytes: 1,
+      created_at: '2026-12-16T10:00:00+08:00'
+    })
+    const makeFile = (name: string, content: string) => {
+      const f = new File([content], name, { type: 'text/plain' })
+      Object.defineProperty(f, 'text', { value: () => Promise.resolve(content) })
+      return f
+    }
+    const wrapper = await mountView()
+    await flushPromises()
+    const input = wrapper.find('input.assistant-attachment-input')
+    Object.defineProperty(input.element, 'files', {
+      value: [makeFile('first.txt', '1'), makeFile('second.txt', '2')],
+      configurable: true
+    })
+    await input.trigger('change')
+    await flushPromises()
+    expect(createAssistantAttachment).toHaveBeenCalledTimes(1)
+    expect(createAssistantAttachment).toHaveBeenCalledWith('sess_01', 'first.txt', '1')
+  })
 })
