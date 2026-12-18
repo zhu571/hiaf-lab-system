@@ -2382,4 +2382,60 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('新回答')
     expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
   })
+
+  it('流式期间输入的下一个问题草稿在 result 到达时不被清空', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          finish = () => {
+            h.onResult({
+              run: {
+                id: 'run_draft',
+                session_id: 'sess_01',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [
+                makeMessage({ id: 'msg_u', content: '第一问' }),
+                makeMessage({ id: 'msg_a', role: 'assistant', content: '第一问的回答' })
+              ]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('第一问')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    await textarea.setValue('下一个问题的草稿')
+    handlers.onDelta?.('第一问的回')
+    await flushPromises()
+    finish()
+    await flushPromises()
+
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('下一个问题的草稿')
+    expect(wrapper.text()).toContain('第一问的回答')
+  })
 })
