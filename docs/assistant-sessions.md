@@ -392,6 +392,13 @@
    全量 `npx vitest run` 88 文件 / 548 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
    静态产物重建 index-DHj6md9T.js（111 文件），生产部署 `ebcd65a` 后 `/health` 200、`lab-server` healthy，
    首页引用 index-DHj6md9T.js。
+36. **会话操作绑定点击时的会话（#426，生产 `934723c`）**：`archiveActive`/`restoreActive` 捕获点击时
+    `sessionId`，等待接口期间切换会话时只移除原会话，只有它仍是当前会话才切换选择并清空/重载
+    messages、toolCalls、attachments；`renameActive`/`summarizeActive`/`exportActive` 捕获点击时的目标对象
+    （导出文件名也用原 id）。新增 3 个 vitest（归档成功后切到剩余首个、归档等待期间切换不误删新会话、
+    恢复等待期间切换不改变当前选择）；全量 `npx vitest run` 88 文件 / 551 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-CYEpSpIR.js（111 文件），生产部署 `934723c` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-CYEpSpIR.js。
 
 ## 5. 回复链路
 
