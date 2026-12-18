@@ -866,4 +866,54 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith('检查密封圈并复测')
   })
+
+  it('生成中 Ctrl+Enter 不会重复发送', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, handlers) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            handlers.onResult({
+              run: {
+                id: 'run_01',
+                session_id: 'sess_01',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [makeMessage({ id: 'msg_02', content: '第一个问题' })]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('第一个问题')
+    const sendBtn = wrapper.findAll('button').find((b) => b.text().includes('发送'))!
+    await sendBtn.trigger('click')
+    await flushPromises()
+    expect(startAssistantRunStream).toHaveBeenCalledTimes(1)
+
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(startAssistantRunStream).toHaveBeenCalledTimes(1)
+
+    finish()
+    await flushPromises()
+  })
 })

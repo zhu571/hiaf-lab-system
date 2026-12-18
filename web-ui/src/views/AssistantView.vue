@@ -800,6 +800,7 @@ async function createSession() {
 }
 
 async function sendMessage() {
+  if (sending.value) return
   const content = draft.value.trim()
   if (!content || !activeId.value) return
   if (quotaExhausted.value) {
