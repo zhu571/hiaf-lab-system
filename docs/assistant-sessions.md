@@ -294,6 +294,16 @@
     `daily_llm` 全表 60 cancelled / 0 pending/deferred，2026-12-18 无待办行。详见
     `docs/ai-todos-logic-fix.md` §6；`expired>0` 与「有当日日报时正常生成」路径待后续真实数据验证
     （已由单测/真实 PG 测试覆盖）。
+21. **run 成功后刷新会话标题（#398，生产 `9e60bf5`）**：`onResult` 追加 `refreshSessionsAfterRun()`（仅重拉
+    会话列表、不重载消息）；新增 vitest 覆盖首次列表「新会话」→ run 成功 → 第二次列表返回自动标题且页面
+    立即显示；前端 88 文件 / 535 用例通过；生产静态 `index-CluphRJk.js`、`/health` 200。
+22. **AI 每日建议来源标签与使用手册同步（#399，生产 `07871a9`）**：待办页/仪表盘标签改
+    「AI 每日建议（当日有效）」（en: AI daily suggestion (today only)）、ntfy 推送改「（AI 每日建议）」、
+    ManualView 手册改新口径（仅当日非空日报生成、未处理 AI 建议次日过期不顺延、用户主动推迟可延次日）；
+    `go test ./todos` 与前端 535 用例通过；生产静态 `index-0irv_BjI.js`，镜像内 ManualView chunk 含新文案。
+23. **Markdown 导出增强（#400，生产 `1c54d6c`）**：生产 API 导出实测 `200 text/markdown`：标题、
+    `会话 ID`、创建/更新时间、状态 active、`附件（仅文件名，不含正文）：export-notes.txt`、`## 用户` 与
+    消息正文齐全；附件正文 `SECRET_EXPORT_PRODUCTION_BODY` 不出现在导出中；测试会话已归档。
 
 ## 5. 回复链路
 
