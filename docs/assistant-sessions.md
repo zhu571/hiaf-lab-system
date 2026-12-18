@@ -655,7 +655,9 @@ py-agent 侧 `tools/assistant.py`：
   （已存在 id 原位更新、新 id 追加），不会覆盖已加载的会话历史消息；result 到达时仅当草稿仍等于
   本轮发送内容才清空，用户生成期间输入的下一个问题草稿不会被清掉。
 - SSE `error` 事件：移除本地 `__streaming__` 占位并调用 `loadMessages()` 重拉持久化消息（上游失败时
-  本轮 user 消息可能已落库、run 记为 failed），草稿保留供用户重试/修改。
+  本轮 user 消息可能已落库、run 记为 failed），草稿保留供用户重试/修改；同时 `loadUsage()` 刷新
+  用量（失败 run 也计入配额）与 `refreshSessionsAfterRun()` 刷新会话标题（user 消息落库可能触发
+  首条自动命名）；`loadUsage` 带 `usageRequestSeq` 只采纳最新响应，旧响应不会覆盖新用量。
 - 流式占位回答为 `reactive` 对象，delta 到达即触发重绘；流式状态绑定发起会话 `streamingSessionId`，
   切换会话后迟到的 delta/result 不会写入当前会话，停止按钮只在发起会话显示且取消的仍是原会话；
   切回发起会话时 `loadMessages` 会把尚未落库的本地占位回答合并回列表。`loadMessages`/`loadToolCalls`/
@@ -731,7 +733,7 @@ py-agent 侧 `tools/assistant.py`：
   归档/恢复等待期间切换会话后新会话按钮不 loading 且 disabled、
   从有更早消息的旧会话新建会话后不继承 has_more、新会话流式输出和 result 后均不出现「加载更早消息」、
   流式期间输入的下一个问题草稿在 result 到达时保留、
-  SSE error 后重拉已持久化的本轮用户消息并移除流式占位、
+  SSE error 后重拉已持久化的本轮用户消息并移除流式占位、同时刷新用量与会话自动标题、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

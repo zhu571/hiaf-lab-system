@@ -2440,8 +2440,11 @@ describe('AssistantView', () => {
   })
 
   it('SSE error 后重拉已持久化的本轮用户消息并移除流式占位', async () => {
-    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     let errored = false
+    vi.mocked(listAssistantSessions).mockReset()
+    vi.mocked(listAssistantSessions).mockImplementation(async () => ({
+      items: [makeSession({ title: errored ? '这次的问题' : '新会话' })]
+    }))
     vi.mocked(listAssistantMessages).mockReset()
     vi.mocked(listAssistantMessages).mockImplementation(async () => ({
       items: errored
@@ -2451,14 +2454,15 @@ describe('AssistantView', () => {
     }))
     vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
     vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
-    vi.mocked(getAssistantUsage).mockResolvedValue({
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage).mockImplementation(async () => ({
       date: '2026-12-01',
-      runs: 0,
+      runs: errored ? 1 : 0,
       input_tokens: 0,
       output_tokens: 0,
       tool_calls: 0,
       run_limit: 100
-    })
+    }))
     let handlers!: AssistantStreamHandlers
     let resolveStream!: () => void
     vi.mocked(startAssistantRunStream).mockImplementation(
@@ -2482,6 +2486,10 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('部分回答')
     expect(wrapper.text()).toContain('旧消息')
     expect(wrapper.text()).toContain('这次的问题')
+    expect(wrapper.find('.assistant-session').text()).toContain('这次的问题')
+    expect(wrapper.text()).toContain('今日用量 1/100')
+    expect(getAssistantUsage).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(listAssistantSessions).mock.calls.length).toBeGreaterThanOrEqual(2)
     resolveStream()
     await flushPromises()
   })
