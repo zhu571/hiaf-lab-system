@@ -515,6 +515,8 @@ py-agent 侧 `tools/assistant.py`：
 - 长会话消息分页：首屏 `listAssistantMessages(id, {limit:100})`；`has_more` 时消息区顶部显示
   「加载更早消息」，以当前最早消息 id 为 `before` 取更早一页并去重拼到列表头部；切换会话或
   发送/result 到达后，旧的分页响应由 `messageRequestSeq` 判为过期并丢弃，`has_more` 随分页结果更新。
+  `messagesBox` 在插入前记录 `scrollHeight`/`scrollTop`，`nextTick` 后按新增高度补偿 `scrollTop`，
+  保持点击前的阅读锚点（不会因前置历史突然跳到顶部旧消息）。
 - 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
   流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
@@ -592,7 +594,7 @@ py-agent 侧 `tools/assistant.py`：
   分享弹窗切换会话后旧分享列表响应不覆盖当前列表、旧会话创建链接响应不显示到当前弹窗、
   发送新消息后保留已加载的历史消息并合并本轮结果（移除流式占位、不重复）、
   长会话首屏取最近 100 条并显示「加载更早消息」、点击按 before 游标向前合并且按钮随 has_more 消失、
-  切换会话后旧会话的加载更早响应不拼进当前会话、
+  切换会话后旧会话的加载更早响应不拼进当前会话、加载更早消息后按新增高度补偿 scrollTop 保持阅读锚点、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

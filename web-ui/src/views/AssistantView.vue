@@ -147,7 +147,7 @@
         </div>
         <div v-if="loadingMessages" v-loading="true" class="assistant-messages-loading" />
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
-        <div v-else class="assistant-messages">
+        <div v-else ref="messagesBox" class="assistant-messages">
           <div v-if="hasEarlierMessages" class="assistant-load-earlier">
             <el-button
               size="small"
@@ -384,7 +384,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -481,6 +481,7 @@ const createdShareUrl = ref('')
 const attachments = ref<AssistantAttachment[]>([])
 const uploadingAttachment = ref(false)
 const attachmentInput = ref<HTMLInputElement | null>(null)
+const messagesBox = ref<HTMLElement | null>(null)
 // 当前进行中的流式占位回答；独立于 messages，切换会话后回来仍能恢复未落库的增量
 let streamingMessage: AssistantMessage | null = null
 
@@ -723,6 +724,9 @@ async function loadEarlierMessages() {
   if (!sessionId || loadingEarlierMessages.value || !hasEarlierMessages.value || !messages.value.length) return
   const seq = messageRequestSeq
   const before = messages.value[0].id
+  const box = messagesBox.value
+  const prevScrollHeight = box?.scrollHeight ?? 0
+  const prevScrollTop = box?.scrollTop ?? 0
   loadingEarlierMessages.value = true
   try {
     const res = await listAssistantMessages(sessionId, { limit: messagePageSize, before })
@@ -731,6 +735,11 @@ async function loadEarlierMessages() {
     const older = (res.items ?? []).filter((m) => !known.has(m.id))
     messages.value = [...older, ...messages.value]
     hasEarlierMessages.value = res.has_more ?? false
+    if (box && older.length) {
+      await nextTick()
+      // 保持阅读锚点：前置插入后把新增高度补偿到 scrollTop，用户仍看到点击前的那条消息
+      box.scrollTop = box.scrollHeight - prevScrollHeight + prevScrollTop
+    }
   } catch (err) {
     if (seq !== messageRequestSeq || activeId.value !== sessionId) return
     showApiError(err, t('assistant.messagesFailed'))
