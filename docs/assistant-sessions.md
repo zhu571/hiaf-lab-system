@@ -852,6 +852,14 @@
     89 文件 / 609 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
     index-B1GyvxIv.js（112 文件），生产部署 `8bd59a9` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-B1GyvxIv.js。
+96. **项目列表加载失败行内提示与重试（#540，生产 `7fc4eaa`）**：新增 `projectsLoadError`；
+    `loadProjects` 失败时保留旧项目列表并在新建区显示「加载项目列表失败」行内提示与「重试」按钮
+    （重新 `loadProjects()`），不再静默清空项目选项；新增 zh/en i18n key
+    `assistant.projectsLoadFailed` 与 `.assistant-projects-error` 间距。新增 1 个 vitest（`listProjects`
+    首次 reject → 显示加载项目列表失败 → 点击重试第二次返回项目 → 调用 2 次且错误文案消失）；
+    全量 `npx vitest run` 89 文件 / 610 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-CRmpt9yi.js（112 文件），生产部署 `7fc4eaa` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-CRmpt9yi.js。
 
 ## 5. 回复链路
 
