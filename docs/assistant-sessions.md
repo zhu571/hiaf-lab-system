@@ -796,8 +796,9 @@ py-agent 侧 `tools/assistant.py`：
   历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`
   贴底等待两轮 `nextTick`：`messages` 与 `loadingMessages` 同轮变化时首轮可能先于实际 DOM patch，
   实测会拿到 null 的 `messagesBox`（Playwright E2E 发现首屏 scrollTop 仍为 0），两轮后稳定挂载。
-- 助手消息下方提供「复制回答」：`navigator.clipboard.writeText(m.content)`，成功/失败均提示；
-  流式占位消息（`__streaming__`）不显示复制按钮。
+- 助手消息下方提供「复制回答」：优先 `navigator.clipboard.writeText(m.content)`；内网 HTTP 等非安全
+  上下文没有 Clipboard API 时退回临时只读 textarea + `document.execCommand('copy')`（finally 移除
+  临时节点），仍失败则提示；分享链接复制复用同一 helper。流式占位消息（`__streaming__`）不显示复制按钮。
 - 支持重命名、归档/恢复、导出、摘要、错误提示（带 request_id）。重命名/导出/摘要捕获点击时的会话对象，
   归档/恢复捕获点击时的 sessionId：等待接口期间切换会话时只更新/移除原会话，不误删新选中会话、不改
   当前选择；归档/恢复导致当前会话变化时清空旧 messages/tool-calls/attachments 再加载。
@@ -926,6 +927,7 @@ py-agent 侧 `tools/assistant.py`：
   窗口重新获得焦点时刷新用量并跨日解除发送按钮禁用、
   配额重校验期间切换会话后旧会话的待发内容不会继续发送、
   输入搜索词但未回车时加载更多仍使用上次已应用的搜索条件（q 为空、offset 50 正常追加第 51 条）、
+  非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
