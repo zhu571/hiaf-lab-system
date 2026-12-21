@@ -3618,6 +3618,8 @@ describe('AssistantView', () => {
     expect(messageCalls).toBe(2)
     expect(wrapper.text()).toContain('旧消息仍在')
     expect(wrapper.text()).toContain('消息加载失败')
+    expect(wrapper.find('.assistant-messages-error').exists()).toBe(true)
+    expect(wrapper.find('.assistant-messages .assistant-inline-error').exists()).toBe(false)
     const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
     expect(retry).toBeTruthy()
     await retry.trigger('click')

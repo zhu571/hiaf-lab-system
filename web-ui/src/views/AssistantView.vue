@@ -214,11 +214,12 @@
           <el-button size="small" type="primary" @click="loadMessages">{{ t('common.retry') }}</el-button>
         </el-empty>
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
-        <div v-else ref="messagesBox" class="assistant-messages">
-          <div v-if="messagesLoadError" class="assistant-inline-error">
+        <template v-else>
+          <div v-if="messagesLoadError" class="assistant-inline-error assistant-messages-error">
             <span>{{ t('assistant.messagesFailed') }}</span>
             <el-button link type="primary" size="small" @click="loadMessages">{{ t('common.retry') }}</el-button>
           </div>
+          <div ref="messagesBox" class="assistant-messages">
           <div v-if="hasEarlierMessages" class="assistant-load-earlier">
             <el-button
               size="small"
@@ -245,7 +246,8 @@
               {{ m.role === 'assistant' ? t('assistant.copyAnswer') : t('assistant.copyMessage') }}
             </el-button>
           </div>
-        </div>
+          </div>
+        </template>
         <div class="assistant-compose">
           <el-input
             v-model="draft"
@@ -1954,6 +1956,9 @@ async function startQuotedSession(quote: AssistantQuote) {
   margin-bottom: var(--space-2);
 }
 .assistant-sessions-error {
+  margin-bottom: var(--space-2);
+}
+.assistant-messages-error {
   margin-bottom: var(--space-2);
 }
 .assistant-attachment-input {
