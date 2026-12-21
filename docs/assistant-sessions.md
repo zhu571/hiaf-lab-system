@@ -973,6 +973,10 @@
      `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-DlOchL-2.js（112 文件），
      生产部署 `c8f00e8` 后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，
      首页引用 index-DlOchL-2.js。
+112. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `597284d`（含 #561 停止接口
+     400 不误报、#563 py-agent 流关闭/usage 结算、#566 消息重载失败行内提示）上
+     `workflow_dispatch` run 50883225573 **success：Playwright 24 passed (1.8m)**；普通
+     push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c8f00e8`（index-DlOchL-2.js）。
 
 ## 5. 回复链路
 
