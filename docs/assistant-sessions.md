@@ -678,6 +678,13 @@
     列表 51 项含「旧会话-50」）；全量 `npx vitest run` 88 文件 / 588 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-BoMwJFoQ.js（111 文件），生产部署 `00d9e30` 后
     `/health` 200、`lab-server` healthy，首页引用 index-BoMwJFoQ.js。
+70. **SSE 终止事件立即收尾，不等待连接关闭（#494，生产 `ddc1d80`）**：`startAssistantRunStream`
+    解析到 `event: done` 立即 `reader.cancel()` 并 return，不再依赖服务端/代理关闭连接；`event: error`
+    回调后同样 cancel+return。避免代理保持连接时 `onResult` 已显示回答但 `sending` 永久 true、发送
+    按钮一直 loading。新增 1 个 API 测试（只 enqueue `result + done` 但永不 close 的 ReadableStream
+    → 与 200ms timeout race 仍返回 returned，且 onResult 收到 RESULT）；全量 `npx vitest run` 88 文件 /
+    589 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CwMAC9ss.js
+    （111 文件），生产部署 `ddc1d80` 后 `/health` 200、`lab-server` healthy，首页引用 index-CwMAC9ss.js。
 
 ## 5. 回复链路
 
