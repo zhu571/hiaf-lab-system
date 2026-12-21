@@ -1620,6 +1620,9 @@ describe('AssistantView', () => {
     resolveA(detail('sess_admin_a', '管理员查看A'))
     await flushPromises()
     expect(wrapper.text()).toContain('管理员查看B 的内容')
+    expect(wrapper.find('.assistant-admin-session-role').text()).toContain(
+      formatDateTime('2026-12-01T10:00:00+08:00')
+    )
     expect(wrapper.text()).not.toContain('管理员查看A 的内容')
   })
 

@@ -429,7 +429,10 @@
               :key="m.id"
               :class="['assistant-admin-session-message', m.role]"
             >
-              <span class="assistant-admin-session-role">{{ roleLabel(m.role) }}</span>
+              <span class="assistant-admin-session-role">
+                {{ roleLabel(m.role) }}
+                <span class="assistant-message-time">· {{ formatDateTime(m.created_at) }}</span>
+              </span>
               <p class="assistant-admin-session-text">{{ m.content }}</p>
             </div>
           </div>
