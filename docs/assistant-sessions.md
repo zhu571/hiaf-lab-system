@@ -964,6 +964,15 @@
      github.com/zhu571/hiaf-lab-system/go-server/assistant 29.844s**，无数据竞争报告（覆盖
      `quotaMu` 并发配额、取消/运行句柄、自动摘要等）；无代码/静态改动，生产仍 `a3b97dd`
      （index-Bk9JUNUj.js）。
+111. **已有消息时重载失败保留旧消息并显示行内错误与重试（#566，生产 `c8f00e8`）**：
+     `.assistant-messages` 顶部（`hasEarlierMessages` 之前）新增 `v-if="messagesLoadError"` 的
+     `.assistant-inline-error`「消息加载失败」+「重试」按钮（调用 `loadMessages()`），仅已有消息
+     时显示，空列表仍走原 `el-empty` 错误态；重载成功清错误。新增 1 个 vitest（旧消息已加载 →
+     发送后 onError 触发重载第 2 次 reject → 旧消息仍在且显示错误文案 → 点击重试第 3 次返回恢复
+     消息 → 错误消失、新消息显示）；全量 `npx vitest run` 89 文件 / 617 用例、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-DlOchL-2.js（112 文件），
+     生产部署 `c8f00e8` 后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，
+     首页引用 index-DlOchL-2.js。
 
 ## 5. 回复链路
 
