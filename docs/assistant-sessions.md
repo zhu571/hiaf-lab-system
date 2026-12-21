@@ -588,6 +588,14 @@
     草稿保留）；全量 `npx vitest run` 88 文件 / 578 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
     通过；静态产物重建 index-D2w9Fdkv.js（111 文件），生产部署 `eb7c6d9` 后 `/health` 200、
     `lab-server` healthy，首页引用 index-D2w9Fdkv.js。
+59. **流中断/网络异常统一刷新派生状态（#472，生产 `19c1a22`）**：`sendMessage` 抽出
+    `syncAfterStreamAbort()`：清 `streamingMessage`，仍在发起会话则移除占位并 `loadMessages()`，
+    且总是 `loadUsage()` / `refreshSessionsAfterRun()` / `loadStats()`；提前 EOF 与读取/网络异常
+    catch 均走该函数后提示失败，草稿保留。扩展提前 EOF vitest 断言用量 1/100、侧栏自动标题更新；
+    新增网络异常 vitest（onDelta 后 throw「network down」→ 占位消失、重拉出旧消息+问题、标题更新、
+    用量 1/100、草稿保留）；全量 `npx vitest run` 88 文件 / 579 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-CT_6vTgL.js（111 文件），生产部署 `19c1a22` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-CT_6vTgL.js。
 
 ## 5. 回复链路
 
