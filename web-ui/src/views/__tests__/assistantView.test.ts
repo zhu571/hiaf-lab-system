@@ -3146,4 +3146,31 @@ describe('AssistantView', () => {
     expect(wrapper.findAll('.assistant-session')).toHaveLength(51)
     expect(wrapper.text()).toContain('旧会话-50')
   })
+
+  it('非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [makeMessage({ id: 'm_fallback', role: 'assistant', content: '局域网也能复制这段回答' })]
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    const execCommand = vi.fn().mockReturnValue(true)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    const wrapper = await mountView()
+    const copyBtn = wrapper.findAll('button').find((b) => b.text().includes('复制回答'))!
+    await copyBtn.trigger('click')
+    await flushPromises()
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    // 复制用的临时 textarea 已从 document.body 移除
+    expect(document.querySelectorAll('body > textarea')).toHaveLength(0)
+  })
 })

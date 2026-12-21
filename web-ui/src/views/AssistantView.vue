@@ -1291,18 +1291,39 @@ async function createShare() {
 async function copyShareUrl() {
   if (!createdShareUrl.value) return
   try {
-    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
-    await navigator.clipboard.writeText(createdShareUrl.value)
+    await copyTextToClipboard(createdShareUrl.value)
     ElMessage.success(t('assistant.shareCopied'))
   } catch {
     showApiError(new Error('copy failed'), t('assistant.shareCopyFailed'))
   }
 }
 
+// Clipboard API 仅在安全上下文（HTTPS/localhost）可用；内网 HTTP 访问时退回 execCommand('copy')
+async function copyTextToClipboard(text: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const helper = document.createElement('textarea')
+  helper.value = text
+  helper.setAttribute('readonly', '')
+  helper.style.position = 'fixed'
+  helper.style.top = '0'
+  helper.style.left = '-9999px'
+  document.body.appendChild(helper)
+  helper.select()
+  let copied = false
+  try {
+    copied = typeof document.execCommand === 'function' && document.execCommand('copy')
+  } finally {
+    helper.remove()
+  }
+  if (!copied) throw new Error('clipboard unavailable')
+}
+
 async function copyMessage(m: AssistantMessage) {
   try {
-    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
-    await navigator.clipboard.writeText(m.content)
+    await copyTextToClipboard(m.content)
     ElMessage.success(t('assistant.answerCopied'))
   } catch {
     showApiError(new Error('copy failed'), t('assistant.copyFailed'))
