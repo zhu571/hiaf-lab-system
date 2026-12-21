@@ -911,6 +911,14 @@
      通过，`python -m unittest discover -s tests -p 'test_assistant.py'` **Ran 20 tests OK**（原 17 +
      3）；无 Go/前端改动，静态仍 index-CgcYpLA8.js（112 文件）；生产重建并重启 `py-agent-interpret`
      容器后 `/health` 200、`lab-server` Up/`lab-py-agent-interpret` Up (healthy)，`/health` 日志 200。
+104. **分享列表刷新失败（已有旧行）显示行内错误与重试（#554，生产 `7737169`）**：分享弹窗模板
+     非空/正常分支改为 `<template v-else>`，`sharesLoadError` 为真且列表已有旧行时在表格上方显示
+     `.assistant-inline-error`「加载分享链接失败」+「重试」按钮（调用 `loadShares`），旧行保留；
+     成功清错误提示。新增 1 个 vitest（先加载 `sh_old`，focus 触发刷新时 mock reject → 仍见撤销
+     按钮且显示错误文案 → 点重试恢复成功 → 错误消失、撤销按钮仍在）；全量 `npx vitest run`
+     89 文件 / 614 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+     index-Bp3iLlLM.js（112 文件），生产部署 `7737169` 后 `/health` 200、`lab-server` 与
+     `lab-py-agent-interpret` 均 healthy，首页引用 index-Bp3iLlLM.js。
 
 ## 5. 回复链路
 
