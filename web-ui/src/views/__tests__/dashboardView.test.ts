@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import DashboardView from '@/views/DashboardView.vue'
@@ -65,6 +65,10 @@ async function mountDashboard(role: string, projectList: Project[] = []) {
 }
 
 describe('DashboardView 工作台冒烟', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('工作台渲染：问候头条 + 四块面板 + 三处空态', async () => {
     const wrapper = await mountDashboard('maintainer', [makeProject('proj_01', '低温靶')])
     // 问候头条：displayName 随问候语渲染（时段 key 由当前小时决定，只断言姓名）
@@ -96,5 +100,14 @@ describe('DashboardView 工作台冒烟', () => {
     const wrapper = await mountDashboard('maintainer')
     expect(wrapper.text()).toContain('写日报')
     expect(wrapper.text()).not.toContain('新建批次')
+  })
+
+  it('横幅日期按 Asia/Shanghai 业务日显示（UTC 晚间为上海次日）', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-20T18:00:00Z')) // 上海 2026-12-21 02:00
+    const wrapper = await mountDashboard('viewer')
+    const text = wrapper.find('.banner-date').text()
+    expect(text).toContain('2026年12月21日')
+    expect(text).not.toContain('2026年12月20日')
   })
 })
