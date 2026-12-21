@@ -513,6 +513,9 @@ const toolStatusKeys: Record<string, string> = {
 const activeId = ref('')
 const newProject = ref('')
 const search = ref('')
+// 只有回车/清空触发的 loadSessions 才更新 appliedSearch；加载更多与 run 后刷新沿用已应用的搜索词，
+// 避免用户键入但未提交的草稿搜索词与当前列表错配（offset/过滤条件不一致）
+const appliedSearch = ref('')
 const showArchived = ref(false)
 const draft = ref('')
 const loadingSessions = ref(false)
@@ -699,11 +702,13 @@ let sessionListSeq = 0
 
 async function loadSessions() {
   const seq = ++sessionListSeq
+  const q = search.value.trim()
+  appliedSearch.value = q
   loadingSessions.value = true
   try {
     const res = await listAssistantSessions({
       status: showArchived.value ? 'archived' : 'active',
-      q: search.value.trim(),
+      q,
       limit: sessionPageSize,
       offset: 0
     })
@@ -711,7 +716,7 @@ async function loadSessions() {
     const items = res.items ?? []
     sessions.value = items
     hasMoreSessions.value = items.length === sessionPageSize
-    const searching = search.value.trim() !== ''
+    const searching = q !== ''
     const activeVisible = items.some((s) => s.id === activeId.value)
     // 搜索命中后来不及手动点击时，主区不应停留在「请选择会话」：当前会话不在结果中则选中首个命中
     if (items.length && (!activeId.value || (searching && !activeVisible))) {
@@ -737,7 +742,7 @@ async function loadMoreSessions() {
   try {
     const res = await listAssistantSessions({
       status: showArchived.value ? 'archived' : 'active',
-      q: search.value.trim(),
+      q: appliedSearch.value,
       limit: sessionPageSize,
       offset: sessions.value.length
     })
@@ -760,7 +765,7 @@ async function loadMoreSessions() {
 async function refreshSessionsAfterRun() {
   const querySeq = ++sessionListSeq
   const status = showArchived.value ? 'archived' : 'active'
-  const q = search.value.trim()
+  const q = appliedSearch.value
   const previousHasMore = hasMoreSessions.value
   let targetCount = Math.max(sessionPageSize, sessions.value.length)
   const collected: AssistantSession[] = []

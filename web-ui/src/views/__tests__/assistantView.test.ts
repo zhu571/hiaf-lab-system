@@ -3111,4 +3111,39 @@ describe('AssistantView', () => {
     expect(startAssistantRunStream).not.toHaveBeenCalled()
     expect(wrapper.find('.assistant-main-head').text()).toContain('会话B')
   })
+
+  it('输入搜索词但未回车时加载更多仍使用已应用的搜索条件', async () => {
+    const first = Array.from({ length: 50 }, (_, i) => makeSession({ id: `s_${i}`, title: `旧会话-${i}` }))
+    const more = makeSession({ id: 's_50', title: '旧会话-50' })
+    vi.mocked(listAssistantSessions).mockImplementation(async (params = {}) => {
+      if (params.q === '未提交') return { items: [] }
+      if ((params.offset ?? 0) > 0) return { items: [more] }
+      return { items: first }
+    })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    const input = wrapper.find('.assistant-search input')
+    await input.setValue('未提交')
+    await wrapper.findAll('button').find((b) => b.text().includes('加载更多会话'))!.trigger('click')
+    await flushPromises()
+
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '',
+      limit: 50,
+      offset: 50
+    })
+    expect(wrapper.findAll('.assistant-session')).toHaveLength(51)
+    expect(wrapper.text()).toContain('旧会话-50')
+  })
 })
