@@ -1393,8 +1393,15 @@ async function exportActive() {
     const link = document.createElement('a')
     link.href = url
     link.download = `assistant-${target.id}.md`
-    link.click()
-    URL.revokeObjectURL(url)
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    try {
+      link.click()
+    } finally {
+      link.remove()
+      // 部分浏览器在 click 返回后才真正开始下载，延后一拍释放 object URL 避免下载被取消
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+    }
   } catch (err) {
     showApiError(err, t('assistant.exportFailed'))
   } finally {

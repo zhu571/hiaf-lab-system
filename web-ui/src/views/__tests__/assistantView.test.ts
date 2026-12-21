@@ -63,7 +63,8 @@ import {
   createAssistantAttachment,
   listAssistantAttachments,
   deleteAssistantAttachment,
-  getAdminAssistantSession
+  getAdminAssistantSession,
+  exportAssistantSession
 } from '@/api/assistant'
 import { formatDateTime } from '@/utils/datetime'
 
@@ -3236,5 +3237,60 @@ describe('AssistantView', () => {
 
     expect(wrapper.text()).toContain('已成功保存的最终回答')
     expect(listAssistantMessages).toHaveBeenCalledTimes(1)
+  })
+
+  it('导出会话：临时下载链接挂载后点击并清理，object URL 延后释放', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(exportAssistantSession).mockReset()
+    vi.mocked(exportAssistantSession).mockResolvedValue('# 导出内容')
+    const originalCreate = URL.createObjectURL
+    const originalRevoke = URL.revokeObjectURL
+    const createObjectURL = vi.fn().mockReturnValue('blob:assistant-export')
+    const revokeObjectURL = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true })
+    let anchorAttached = false
+    let anchorHref = ''
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      anchorAttached = document.querySelector('a[download="assistant-sess_01.md"]') === this
+      anchorHref = this.href
+    })
+    try {
+      const wrapper = await mountView()
+      vi.useFakeTimers()
+      const exportBtn = wrapper.findAll('button').find((b) => b.text().trim() === '导出')!
+      void exportBtn.trigger('click')
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(exportAssistantSession).toHaveBeenCalledWith('sess_01')
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+      expect(anchorAttached).toBe(true)
+      expect(anchorHref).toBe('blob:assistant-export')
+      expect(document.querySelectorAll('a[download]')).toHaveLength(0)
+      expect(revokeObjectURL).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(0)
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:assistant-export')
+    } finally {
+      vi.useRealTimers()
+      if (originalCreate) Object.defineProperty(URL, 'createObjectURL', { value: originalCreate, configurable: true })
+      else delete (URL as unknown as Record<string, unknown>).createObjectURL
+      if (originalRevoke) Object.defineProperty(URL, 'revokeObjectURL', { value: originalRevoke, configurable: true })
+      else delete (URL as unknown as Record<string, unknown>).revokeObjectURL
+    }
   })
 })
