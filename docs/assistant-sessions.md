@@ -1155,11 +1155,13 @@ py-agent 侧 `tools/assistant.py`：
   `setTimeout(0)` 再 `URL.revokeObjectURL`，避免部分浏览器下载尚未开始就释放 object URL。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
- 只读展示标题、摘要与对话（每条消息角色旁显示 `formatDateTime(created_at)` 发送时间），不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，
-  打开弹窗时先清空上一会话的列表；`createShare`/`revokeShare` 捕获发起时的 `sessionId`，
+只读展示标题、摘要与对话（每条消息角色旁显示 `formatDateTime(created_at)` 发送时间），不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，
+打开弹窗时先清空上一会话的列表；`createShare`/`revokeShare` 捕获发起时的 `sessionId`，
   等待期间切到其它会话后旧响应不再写入当前弹窗（不显示旧会话的链接 URL、不触发错误的列表刷新）。
   `creatingShareSessionId`/`creatingShareCurrent` 让创建按钮 loading 只属发起会话（其它会话禁用但
   不 loading）；`revokingShareId` 在撤销请求期间禁用所有撤销按钮、仅被点项 loading，防重复撤销。
+  公开页 Markdown 链接由 `MarkdownView` 统一渲染为 `target="_blank" rel="noopener noreferrer"`
+  （含自动 linkify 与显式链接），防止新窗口标签页拿到 `window.opener` 或泄漏 Referer。
   分享列表加载失败时 `sharesLoadError` 显示「加载分享链接失败」错误态与「重试」按钮（重新
   `loadShares()`），不再显示「暂无分享链接」；已有旧列表时刷新失败保留旧表格并在上方显示同一
   行内错误与「重试」按钮；重试成功后清除错误并渲染表格。

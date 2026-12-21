@@ -13,10 +13,10 @@ const props = defineProps<{ source?: string | null }>()
 // breaks 把换行转成 <br>，保持原 pre-wrap 纯文本的观感
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
 
-// 链接统一新窗口打开并带 noopener（等价于内置默认 link_open 再补两个属性）
+// 链接统一新窗口打开并带 noopener noreferrer（等价于内置默认 link_open 再补两个属性）
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   tokens[idx].attrSet('target', '_blank')
-  tokens[idx].attrSet('rel', 'noopener')
+  tokens[idx].attrSet('rel', 'noopener noreferrer')
   return self.renderToken(tokens, idx, options)
 }
 
