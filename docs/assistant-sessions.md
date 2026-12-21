@@ -769,6 +769,13 @@
     `npx vitest run` 89 文件 / 599 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-CFccsr0Z.js（112 文件），生产部署 `f53ab94` 后 `/health` 200、`lab-server`
     healthy，首页引用 index-CFccsr0Z.js。
+84. **Clipboard API 写入被拒绝时同样降级 execCommand（#519，生产 `7c3091a`）**：共享
+    `copyTextToClipboard` 对 `navigator.clipboard.writeText` 包 try/catch，权限拒绝/非聚焦等 reject
+    时继续走临时只读 textarea + `execCommand('copy')` 降级并清理节点。`clipboard.test.ts` 新增 1 个
+    用例（writeText reject + execCommand true → 两者均被调用、临时节点 0）；全量 `npx vitest run`
+    89 文件 / **600 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+    index-B8BnF0hT.js（112 文件），生产部署 `7c3091a` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-B8BnF0hT.js。
 
 ## 5. 回复链路
 
