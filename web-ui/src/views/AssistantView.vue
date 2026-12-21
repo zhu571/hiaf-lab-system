@@ -179,6 +179,12 @@
           </div>
         </div>
         <div v-if="loadingMessages" v-loading="true" class="assistant-messages-loading" />
+        <el-empty
+          v-else-if="messagesLoadError && !messages.length"
+          :description="t('assistant.messagesFailed')"
+        >
+          <el-button size="small" type="primary" @click="loadMessages">{{ t('common.retry') }}</el-button>
+        </el-empty>
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
         <div v-else ref="messagesBox" class="assistant-messages">
           <div v-if="hasEarlierMessages" class="assistant-load-earlier">
@@ -527,6 +533,7 @@ const showArchived = ref(false)
 const draft = ref('')
 const loadingSessions = ref(false)
 const loadingMessages = ref(false)
+const messagesLoadError = ref(false)
 const loadingEarlierMessages = ref(false)
 const hasEarlierMessages = ref(false)
 const creating = ref(false)
@@ -729,6 +736,7 @@ async function loadSessions() {
     if (items.length && (!activeId.value || (searching && !activeVisible))) {
       activeId.value = items[0].id
       messages.value = []
+      messagesLoadError.value = false
       toolCalls.value = []
       attachments.value = []
     }
@@ -808,11 +816,12 @@ const messagePageSize = 100
 // 否则旧会话的 has_more=true 会让新会话第一次流式输出时错误出现「加载更早消息」。
 function resetMessagesForNewSession() {
   messageRequestSeq++
-  loadingMessages.value = false
-  loadingEarlierMessages.value = false
-  hasEarlierMessages.value = false
-  messages.value = []
-  toolCalls.value = []
+    loadingMessages.value = false
+    loadingEarlierMessages.value = false
+    hasEarlierMessages.value = false
+    messages.value = []
+    messagesLoadError.value = false
+    toolCalls.value = []
   attachments.value = []
 }
 
@@ -823,6 +832,7 @@ async function loadMessages() {
   hasEarlierMessages.value = false
   if (!sessionId) return
   loadingMessages.value = true
+  messagesLoadError.value = false
   try {
     const res = await listAssistantMessages(sessionId, { limit: messagePageSize })
     if (seq !== messageRequestSeq || activeId.value !== sessionId) return
@@ -836,6 +846,7 @@ async function loadMessages() {
     void loadAttachments()
   } catch (err) {
     if (seq !== messageRequestSeq || activeId.value !== sessionId) return
+    messagesLoadError.value = true
     showApiError(err, t('assistant.messagesFailed'))
   } finally {
     if (seq === messageRequestSeq) loadingMessages.value = false
@@ -1042,6 +1053,7 @@ async function loadStats() {
 function selectSession(id: string) {
   activeId.value = id
   messages.value = []
+  messagesLoadError.value = false
   toolCalls.value = []
   attachments.value = []
   void loadMessages()
@@ -1359,6 +1371,7 @@ async function archiveActive() {
     if (activeId.value !== sessionId) return
     activeId.value = sessions.value[0]?.id ?? ''
     messages.value = []
+    messagesLoadError.value = false
     toolCalls.value = []
     attachments.value = []
     if (activeId.value) await loadMessages()
@@ -1458,6 +1471,7 @@ async function restoreActive() {
     if (activeId.value !== sessionId) return
     activeId.value = sessions.value[0]?.id ?? ''
     messages.value = []
+    messagesLoadError.value = false
     toolCalls.value = []
     attachments.value = []
     if (activeId.value) await loadMessages()

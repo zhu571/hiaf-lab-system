@@ -385,7 +385,9 @@
    `onDelta` 通过代理写入，增量在 `result` 前实时显示；新增 `streamingSessionId` / `sendingCurrent`，
    生成中切换会话后旧会话的 delta/result/error 不再改写当前消息与草稿，停止按钮仅发起会话显示、
    `stopGeneration` 以发起会话 + run id 取消原会话；切回发起会话时 `loadMessages` 合并未落库占位回答。
-   `loadMessages`/`loadToolCalls`/`loadAttachments` 以请求序号 + 当前会话双重校验丢弃过期响应。
+`loadMessages`/`loadToolCalls`/`loadAttachments` 以请求序号 + 当前会话双重校验丢弃过期响应。
+消息首屏加载失败时 `messagesLoadError` 显示「消息加载失败」错误态与「重试」按钮（不再伪装为空会话），
+重试成功清除错误并渲染消息；新建/切换/归档/恢复/搜索自动选中会话时复位该错误态。
    新增 3 个 vitest（实时增量、切换会话不串台并恢复增量/取消原会话、快速切换旧响应不覆盖）；
    全量 `npx vitest run` 88 文件 / 545 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
    静态产物重建 index-jDgUCl-N.js（111 文件），生产部署 `9cbe331` 后 `/health` 200、`lab-server` healthy，
@@ -1039,6 +1041,7 @@ py-agent 侧 `tools/assistant.py`：
   导出会话：临时下载链接点击时已挂载且 href 为 object URL，点击后 DOM 节点移除、URL 延后释放、
   停止接口失败但 run 已先自然完成时不误报停止失败、
   输入区提示不再显示「AI 运行时尚未接入」旧文案而显示模型生成/人工审批提示、
+  消息首屏加载失败显示错误态与重试按钮，重试成功后渲染消息且不残留空态、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、

@@ -3413,4 +3413,33 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('AI 回复由模型生成，请核对重要信息；写操作需人工审批。')
     expect(wrapper.text()).not.toContain('AI 回复运行时尚未接入')
   })
+
+  it('消息首屏加载失败显示错误态与重试按钮，重试成功后渲染消息', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ items: [makeMessage({ id: 'm_retry', content: '重试后加载的消息' })] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.find('.el-empty__description').text()).toContain('消息加载失败')
+    expect(wrapper.text()).not.toContain('还没有消息')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listAssistantMessages).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('重试后加载的消息')
+    expect(wrapper.find('.el-empty__description').exists()).toBe(false)
+  })
 })
