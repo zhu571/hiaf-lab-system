@@ -801,6 +801,8 @@ async function loadSessions() {
   appliedSearch.value = q
   loadingSessions.value = true
   sessionsLoadError.value = false
+  // 新一轮查询开始时旧分页游标不再有效（刷新失败时也不应继续用旧列表 + 新查询条件加载更多）
+  hasMoreSessions.value = false
   try {
     const res = await listAssistantSessions({
       status: showArchived.value ? 'archived' : 'active',

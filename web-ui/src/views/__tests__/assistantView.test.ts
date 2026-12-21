@@ -3950,11 +3950,17 @@ describe('AssistantView', () => {
     vi.mocked(listAssistantSessions).mockImplementation(() =>
       failRefresh
         ? Promise.reject(new Error('boom'))
-        : Promise.resolve({ items: [makeSession({ title: '刷新前的会话' })] })
+        : Promise.resolve({
+            items: Array.from({ length: 50 }, (_, i) =>
+              makeSession({ id: `sess_bulk_${i}`, title: i === 0 ? '刷新前的会话' : `会话 ${i}` })
+            )
+          })
     )
     const wrapper = await mountView()
     await flushPromises()
     expect(wrapper.text()).toContain('刷新前的会话')
+    const sessionLoadMore = () => wrapper.findAll('button').find((b) => b.text().includes('加载更多会话'))
+    expect(sessionLoadMore()).toBeTruthy()
     failRefresh = true
     const searchInput = wrapper.find('.assistant-search input')
     await searchInput.setValue('keyword')
@@ -3962,6 +3968,7 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.find('.assistant-session').text()).toContain('刷新前的会话')
     expect(wrapper.text()).toContain('会话加载失败')
+    expect(sessionLoadMore()).toBeFalsy()
     failRefresh = false
     const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
     expect(retry).toBeTruthy()
@@ -3969,6 +3976,7 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('刷新前的会话')
     expect(wrapper.text()).not.toContain('会话加载失败')
+    expect(sessionLoadMore()).toBeTruthy()
   })
 
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
