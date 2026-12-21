@@ -638,6 +638,14 @@
     `npx vitest run` 88 文件 / 583 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-C0GTvvTI.js（111 文件），生产部署 `9661dce` 后 `/health` 200、
     `lab-server` healthy，首页引用 index-C0GTvvTI.js。
+65. **搜索过滤下新建会话清空过滤并重载完整活跃列表（#484，生产 `9ce3ca3`）**：`createSession`/
+    `startQuotedSession` 的过滤判断扩为 `showArchived || search.trim() !== ''`；有任一过滤时
+    同时清空归档勾选与搜索词后 `await loadSessions()`，避免新会话被随后 `refreshSessionsAfterRun`
+    按旧 `q` 查询排除导致主区回退占位。新增 1 个 vitest（搜索「筛选」→ 新建返回 `sess_created`
+    → 搜索框清空、最后请求 `{status:'active',q:'',limit:50,offset:0}`、主区「新会话」无占位、
+    侧栏 2 项首项新会话 active）；全量 `npx vitest run` 88 文件 / 584 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-BBUnqf1p.js（111 文件），生产部署 `9ce3ca3` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-BBUnqf1p.js。
 
 ## 5. 回复链路
 
