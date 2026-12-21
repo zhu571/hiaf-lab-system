@@ -909,6 +909,36 @@ describe('AssistantView', () => {
     expect(writeText).toHaveBeenCalledWith('检查密封圈并复测')
   })
 
+  it('用户/其他成员消息也提供复制按钮', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [
+        makeMessage({ id: 'm_other', role: 'user', user_id: 'user_02', content: '其他成员提出的问题' }),
+        makeMessage({ id: 'm_ans', role: 'assistant', content: '助手回答' })
+      ]
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const wrapper = await mountView()
+    expect(wrapper.findAll('button').map((b) => b.text().trim())).toEqual(
+      expect.arrayContaining(['复制', '复制回答'])
+    )
+    const userCopy = wrapper.findAll('button').find((b) => b.text().trim() === '复制')!
+    await userCopy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('其他成员提出的问题')
+  })
+
   it('生成中 Ctrl+Enter 不会重复发送', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
