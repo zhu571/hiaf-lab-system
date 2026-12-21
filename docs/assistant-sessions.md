@@ -573,6 +573,13 @@
     全量 `npx vitest run` 88 文件 / 576 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-iAJj5zTX.js（111 文件），生产部署 `33f7de8` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-iAJj5zTX.js。
+57. **run 结束后刷新工具调用面板（#468，生产 `27d29fa`）**：`onResult` 原先不调用 `loadToolCalls()`，
+    本轮新产生的待审批写工具（`propose_log_entry`）要切会话/刷新页面才出现。改为在 active 仍为发起
+    会话时追加 `void loadToolCalls()`（既有 seq/activeId 校验）。新增 1 个 vitest：admin 初始无工具
+    面板 → 发送并 onResult（工具接口开始返回 `propose_log_entry` 待审批）→ `listAssistantToolCalls`
+    调用 2 次、面板含 `propose_log_entry`/「待审批」/「批准」按钮；全量 `npx vitest run` 88 文件 /
+    577 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-C6QLsjPq.js
+    （111 文件），生产部署 `27d29fa` 后 `/health` 200、`lab-server` healthy，首页引用 index-C6QLsjPq.js。
 
 ## 5. 回复链路
 
