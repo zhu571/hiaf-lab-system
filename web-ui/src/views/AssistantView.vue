@@ -424,13 +424,17 @@
       >
         <el-button size="small" @click="loadShares">{{ t('common.retry') }}</el-button>
       </el-empty>
-      <el-table
-        v-else
-        v-loading="sharesLoading"
-        :data="shares"
-        size="small"
-        :empty-text="t('assistant.shareEmpty')"
-      >
+      <template v-else>
+        <div v-if="sharesLoadError" class="assistant-inline-error">
+          <span>{{ t('assistant.shareLoadFailed') }}</span>
+          <el-button link type="primary" size="small" @click="loadShares">{{ t('common.retry') }}</el-button>
+        </div>
+        <el-table
+          v-loading="sharesLoading"
+          :data="shares"
+          size="small"
+          :empty-text="t('assistant.shareEmpty')"
+        >
         <el-table-column :label="t('assistant.shareColCreated')" width="170">
           <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
         </el-table-column>
@@ -455,7 +459,8 @@
             </el-button>
           </template>
         </el-table-column>
-      </el-table>
+        </el-table>
+      </template>
     </el-dialog>
     <el-dialog v-model="adminSessionDialog" :title="t('assistant.adminSessionTitle')" width="720px">
       <div v-loading="adminSessionLoading" class="assistant-admin-session">
