@@ -794,6 +794,13 @@
     成员消息复制按钮）上 `workflow_dispatch` run 50807671591 **success：Playwright 24 passed (1.2m)**；
     普通 push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `10570bb`
     （index-CqOQdSdh.js）。
+88. **消息首屏加载失败显示错误态与重试（#525，生产 `660614c`）**：新增 `messagesLoadError`；
+    `loadMessages` 首屏失败时显示「消息加载失败」`el-empty` + 「重试」按钮（点击重新 `loadMessages`），
+    不再伪装为空会话；成功/切换/新建/归档/恢复/搜索自动选中时复位。新增 1 个 vitest（首次请求
+    reject → 显示消息加载失败且不显示「还没有消息」→ 点击重试第二次返回「重试后加载的消息」→
+    渲染消息且空态消失，请求 2 次）；全量 `npx vitest run` 89 文件 / 602 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-CtBct1Mq.js（112 文件），生产部署 `660614c` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-CtBct1Mq.js。
 
 ## 5. 回复链路
 
