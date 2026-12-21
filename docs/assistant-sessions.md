@@ -722,6 +722,13 @@
     clipboard、#501 消息时间、#503 分享页时间、#504 文档）上 `workflow_dispatch` run 50777383352
     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/静态
     产物改动，生产仍 `342e552`（index-SciPgdJ_.js）。
+77. **result 成功后连接异常不误报失败（#506，生产 `5d24375`）**：`onResult` 的 `settled=true` 移到
+    完整合并/刷新末尾；catch 仅在 `!settled` 时执行 `syncAfterStreamAbort()` + 失败提示，避免
+    result 已处理完、done 前连接重置时再 toast「发送失败」并 `loadMessages()` 重拉覆盖刚合并的最终
+    回答。新增 1 个 vitest（同步 onResult 写入「已成功保存的最终回答」后抛 connection reset →
+    界面保留最终回答且 `listAssistantMessages` 仅 1 次）；全量 `npx vitest run` 88 文件 / 593 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BbszM2bE.js（112 文件），
+    生产部署 `5d24375` 后 `/health` 200、`lab-server` healthy，首页引用 index-BbszM2bE.js。
 
 ## 5. 回复链路
 
