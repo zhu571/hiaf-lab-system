@@ -3572,6 +3572,63 @@ describe('AssistantView', () => {
     expect(wrapper.find('.el-empty__description').exists()).toBe(false)
   })
 
+  it('已有消息时重载失败保留旧消息并显示行内错误与重试，重试成功后清除错误', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let messageCalls = 0
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation(async () => {
+      messageCalls++
+      if (messageCalls === 1) return { items: [makeMessage({ id: 'm_old', content: '旧消息仍在' })] }
+      if (messageCalls === 2) throw new Error('boom')
+      return {
+        items: [
+          makeMessage({ id: 'm_old', content: '旧消息仍在' }),
+          makeMessage({ id: 'm_recovered', content: '重试恢复的消息' })
+        ]
+      }
+    })
+    let handlers!: AssistantStreamHandlers
+    let resolveStream!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          resolveStream = resolve
+        })
+    )
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('旧消息仍在')
+    await wrapper.find('textarea').setValue('再次提问')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    handlers.onRun?.('run_reload')
+    handlers.onError?.('AI 服务暂时不可用')
+    await flushPromises()
+    expect(messageCalls).toBe(2)
+    expect(wrapper.text()).toContain('旧消息仍在')
+    expect(wrapper.text()).toContain('消息加载失败')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(messageCalls).toBe(3)
+    expect(wrapper.text()).toContain('重试恢复的消息')
+    expect(wrapper.text()).not.toContain('消息加载失败')
+    resolveStream()
+    await flushPromises()
+  })
+
   it('工具调用加载失败显示行内错误与重试，重试成功后显示工具并清除错误', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
