@@ -662,6 +662,14 @@
     88 文件 / 586 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
     index-B0WRxdHc.js（111 文件），生产部署 `f7cbf01` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-B0WRxdHc.js。
+68. **配额重校验期间切换会话取消旧会话发送（#490，生产 `f73a731`）**：`sendMessage` 在
+    `await loadUsage()` 完成并确认未用尽后增加 `if (activeId.value !== sessionId) return`，避免
+    #488 的异步窗口把原会话 A 草稿发到 A、同时全局 `sending` 阻塞当前 B 的发送。新增 1 个 vitest
+    （A 满额 100→下一次 usage 为 deferred；A 输入「A会话的问题」Ctrl+Enter 后 usage 调用 2 次；
+    切到 B 再 resolve runs=0；断言 `startAssistantRunStream` 未调用、主区仍「会话B」）；全量
+    `npx vitest run` 88 文件 / 587 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-CAffULih.js（111 文件），生产部署 `f73a731` 后 `/health` 200、
+    `lab-server` healthy，首页引用 index-CAffULih.js。
 
 ## 5. 回复链路
 
