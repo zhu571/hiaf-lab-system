@@ -1008,6 +1008,13 @@
      文件错误、#571 SSE 错误前下发最终 usage、#573 failed run 回填已回传 token）上
      `workflow_dispatch` run 50893778004 **success：Playwright 24 passed (1.6m)**；普通
      push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `62f23c1`（index-DlOchL-2.js）。
+117. **Markdown 外链增加 noreferrer 防公开分享 token 经 Referer 泄漏（#576，生产 `cabf879`）**：
+     `MarkdownView.vue` 的 `link_open` 规则将 `rel` 从 `noopener` 改为 `noopener noreferrer`
+     （保留 `target="_blank"`、`html:false`），同时覆盖 linkify 与显式 Markdown 链接；`markdownView.test.ts`
+     更新 linkify 期望并新增 1 个显式链接用例（5 用例）；全量 `npx vitest run` 89 文件 / 618 用例、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BcfCNCXO.js（112 文件），
+     生产部署 `cabf879` 后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，
+     首页引用 index-BcfCNCXO.js。
 
 ## 5. 回复链路
 
