@@ -85,6 +85,7 @@ export default {
     usageTokens: 'Token 入 {input} / 出 {output}',
     quotaExhausted: '今日提问次数已用完，请明天再试',
     statsTitle: '近 {days} 天健康度（管理员）',
+    statsLoadFailed: '加载健康度失败',
     statsSessions: '会话',
     statsRuns: '运行',
     statsFailed: '失败',

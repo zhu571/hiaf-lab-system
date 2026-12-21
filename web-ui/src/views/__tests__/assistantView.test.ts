@@ -3568,6 +3568,52 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('加载工具调用失败')
   })
 
+  it('管理员健康度加载失败显示行内错误与重试，重试成功后恢复面板', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(getAssistantStats).mockReset()
+    vi.mocked(getAssistantStats)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({
+        window_days: 7,
+        sessions: 5,
+        active_sessions: 2,
+        project_sessions: 1,
+        runs: 9,
+        failed_runs: 1,
+        avg_run_duration_ms: 6400,
+        pending_tool_calls: 3,
+        approved_tool_calls: 2,
+        rejected_tool_calls: 1,
+        failed_tool_calls: 0,
+        expired_tool_calls: 4,
+        input_tokens: 1200,
+        output_tokens: 3400
+      })
+    const wrapper = await mountView('admin')
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载健康度失败')
+    expect(wrapper.text()).not.toContain('近 7 天健康度（管理员）')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(getAssistantStats).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('近 7 天健康度（管理员）')
+    expect(wrapper.text()).toContain('待审批 3')
+    expect(wrapper.text()).not.toContain('加载健康度失败')
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)

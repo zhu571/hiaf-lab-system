@@ -54,6 +54,10 @@
           <span>{{ t('assistant.statsTokens') }} {{ stats.input_tokens }}/{{ stats.output_tokens }}</span>
         </div>
       </div>
+      <div v-if="isAdmin && statsLoadError" class="assistant-inline-error">
+        <span>{{ t('assistant.statsLoadFailed') }}</span>
+        <el-button link type="primary" size="small" @click="loadStats">{{ t('common.retry') }}</el-button>
+      </div>
       <div v-if="isAdmin" class="assistant-admin-actions">
         <el-button size="small" @click="openAdminCalls">{{ t('assistant.adminCalls') }}</el-button>
       </div>
@@ -1089,19 +1093,22 @@ async function loadUsage() {
 
 // loadStats 只有 admin 能取到；403 时静默隐藏面板。版本号保证多次刷新只采纳最新响应。
 let statsRequestSeq = 0
+const statsLoadError = ref(false)
 
 async function loadStats() {
   const seq = ++statsRequestSeq
   if (!isAdmin.value) {
     stats.value = null
+    statsLoadError.value = false
     return
   }
+  statsLoadError.value = false
   try {
     const res = await getAssistantStats(7)
     if (seq !== statsRequestSeq) return
     stats.value = res
   } catch {
-    if (seq === statsRequestSeq) stats.value = null
+    if (seq === statsRequestSeq) statsLoadError.value = true
   }
 }
 
