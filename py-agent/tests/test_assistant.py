@@ -358,6 +358,15 @@ class AssistantApiPostTest(unittest.TestCase):
             out = AssistantReplier._api_post("/api/v1/assistant/tools/search-sessions", {})
         self.assertEqual(out, "assistant tool failed: TimeoutError")
 
+    def test_missing_service_token_file_returns_tool_error_instead_of_raising(self):
+        import os
+        from tools.assistant import AssistantReplier
+
+        missing = str(Path(__file__).with_name("__missing_service_token_file__"))
+        with patch.dict(os.environ, {"SERVICE_TOKEN_FILE": missing}):
+            out = AssistantReplier._api_post("/api/v1/assistant/tools/search-sessions", {})
+        self.assertEqual(out, "assistant tool failed: FileNotFoundError")
+
 
 class AssistantStreamCloseTest(unittest.TestCase):
     class TrackedStream:

@@ -69,7 +69,8 @@
 - 写工具 `propose_log_entry`：只登记 `pending_approval`，不写业务数据
 - py-agent 工具调用 Go API 失败时返回 `assistant tool failed: HTTP <status> <code>: <message>`
   （非 JSON 错误体只报状态码，网络异常报异常类型）；不再把所有工具错误写成 `search failed: ...`，
-  便于模型区分 429 配额、400 参数等并向用户说明。
+  便于模型区分 429 配额、400 参数等并向用户说明；`SERVICE_TOKEN_FILE` 读取/请求构造也纳入
+  try 范围，令牌文件缺失等本地异常同样以 `assistant tool failed: <ExceptionType>` 返回而不抛出。
 - 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
   身份调用 `logs.CreateLog`，并回填 `result_digest`
 - 前端待审批面板：显示工具名/参数/状态，批准与拒绝按钮仅对 maintainer/admin 显示
@@ -1220,6 +1221,7 @@ py-agent 侧 `tools/assistant.py`：
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）、
   工具 `_api_post` 错误格式（HTTPError 带后端 code/message、非 JSON body 仅状态码、网络异常类型）、
+  令牌文件缺失返回 FileNotFoundError 工具错误而不抛出、
   流式输出达到 8000 字上限或上游流异常时关闭底层流并保留已产出文本/usage。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
