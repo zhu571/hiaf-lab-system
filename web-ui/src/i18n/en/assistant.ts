@@ -30,6 +30,8 @@ export default {
     shareCopyFailed: 'Failed to copy link',
     copyAnswer: 'Copy answer',
     answerCopied: 'Answer copied',
+    copyMessage: 'Copy',
+    messageCopied: 'Copied',
     copyFailed: 'Copy failed',
     shareLinkHint:
       'Anyone with the link can view this session read-only. It stops working once expired or revoked. The full link is shown only once.',

@@ -890,7 +890,8 @@ py-agent 侧 `tools/assistant.py`：
   历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`
   贴底等待两轮 `nextTick`：`messages` 与 `loadingMessages` 同轮变化时首轮可能先于实际 DOM patch，
   实测会拿到 null 的 `messagesBox`（Playwright E2E 发现首屏 scrollTop 仍为 0），两轮后稳定挂载。
-- 助手消息下方提供「复制回答」：优先 `navigator.clipboard.writeText(m.content)`；内网 HTTP 等非安全
+- 每条已持久化消息下方提供复制：助手消息文案「复制回答」、用户/其他成员消息文案「复制」；优先
+  `navigator.clipboard.writeText(m.content)`；内网 HTTP 等非安全
   上下文没有 Clipboard API、或 `writeText` 因权限/非聚焦被拒绝时退回临时只读 textarea + `document.execCommand('copy')`（finally 移除
   临时节点），仍失败则提示；分享链接复制与待办页复制主题/订阅链接/兑换密码统一复用
   `utils/clipboard.ts` 的 `copyTextToClipboard`，管理后台复制邀请码/临时密码也复用同一 helper
@@ -1037,6 +1038,7 @@ py-agent 侧 `tools/assistant.py`：
   输入搜索词但未回车时加载更多仍使用上次已应用的搜索条件（q 为空、offset 50 正常追加第 51 条）、
   非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点、
   待办页 HTTP 非安全上下文复制主题/订阅链接同样退回 execCommand（共享 clipboard helper）、
+  用户/其他成员消息也显示「复制」按钮并复制其正文（助手仍为「复制回答」）、
   clipboard 工具单测（Clipboard API 直写 / execCommand 捕获文本与只读清理 / 返回 false 抛错仍清理）、
   Clipboard API writeText 被拒绝时退回 execCommand 并清理临时节点、
   消息角色行显示持久化发送时间（formatDateTime 与创建时间一致）、

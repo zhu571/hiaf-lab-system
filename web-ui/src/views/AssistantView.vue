@@ -198,13 +198,13 @@
             </div>
             <div class="assistant-message-content">{{ messageText(m) }}</div>
             <el-button
-              v-if="m.role === 'assistant' && m.id !== '__streaming__'"
+              v-if="m.id !== '__streaming__'"
               class="assistant-message-copy"
               link
               size="small"
               @click="copyMessage(m)"
             >
-              {{ t('assistant.copyAnswer') }}
+              {{ m.role === 'assistant' ? t('assistant.copyAnswer') : t('assistant.copyMessage') }}
             </el-button>
           </div>
         </div>
@@ -1314,7 +1314,7 @@ async function copyShareUrl() {
 async function copyMessage(m: AssistantMessage) {
   try {
     await copyTextToClipboard(m.content)
-    ElMessage.success(t('assistant.answerCopied'))
+    ElMessage.success(m.role === 'assistant' ? t('assistant.answerCopied') : t('assistant.messageCopied'))
   } catch {
     showApiError(new Error('copy failed'), t('assistant.copyFailed'))
   }
