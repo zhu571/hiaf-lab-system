@@ -18,6 +18,10 @@
           </el-button>
         </div>
       </div>
+      <div v-if="projectsLoadError" class="assistant-inline-error assistant-projects-error">
+        <span>{{ t('assistant.projectsLoadFailed') }}</span>
+        <el-button link type="primary" size="small" @click="loadProjects">{{ t('common.retry') }}</el-button>
+      </div>
       <el-input
         v-model="search"
         size="small"
@@ -548,6 +552,7 @@ const toolActionKind = ref<'approve' | 'reject' | ''>('')
 const canApprove = computed(() => ['maintainer', 'admin'].includes(auth.user?.role ?? ''))
 const isAdmin = computed(() => auth.user?.role === 'admin')
 const projects = ref<Project[]>([])
+const projectsLoadError = ref(false)
 const usage = ref<AssistantUsage | null>(null)
 const stats = ref<AssistantStats | null>(null)
 const callsDialog = ref(false)
@@ -1075,10 +1080,12 @@ async function decideToolCall(id: string, action: 'approve' | 'reject') {
   }
 }
 
-async function loadProjects() {  try {
+async function loadProjects() {
+  projectsLoadError.value = false
+  try {
     projects.value = await listProjects('active')
   } catch {
-    projects.value = []
+    projectsLoadError.value = true
   }
 }
 
@@ -1912,6 +1919,9 @@ async function startQuotedSession(quote: AssistantQuote) {
   gap: var(--space-1);
   color: var(--danger);
   font-size: var(--fs-body-sm);
+}
+.assistant-projects-error {
+  margin-bottom: var(--space-2);
 }
 .assistant-attachment-input {
   display: none;

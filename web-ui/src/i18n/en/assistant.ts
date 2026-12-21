@@ -121,6 +121,7 @@ export default {
     adminSessionLoadFailed: 'Failed to load session content',
     untitled: 'Untitled session',
     privateSession: 'Private',
+    projectsLoadFailed: 'Failed to load projects',
     shared: 'Project shared',
     loadFailed: 'Failed to load sessions',
     messagesFailed: 'Failed to load messages',
