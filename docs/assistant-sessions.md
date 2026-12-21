@@ -949,6 +949,15 @@
      `npx vitest run` 89 文件 / 616 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
      静态产物重建 index-Bk9JUNUj.js（112 文件），生产部署 `5126205` 后 `/health` 200、`lab-server`
      与 `lab-py-agent-interpret` 均 healthy，首页引用 index-Bk9JUNUj.js。
+109. **py-agent 流式输出截断/异常时关闭底层流并结算 usage（#563，生产 `a3b97dd`）**：`reply_stream`
+     将消费循环包入 `try/finally`，`finally` 调用底层 `stream.close()`（若可调用）、`acc.close()` 并
+     最终回填 `usage`；达到 8000 字上限 `break` 或上游抛异常时不再依赖 GC 释放，异常继续上抛。
+     `test_assistant.py` 新增 `AssistantStreamCloseTest` 2 用例（自定义可追踪 `TrackedStream`：
+     5000+4000+1 字截断到 8000 后 `closed=True`；产出 10 字后 RuntimeError → 异常上抛、保留文本、
+     `closed=True`、usage 0/0）；本地 `py_compile` 通过、`python -m unittest tests.test_assistant -v`
+     **Ran 22 tests OK**（原 20 + 2）；无 Go/前端改动，静态仍 index-Bk9JUNUj.js（112 文件）；生产
+     重建并重启 `py-agent-interpret` 容器后 `/health` 200、启动日志 Application startup complete、
+     `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 
 ## 5. 回复链路
 
