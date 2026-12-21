@@ -3195,4 +3195,46 @@ describe('AssistantView', () => {
     expect(wrapper.find('.assistant-message-role').text()).toContain(expected)
     expect(wrapper.find('.assistant-message-time').text()).toContain(expected)
   })
+
+  it('onResult 之后连接再抛错不会误报失败或覆盖已合并的消息', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(startAssistantRunStream).mockImplementation(async (_id, _content, handlers) => {
+      handlers.onResult({
+        run: {
+          id: 'run_result_then_reset',
+          session_id: 'sess_01',
+          user_id: 'user_01',
+          status: 'done',
+          model: 'py-agent',
+          prompt_version: 'v1',
+          input_tokens: 0,
+          output_tokens: 0,
+          started_at: '2026-12-01T10:00:00+08:00'
+        },
+        messages: [
+          makeMessage({ id: 'm_u', content: '收到的最终问题' }),
+          makeMessage({ id: 'm_a', role: 'assistant', content: '已成功保存的最终回答' })
+        ]
+      })
+      throw new Error('connection reset after result')
+    })
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('收到的最终问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('已成功保存的最终回答')
+    expect(listAssistantMessages).toHaveBeenCalledTimes(1)
+  })
 })
