@@ -939,8 +939,16 @@
 107. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `d588859`（含 #545/#547 弹窗
      focus 刷新、#549 管理员只读详情重试、#552 py-agent 工具错误细节、#554 分享刷新失败行内提示、
      #556 会话刷新失败行内提示、#558 配额查询 fail-closed）上 `workflow_dispatch` run 50870654862
-     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `8673007`（index-CqGlKpqh.js）。
+    **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `8673007`（index-CqGlKpqh.js）。
+108. **停止接口返回 400（run 已结束但 result 尚未到达）不误报失败（#561，生产 `5126205`）**：
+     `stopGeneration` catch 在 `currentRunId !== runId` 判断后新增 `isApiError(err) && err.status === 400`
+     直接返回（服务端 CancelRun 对已不在运行的 run 返回 400 invalid_request），等待 SSE result 正常
+     收尾；403/404/5xx/网络错误仍提示 stopFailed。新增 1 个 vitest（cancel reject ApiError 400 →
+     清空 spy 后点停止 → error 未调用且 cancel 参数正确 → onResult 显示「自然完成收尾」）；全量
+     `npx vitest run` 89 文件 / 616 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+     静态产物重建 index-Bk9JUNUj.js（112 文件），生产部署 `5126205` 后 `/health` 200、`lab-server`
+     与 `lab-py-agent-interpret` 均 healthy，首页引用 index-Bk9JUNUj.js。
 
 ## 5. 回复链路
 
