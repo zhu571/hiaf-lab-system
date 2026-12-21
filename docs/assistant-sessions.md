@@ -762,6 +762,13 @@
     连接异常忽略、#508 Admin clipboard 复用、#510 导出链接清理、#512 停止竞态、#514 提示文案）上
     `workflow_dispatch` run 50794789625 **success：Playwright 24 passed (1.4m)**；普通 push/pull_request
     CI 均 success。无生产代码/静态产物改动，生产仍 `83df3de`（index-rGlWIDUF.js）。
+83. **管理员只读会话弹窗消息显示发送时间（#517，生产 `f53ab94`）**：`.assistant-admin-session-role`
+    行内追加 `<span class="assistant-message-time">· {{ formatDateTime(m.created_at) }}</span>`，
+    与助手/分享页同口径；不增加接口字段、不展示附件正文。扩展现有管理员只读详情 vitest 断言
+    `.assistant-admin-session-role` 含 `formatDateTime('2026-12-01T10:00:00+08:00')` 输出；全量
+    `npx vitest run` 89 文件 / 599 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-CFccsr0Z.js（112 文件），生产部署 `f53ab94` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-CFccsr0Z.js。
 
 ## 5. 回复链路
 
