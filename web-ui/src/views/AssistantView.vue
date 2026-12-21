@@ -1077,6 +1077,8 @@ async function sendMessage() {
       ElMessage.warning(t('assistant.quotaExhausted'))
       return
     }
+    // 重拉用量期间用户可能已切走：不要把旧会话输入框里的内容发到旧会话
+    if (activeId.value !== sessionId) return
   }
   if (composerAttachmentsBusy.value) {
     ElMessage.warning(t('assistant.attachmentBusy'))

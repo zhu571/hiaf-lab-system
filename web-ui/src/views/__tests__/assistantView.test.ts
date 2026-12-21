@@ -3071,4 +3071,44 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('今日用量 0/100')
     expect(sendBtn().attributes('disabled')).toBeUndefined()
   })
+
+  it('配额重校验期间切换会话：旧会话的待发内容不会继续发送', async () => {
+    const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
+    const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [sessionA, sessionB] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    const baseUsage = {
+      date: '2026-12-21',
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    }
+    let resolveUsage!: (value: Awaited<ReturnType<typeof getAssistantUsage>>) => void
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage)
+      .mockResolvedValueOnce({ ...baseUsage, date: '2026-12-20', runs: 100 })
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveUsage = resolve
+          })
+      )
+    vi.mocked(startAssistantRunStream).mockImplementation(() => new Promise<void>(() => {}))
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('A会话的问题')
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(getAssistantUsage).toHaveBeenCalledTimes(2)
+
+    await wrapper.findAll('.assistant-session').find((n) => n.text().includes('会话B'))!.trigger('click')
+    await flushPromises()
+    resolveUsage({ ...baseUsage, runs: 0 })
+    await flushPromises()
+    expect(startAssistantRunStream).not.toHaveBeenCalled()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('会话B')
+  })
 })
