@@ -1035,8 +1035,14 @@
      仓库 public、archived=false、disabled=false、pushed_at 2026-12-21T21:32:22Z，queued runs 为空。
      历史 schedule 实际 created_at 为 12-16 23:49 UTC / 12-17 21:52 / 12-18 21:41 / 12-19 20:57 /
      12-20 21:12 UTC（约晚于 18:00 cron 3–6 小时，推断为 GitHub 调度延迟而非仓库配置）；最近 5 条
-     schedule 仍为旧提交 `c4f23f5`/`a02cf38`/`091b8d8` 的失败。生产/代码无变化，仍 `b9e9e9a`
-     （index-BYoxjXKL.js），继续等待实际触发后复核。
+    schedule 仍为旧提交 `c4f23f5`/`a02cf38`/`091b8d8` 的失败。生产/代码无变化，仍 `b9e9e9a`
+    （index-BYoxjXKL.js），继续等待实际触发后复核。
+121. **Go SSE 解析 error 前 usage 保留回归测试（#582，仅测试/文档）**：`replier_test.go` 新增
+     `TestHTTPReplierReplyStreamKeepsUsageBeforeErrorEvent`（httptest 输出 delta「你」→ usage 9/3 →
+     error event；断言返回 upstream error、回调收到「你」、sink 保留 9/3），锁定 #571/#573 的
+     py-agent→Go 用量契约；生产同款 PostgreSQL 临时 worktree：gofmt 无输出、
+     `TestHTTPReplierReplyStream*` 5 测试 PASS、整包 `go test ./assistant -count=1` PASS（29.863s）；
+     无生产代码/静态改动，生产仍 `b9e9e9a`（index-BYoxjXKL.js）。
 
 ## 5. 回复链路
 
