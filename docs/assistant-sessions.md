@@ -1088,6 +1088,10 @@
      （原 26 + 1）；无 Go/前端改动，静态仍 index-BYoxjXKL.js（112 文件）；生产重建并重启
      `py-agent-interpret` 后 `/health` 200、启动日志 Application startup complete、
      `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
+129. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `8408c50`（含 #593
+     `list_my_todos` 日期规范化）上 `workflow_dispatch` run 50925063687
+     **success：Playwright 24 passed (1.9m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `758d211`（index-BYoxjXKL.js）。
 
 ## 5. 回复链路
 
