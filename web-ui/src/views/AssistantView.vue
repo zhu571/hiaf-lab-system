@@ -1572,6 +1572,8 @@ function handleAssistantFocus() {
   // 跨日返回页面时恢复今日用量/管理员统计（配额按钮由此解除禁用）
   void loadUsage()
   void loadStats()
+  // 分享弹窗打开时顺带刷新列表，过期状态/撤销按钮随当前时间更新
+  if (shareDialog.value) void loadShares()
 }
 
 function handleVisibilityChange() {
