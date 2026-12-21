@@ -667,6 +667,10 @@ py-agent 侧 `tools/assistant.py`：
   `startRun` 的配额检查与 `/usage` 的 `run_limit` 都用 `runLimitFor(role)`；未带角色上下文按 member；
   viewer/agent 等未配置角色回退基础配额。
 - run 创建时计数，失败尝试也计入，防止刷接口。
+- `assistant_usage.usage_date` 按 Asia/Shanghai 业务日划分：应用层 `usageDateAt(time.Now())`
+  生成日期并作为参数写入/查询（`TodayUsage`/`IncrementRunUsage`/`AddUsageTokens`/
+  `bumpToolCallUsage`），不依赖数据库 `CURRENT_DATE` 或容器 UTC 时区；每日配额在上海零点重置，
+  不会拖到上海 08:00（UTC 零点）。
 - 超限返回 `429 quota_exceeded`。
 - `GET /usage` 返回 `runs/input_tokens/output_tokens/run_limit`，前端显示“今日用量”与 Token 入/出。
 - 前端配额用尽提示：`usage.runs >= usage.run_limit` 时发送按钮禁用并显示 `quotaExhausted` 提示，
