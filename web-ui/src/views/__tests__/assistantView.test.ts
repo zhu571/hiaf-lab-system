@@ -3362,4 +3362,22 @@ describe('AssistantView', () => {
     expect(errorSpy).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('自然完成的回答')
   })
+
+  it('输入区提示反映 AI 运行时已接入（不再显示尚未接入的旧文案）', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    expect(wrapper.text()).toContain('AI 回复由模型生成，请核对重要信息；写操作需人工审批。')
+    expect(wrapper.text()).not.toContain('AI 回复运行时尚未接入')
+  })
 })

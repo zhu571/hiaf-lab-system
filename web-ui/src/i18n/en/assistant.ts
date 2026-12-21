@@ -121,7 +121,7 @@ export default {
     createFailed: 'Failed to create session',
     sendFailed: 'Failed to send',
     archiveFailed: 'Failed to archive',
-    runtimePending: 'AI reply runtime is not connected yet; your messages are saved.',
+    runtimePending: 'AI replies are model-generated; verify important details. Write actions require human approval.',
     runtimeReply: 'AI runtime is not connected yet. Your question is saved and will be answered here once it is.',
     role: {
       user: 'Me',

@@ -120,7 +120,7 @@ export default {
     createFailed: '新建会话失败',
     sendFailed: '发送失败',
     archiveFailed: '归档失败',
-    runtimePending: 'AI 回复运行时尚未接入；当前只保存你的消息。',
+    runtimePending: 'AI 回复由模型生成，请核对重要信息；写操作需人工审批。',
     runtimeReply: 'AI 运行时尚未接入，你的问题已记录；接入后会在这里回答。',
     role: {
       user: '我',
