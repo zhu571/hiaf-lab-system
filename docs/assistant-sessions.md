@@ -712,6 +712,12 @@
     592 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
     index-CJweNaUR.js（112 文件），生产部署 `164b90c` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-CJweNaUR.js。
+75. **公开分享页消息显示发送时间（#503，生产 `342e552`）**：`ShareView.vue` 的 `.share-role`
+    行追加 `<span class="share-time">· {{ formatDateTime(m.created_at) }}</span>`，与助手内消息
+    同口径；不增加任何用户/工具信息，后端 API 不变。`shareView.test.ts` 扩展渲染断言（`.share-time`
+    含 `formatDateTime('2026-12-16T10:00:00+08:00')` 输出）；全量 `npx vitest run` 88 文件 / 592 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-SciPgdJ_.js（112 文件），
+    生产部署 `342e552` 后 `/health` 200、`lab-server` healthy，首页引用 index-SciPgdJ_.js。
 
 ## 5. 回复链路
 
