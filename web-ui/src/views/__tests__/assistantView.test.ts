@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AssistantView from '@/views/AssistantView.vue'
+import { ElMessage } from 'element-plus'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
 import type {
@@ -3292,5 +3293,73 @@ describe('AssistantView', () => {
       if (originalRevoke) Object.defineProperty(URL, 'revokeObjectURL', { value: originalRevoke, configurable: true })
       else delete (URL as unknown as Record<string, unknown>).revokeObjectURL
     }
+  })
+
+  it('停止请求失败但 run 已先自然结束时，不再误报停止生成失败', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let resolveStream!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          resolveStream = resolve
+        })
+    )
+    let rejectCancel!: (err: Error) => void
+    vi.mocked(cancelAssistantRun).mockReset()
+    vi.mocked(cancelAssistantRun).mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectCancel = reject
+        })
+    )
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({ close: () => {} }) as never)
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    handlers.onRun?.('run_race')
+    await flushPromises()
+    const stopBtn = wrapper.findAll('button').find((b) => b.text().includes('停止'))!
+    await stopBtn.trigger('click')
+    await flushPromises()
+    expect(cancelAssistantRun).toHaveBeenCalledWith('sess_01', 'run_race')
+
+    handlers.onResult({
+      run: {
+        id: 'run_race',
+        session_id: 'sess_01',
+        user_id: 'user_01',
+        status: 'done',
+        model: 'py-agent',
+        prompt_version: 'v1',
+        input_tokens: 0,
+        output_tokens: 0,
+        started_at: '2026-12-01T10:00:00+08:00'
+      },
+      messages: [
+        makeMessage({ id: 'm_done', role: 'assistant', content: '自然完成的回答' }),
+      ]
+    })
+    await flushPromises()
+    errorSpy.mockClear()
+    rejectCancel(new Error('run already finished'))
+    await flushPromises()
+    resolveStream()
+    await flushPromises()
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('自然完成的回答')
   })
 })
