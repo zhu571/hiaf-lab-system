@@ -580,6 +580,14 @@
     调用 2 次、面板含 `propose_log_entry`/「待审批」/「批准」按钮；全量 `npx vitest run` 88 文件 /
     577 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-C6QLsjPq.js
     （111 文件），生产部署 `27d29fa` 后 `/health` 200、`lab-server` healthy，首页引用 index-C6QLsjPq.js。
+58. **SSE 提前关闭清理流式占位（#470，生产 `eb7c6d9`）**：新增局部 `settled`，在 `onResult`/`onError`
+    入口置 true；`await startAssistantRunStream` 返回后若仍未 settled，清空 `streamingMessage`，
+    仍处发起会话时移除 `__streaming__` 并 `void loadMessages()` 重拉持久化消息，同时提示
+    `assistant.sendFailed`，草稿保留。新增 1 个 vitest（流只回调 onDelta「半截回答」后正常返回、
+    无 result/error → 占位消失、重拉出「旧消息 + 这次的问题」、`listAssistantMessages` 调用 2 次、
+    草稿保留）；全量 `npx vitest run` 88 文件 / 578 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
+    通过；静态产物重建 index-D2w9Fdkv.js（111 文件），生产部署 `eb7c6d9` 后 `/health` 200、
+    `lab-server` healthy，首页引用 index-D2w9Fdkv.js。
 
 ## 5. 回复链路
 
