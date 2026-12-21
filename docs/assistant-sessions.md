@@ -758,6 +758,10 @@
     `npx vitest run` 89 文件 / 599 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-rGlWIDUF.js（112 文件），生产部署 `83df3de` 后 `/health` 200、`lab-server`
     healthy，首页引用 index-rGlWIDUF.js。
+82. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `fb01387`（含 #506 result 后
+    连接异常忽略、#508 Admin clipboard 复用、#510 导出链接清理、#512 停止竞态、#514 提示文案）上
+    `workflow_dispatch` run 50794789625 **success：Playwright 24 passed (1.4m)**；普通 push/pull_request
+    CI 均 success。无生产代码/静态产物改动，生产仍 `83df3de`（index-rGlWIDUF.js）。
 
 ## 5. 回复链路
 
