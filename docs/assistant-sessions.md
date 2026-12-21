@@ -554,6 +554,16 @@
     `getAssistantStats` 调用 2 次、界面「待审批 0」且工具「已批准」；全量 `npx vitest run` 88 文件 /
     573 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CPKeZ9ke.js
     （111 文件），生产部署 `3bccd8a` 后 `/health` 200、`lab-server` healthy，首页引用 index-CPKeZ9ke.js。
+55. **关联修复：今日待办按 Asia/Shanghai 业务日查询（#464，生产 `fad45b4`）**：`main` 定时 E2E
+    （`schedule: 0 18 * * *` UTC = 上海次日 02:00）在 12-19/20/21 连续失败：`notifications.spec.ts`
+    的 admin/viewer 两例新建今日待办后通知中心找不到条目；原因是服务端 `created_for` 按 Asia/Shanghai，
+    前端 `NotificationCenter`/`TodoView` 用浏览器本地时区拼今天（18:00 UTC 仍是上海前一天）。新增
+    `todayInShanghai()`（`utils/datetime.ts`）供两处使用，删除手写 `todayStr()`；api-contract §3.15 补注。
+    单测覆盖 UTC 15:59:59→12-20、16:00→12-21 边界及 18:00→12-21；全量 `npx vitest run` 88 文件 /
+    575 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；workflow_dispatch run 50723902262
+    success：Playwright **24 passed (1.5m)**（notifications admin 7.6s、viewer 1.9s）、PR/push CI success。
+    静态产物重建 index-CQfksyOV.js（111 文件），生产部署 `fad45b4` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-CQfksyOV.js；夜间真实 02:00 调度仍待下一次定时运行确认。
 
 ## 5. 回复链路
 
