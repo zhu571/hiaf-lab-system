@@ -1059,6 +1059,18 @@ async function sendMessage() {
   void scrollMessagesToBottom()
   const streamingId = '__streaming__'
   let settled = false
+  const syncAfterStreamAbort = () => {
+    streamingMessage = null
+    if (activeId.value === sessionId) {
+      messages.value = messages.value.filter((m) => m.id !== streamingId)
+      // 服务端可能已落库本轮 user 消息；按 SSE error 的同样口径重拉持久化状态
+      void loadMessages()
+    }
+    // run 可能已创建并计入配额/触发自动标题，与 SSE error 路径一致刷新派生状态
+    void loadUsage()
+    void refreshSessionsAfterRun()
+    void loadStats()
+  }
   try {
     await startAssistantRunStream(sessionId, content, {
       onRun: (runId) => {
@@ -1134,19 +1146,11 @@ async function sendMessage() {
     })
     // 流在 result/error 之前被对端关闭（无 done 语义）：不能把占位永远留在列表里
     if (!settled) {
-      streamingMessage = null
-      if (activeId.value === sessionId) {
-        messages.value = messages.value.filter((m) => m.id !== streamingId)
-        // 服务端可能已落库本轮 user 消息；按 SSE error 的同样口径重拉持久化状态
-        void loadMessages()
-      }
+      syncAfterStreamAbort()
       showApiError(new Error('stream ended unexpectedly'), t('assistant.sendFailed'))
     }
   } catch (err) {
-    if (activeId.value === sessionId) {
-      messages.value = messages.value.filter((m) => m.id !== streamingId)
-    }
-    streamingMessage = null
+    syncAfterStreamAbort()
     showApiError(err, t('assistant.sendFailed'))
   } finally {
     sending.value = false
