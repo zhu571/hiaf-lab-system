@@ -70,7 +70,7 @@
             {{ s.title || t('assistant.untitled') }}
             <span v-if="s.project_id" class="assistant-shared">{{ t('assistant.shared') }}</span>
           </span>
-          <span class="assistant-session-time">{{ s.last_message_at ? formatDate(s.last_message_at) : '' }}</span>
+          <span class="assistant-session-time">{{ s.last_message_at ? formatDateTime(s.last_message_at) : '' }}</span>
         </li>
       </ul>
       <el-button
@@ -319,7 +319,7 @@
           </template>
         </el-table-column>
         <el-table-column :label="t('assistant.callsColTime')" width="170">
-          <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
         </el-table-column>
         <el-table-column :label="t('assistant.callsColStatus')" width="90">
           <template #default="{ row }">
@@ -372,10 +372,10 @@
       </div>
       <el-table v-loading="sharesLoading" :data="shares" size="small" :empty-text="t('assistant.shareEmpty')">
         <el-table-column :label="t('assistant.shareColCreated')" width="170">
-          <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
         </el-table-column>
         <el-table-column :label="t('assistant.shareColExpires')" width="170">
-          <template #default="{ row }">{{ formatDate(row.expires_at) }}</template>
+          <template #default="{ row }">{{ formatDateTime(row.expires_at) }}</template>
         </el-table-column>
         <el-table-column :label="t('assistant.shareColStatus')" width="90">
           <template #default="{ row }">{{ shareStatusLabel(row) }}</template>
@@ -476,6 +476,7 @@ import { listProjects, type Project } from '@/api/projects'
 import { showApiError } from '@/composables/useNotify'
 import { useAuthStore } from '@/stores/auth'
 import { consumeAssistantQuote, type AssistantQuote } from '@/utils/assistantQuote'
+import { formatDateTime } from '@/utils/datetime'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -584,11 +585,6 @@ const quotaExhausted = computed(() => {
   const limit = usage.value?.run_limit ?? 0
   return limit > 0 && (usage.value?.runs ?? 0) >= limit
 })
-
-function formatDate(value: string) {
-  const d = new Date(value)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString()
-}
 
 function roleLabel(role: string) {
   if (role === 'assistant') return t('assistant.role.assistant')
