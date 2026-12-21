@@ -1004,6 +1004,10 @@
      无输出，定向 4 测试 PASS（4.791s），整包 `go test ./assistant -count=1` PASS（29.831s）；无前端
      改动，静态仍 index-DlOchL-2.js（112 文件）；生产部署 `62f23c1` 后 `/health` 200、`lab-server`
      与 `lab-py-agent-interpret` 均 healthy，首页引用 index-DlOchL-2.js。
+116. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `8e53542`（含 #569 工具令牌
+     文件错误、#571 SSE 错误前下发最终 usage、#573 failed run 回填已回传 token）上
+     `workflow_dispatch` run 50893778004 **success：Playwright 24 passed (1.6m)**；普通
+     push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `62f23c1`（index-DlOchL-2.js）。
 
 ## 5. 回复链路
 
