@@ -801,6 +801,13 @@
     渲染消息且空态消失，请求 2 次）；全量 `npx vitest run` 89 文件 / 602 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-CtBct1Mq.js（112 文件），生产部署 `660614c` 后
     `/health` 200、`lab-server` healthy，首页引用 index-CtBct1Mq.js。
+89. **会话列表首屏加载失败显示错误态与重试（#527，生产 `6fe7e57`）**：新增 `sessionsLoadError`；
+    `loadSessions` 首屏失败时左侧栏显示「会话加载失败」`el-empty` + 「重试」按钮（重新
+    `loadSessions()`），不再显示「暂无会话」误导为空；已有列表刷新失败仍保留旧列表 + toast。新增
+    1 个 vitest（首次 reject → 显示会话加载失败且不含暂无会话 → 点击重试第二次返回「重试后的会话」
+    → 侧栏渲染该会话且错误文案消失，请求 2 次）；全量 `npx vitest run` 89 文件 / 603 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-yVFezz9W.js（112 文件），
+    生产部署 `6fe7e57` 后 `/health` 200、`lab-server` healthy，首页引用 index-yVFezz9W.js。
 
 ## 5. 回复链路
 
