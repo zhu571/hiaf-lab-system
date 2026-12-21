@@ -79,14 +79,15 @@ func TestDBFailedRunPersistsReportedTokenUsage(t *testing.T) {
 	if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "会失败的问题"); !errors.Is(err, ErrUpstream) {
 		t.Fatalf("StartRun err = %v, want ErrUpstream", err)
 	}
-	var status string
+	var status, model, promptVersion string
 	var inputTokens, outputTokens int
-	if err := db.QueryRow(`SELECT status, input_tokens, output_tokens FROM assistant_runs WHERE session_id = $1 ORDER BY started_at DESC LIMIT 1`, sess.ID).
-		Scan(&status, &inputTokens, &outputTokens); err != nil {
+	if err := db.QueryRow(`SELECT status, input_tokens, output_tokens, model, prompt_version FROM assistant_runs WHERE session_id = $1 ORDER BY started_at DESC LIMIT 1`, sess.ID).
+		Scan(&status, &inputTokens, &outputTokens, &model, &promptVersion); err != nil {
 		t.Fatalf("query run: %v", err)
 	}
-	if status != "failed" || inputTokens != 7 || outputTokens != 3 {
-		t.Fatalf("run status/tokens = %s/%d/%d, want failed/7/3", status, inputTokens, outputTokens)
+	if status != "failed" || inputTokens != 7 || outputTokens != 3 || model != "py-agent" || promptVersion != "assistant-chat-v1" {
+		t.Fatalf("run status/tokens/model/prompt = %s/%d/%d/%s/%s, want failed/7/3/py-agent/assistant-chat-v1",
+			status, inputTokens, outputTokens, model, promptVersion)
 	}
 	usage, err := svc.Usage(ctx, dbTestUserID)
 	if err != nil {
@@ -138,6 +139,13 @@ func TestDBServiceSessionLifecycle(t *testing.T) {
 	runResult, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "再问一次")
 	if err != nil {
 		t.Fatalf("StartRun: %v", err)
+	}
+	var runModel, runPrompt string
+	if err := db.QueryRow(`SELECT model, prompt_version FROM assistant_runs WHERE id = $1`, runResult.Run.ID).Scan(&runModel, &runPrompt); err != nil {
+		t.Fatalf("query run metadata: %v", err)
+	}
+	if runModel != "py-agent" || runPrompt != "assistant-chat-v1" {
+		t.Fatalf("run metadata = %s/%s, want py-agent/assistant-chat-v1", runModel, runPrompt)
 	}
 	if runResult.Run.Status != "done" || len(runResult.Messages) != 2 {
 		t.Fatalf("unexpected run result: %+v", runResult)
