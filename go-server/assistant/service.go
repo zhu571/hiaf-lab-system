@@ -899,7 +899,12 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 		if err != nil {
 			return err
 		}
-		run = &Run{SessionID: sessionID, UserID: userID, Model: "placeholder", PromptVersion: "assistant-placeholder-v1"}
+		runModel, runPromptVersion := "placeholder", "assistant-placeholder-v1"
+		if s.replier != nil {
+			// 真实 LLM 运行时注入后即按实际模型/提示版本落库（成功/失败/取消/超时记录均准确）。
+			runModel, runPromptVersion = "py-agent", "assistant-chat-v1"
+		}
+		run = &Run{SessionID: sessionID, UserID: userID, Model: runModel, PromptVersion: runPromptVersion}
 		if err := s.repo.CreateRun(ctx, run); err != nil {
 			return err
 		}
