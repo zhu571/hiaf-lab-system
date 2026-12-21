@@ -887,6 +887,15 @@
      `{days:7,status:'',offset:0}`）；全量 `npx vitest run` 89 文件 / 612 用例、
      `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BwwHMonV.js（112 文件），
      生产部署 `74a599e` 后 `/health` 200、`lab-server` healthy，首页引用 index-BwwHMonV.js。
+101. **管理员只读会话弹窗加载失败保留弹窗 + 行内重试（#549，生产 `c06081f`）**：
+     `openAdminSession` 记录 `adminSessionTargetId`，失败时不再关闭弹窗而是置 `adminSessionLoadError`
+     并保留 toast；弹窗内显示「加载会话内容失败」`el-empty` + 「重试」按钮调用
+     `openAdminSession(adminSessionTargetId)`；成功清错误渲染详情，旧响应仍由 `adminSessionSeq` 丢弃。
+     新增 1 个 vitest（管理员从调用记录打开只读详情，首次 reject 显示错误且不含旧详情，点击重试
+     第二次 resolve 后显示「重试后看到的管理员内容」、错误消失，请求 2 次）；全量 `npx vitest run`
+     89 文件 / 613 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+     index-CgcYpLA8.js（112 文件），生产部署 `c06081f` 后 `/health` 200、`lab-server` healthy，
+     首页引用 index-CgcYpLA8.js。
 
 ## 5. 回复链路
 
