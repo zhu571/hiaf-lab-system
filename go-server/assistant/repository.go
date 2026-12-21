@@ -19,6 +19,14 @@ type Repository struct {
 
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
+// assistant_usage 的「每日」按实验室业务日（Asia/Shanghai，UTC+8，无夏令时）划分，
+// 不依赖 PostgreSQL 会话时区/容器 TZ；否则日配额会在上海 08:00 而不是零点重置。
+var usageBusinessLocation = time.FixedZone("Asia/Shanghai", 8*60*60)
+
+func usageDateAt(now time.Time) string {
+	return now.In(usageBusinessLocation).Format(time.DateOnly)
+}
+
 func (r *Repository) CreateSession(ctx context.Context, s *Session) error {
 	return r.db.QueryRowContext(ctx,
 		`INSERT INTO assistant_sessions (user_id, project_id, title)
@@ -281,13 +289,14 @@ func (r *Repository) AddUserMessageToSession(ctx context.Context, sessionID, use
 }
 
 func (r *Repository) TodayUsage(ctx context.Context, userID string) (Usage, error) {
+	date := usageDateAt(time.Now())
 	var u Usage
 	err := r.db.QueryRowContext(ctx,
 		`SELECT usage_date::text, runs, input_tokens, output_tokens, tool_calls
-		 FROM assistant_usage WHERE user_id = $1::uuid AND usage_date = CURRENT_DATE`, userID,
+		 FROM assistant_usage WHERE user_id = $1::uuid AND usage_date = $2::date`, userID, date,
 	).Scan(&u.Date, &u.Runs, &u.InputTokens, &u.OutputTokens, &u.ToolCalls)
 	if err == sql.ErrNoRows {
-		return Usage{Date: time.Now().Format("2006-01-02")}, nil
+		return Usage{Date: date}, nil
 	}
 	if err != nil {
 		return Usage{}, err
@@ -334,11 +343,12 @@ func (r *Repository) ExpirePendingToolCalls(ctx context.Context, cutoff time.Tim
 }
 
 func (r *Repository) IncrementRunUsage(ctx context.Context, userID string) error {
+	date := usageDateAt(time.Now())
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO assistant_usage (user_id, usage_date, runs)
-		 VALUES ($1::uuid, CURRENT_DATE, 1)
+		 VALUES ($1::uuid, $2::date, 1)
 		 ON CONFLICT (user_id, usage_date)
-		 DO UPDATE SET runs = assistant_usage.runs + 1`, userID)
+		 DO UPDATE SET runs = assistant_usage.runs + 1`, userID, date)
 	return err
 }
 
@@ -352,12 +362,13 @@ func (r *Repository) UpdateRunTokens(ctx context.Context, runID string, inputTok
 
 // AddUsageTokens 累加用户当日 token 用量（与 runs 配额同表）。
 func (r *Repository) AddUsageTokens(ctx context.Context, userID string, inputTokens, outputTokens int64) error {
+	date := usageDateAt(time.Now())
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO assistant_usage (user_id, usage_date, input_tokens, output_tokens)
-		 VALUES ($1::uuid, CURRENT_DATE, $2, $3)
+		 VALUES ($1::uuid, $2::date, $3, $4)
 		 ON CONFLICT (user_id, usage_date)
 		 DO UPDATE SET input_tokens = assistant_usage.input_tokens + EXCLUDED.input_tokens,
-		               output_tokens = assistant_usage.output_tokens + EXCLUDED.output_tokens`, userID, inputTokens, outputTokens)
+		               output_tokens = assistant_usage.output_tokens + EXCLUDED.output_tokens`, userID, date, inputTokens, outputTokens)
 	return err
 }
 
@@ -390,11 +401,12 @@ func (r *Repository) RecordToolCall(ctx context.Context, runID, toolName string,
 
 // bumpToolCallUsage 累加该 run 所属用户当日 tool_calls 计数（assistant_usage）。
 func (r *Repository) bumpToolCallUsage(ctx context.Context, runID string) error {
+	date := usageDateAt(time.Now())
 	_, err := r.db.ExecContext(ctx,
 		`INSERT INTO assistant_usage (user_id, usage_date, tool_calls)
-		 SELECT r.user_id, CURRENT_DATE, 1 FROM assistant_runs r WHERE r.id = $1::uuid
+		 SELECT r.user_id, $2::date, 1 FROM assistant_runs r WHERE r.id = $1::uuid
 		 ON CONFLICT (user_id, usage_date)
-		 DO UPDATE SET tool_calls = assistant_usage.tool_calls + 1`, runID)
+		 DO UPDATE SET tool_calls = assistant_usage.tool_calls + 1`, runID, date)
 	return err
 }
 
