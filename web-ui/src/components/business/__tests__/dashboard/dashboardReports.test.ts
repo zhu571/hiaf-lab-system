@@ -7,6 +7,7 @@ import { createTestI18n } from '@/test-utils/setup'
 import { listReports } from '@/api/logs'
 import type { DailyReport } from '@/api/logs'
 import { resetDashboardReports, useDashboardReports } from '@/components/business/dashboard/useDashboardReports'
+import { todayInShanghai } from '@/utils/datetime'
 import { createPinia, setActivePinia } from 'pinia'
 
 // BriefPanel / MemberReportPanel 组件测试（R6 §7.1 拆分）：
@@ -35,11 +36,8 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-function localDate(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+function shanghaiDaysAgo(days: number): string {
+  return todayInShanghai(new Date(Date.now() - days * 86400000))
 }
 
 function makeReport(id: string, author: string, summary: string, date: string): DailyReport {
@@ -55,7 +53,7 @@ function makeReport(id: string, author: string, summary: string, date: string): 
   }
 }
 
-const yesterday = localDate(new Date(Date.now() - 86400000))
+const yesterday = shanghaiDaysAgo(1)
 
 let wrappers: Array<ReturnType<typeof mount>> = []
 
@@ -144,5 +142,17 @@ describe('useDashboardReports 单例', () => {
     wrappers = [mount(Harness, { global: { plugins: [createTestI18n()] } })]
     expect(wrappers[0].find('.date').text()).toBe('2030-01-02')
     expect(wrappers[0].find('.label').text()).toBe('昨天')
+  })
+
+  it('上海零点边界：18:00 UTC 的「昨天」按上海业务日计算', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2030-01-03T18:00:00Z')) // 上海 2030-01-04 02:00
+    resetDashboardReports()
+    mockedListReports.mockResolvedValue({ items: [], total: 0, page: 1 })
+    const wrapper = mount(Harness, { global: { plugins: [createTestI18n()] } })
+    wrappers = [wrapper]
+    await flushPromises()
+    expect(wrapper.find('.date').text()).toBe('2030-01-03')
+    expect(wrapper.find('.label').text()).toBe('昨天')
   })
 })
