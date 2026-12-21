@@ -417,6 +417,11 @@ def create_app(interpreter, planner, parser, todo_planner, token, ask_engine=Non
                     yield f"event: usage\ndata: {json.dumps(usage)}\n\n"
                 yield "event: done\ndata: {}\n\n"
             except Exception:
+                # 上游异常前 reply_stream 的 finally 可能又结算了 usage：先把最新快照发给 Go，
+                # 再下发 error 事件（与正常路径一样，usage 事件始终早于终止事件）。
+                snapshot = (usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                if (snapshot[0] or snapshot[1]) and snapshot != last_usage:
+                    yield f"event: usage\ndata: {json.dumps(usage)}\n\n"
                 yield 'event: error\ndata: {"message":"assistant_reply_failed"}\n\n'
 
         return StreamingResponse(
