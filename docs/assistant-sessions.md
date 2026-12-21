@@ -891,6 +891,8 @@ py-agent 侧 `tools/assistant.py`：
   `stopGeneration` 捕获发起时 `runId`，若取消接口等待期间 run 已自然完成/被替换（`currentRunId`
   已变化）则不再对已成功的本轮误报 `stopFailed`。生成中 `sendMessage` 以 `sending` 守卫直接返回，
   重复点击/Ctrl+Enter 不会并发发起第二个 run。
+- 输入区提示 `assistant.runtimePending` 已改为反映真实运行时的文案（zh「AI 回复由模型生成，请核对
+  重要信息；写操作需人工审批。」/ en 对应）；仅在历史 placeholder 消息上保留 `runtimeReply` 旧说明。
   `result.messages` 只包含本轮新增的用户/助手消息：前端先移除 `__streaming__` 占位，再按 id 合并
   （已存在 id 原位更新、新 id 追加），不会覆盖已加载的会话历史消息；result 到达时仅当草稿仍等于
   本轮发送内容才清空，用户生成期间输入的下一个问题草稿不会被清掉。
@@ -993,6 +995,7 @@ py-agent 侧 `tools/assistant.py`：
   onResult 之后连接再抛错不误报失败也不重拉覆盖已合并的最终回答、
   导出会话：临时下载链接点击时已挂载且 href 为 object URL，点击后 DOM 节点移除、URL 延后释放、
   停止接口失败但 run 已先自然完成时不误报停止失败、
+  输入区提示不再显示「AI 运行时尚未接入」旧文案而显示模型生成/人工审批提示、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、
