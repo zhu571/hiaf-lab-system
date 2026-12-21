@@ -689,6 +689,14 @@
     #488 跨日配额、#490 切换取消、#492 appliedSearch、#494 SSE done 收尾）上 `workflow_dispatch`
     run 50763340911 **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。
     本轮无生产代码/静态产物改动，生产仍为 `ddc1d80`（index-CwMAC9ss.js）。
+72. **HTTP 非安全上下文剪贴板降级（#497，生产 `c60a51a`）**：`copyShareUrl`/`copyMessage` 原只走
+    `navigator.clipboard.writeText`，内网 `http://10.51.12.175:8000` 无 Clipboard API 直接复制失败。
+    新增 `copyTextToClipboard`：优先 Clipboard API，不可用时创建临时只读 textarea、
+    `document.execCommand('copy')`，finally 移除节点；false 则抛错走既有失败提示。新增 1 个 vitest
+    （clipboard=undefined + execCommand mock → 点击复制回答调用 execCommand('copy') 且
+    `document.querySelectorAll('body > textarea')` 为空）；全量 `npx vitest run` 88 文件 / 590 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-DIMzUqgw.js（111 文件），
+    生产部署 `c60a51a` 后 `/health` 200、`lab-server` healthy，首页引用 index-DIMzUqgw.js。
 
 ## 5. 回复链路
 
