@@ -976,6 +976,9 @@ NL 翻译并**直接执行**。**限 maintainer/admin**（handler 内角色检�
 手动添加待办。Body：`{title, priority?, project_id?}`。
 `project_id` 非空 = 共享到该项目（校验添加者是项目 active 成员，非成员 403）。
 `created_for` = 今天（Asia/Shanghai）。Resp 201：`{id, title, priority, status, source, created_by, created_for, project_id?, issue_id?, completed_at?, completed_by?, created_at, updated_at}`。
+前端 `TodoView` 默认筛选与 `NotificationCenter` 待办组使用同一日期口径
+`todayInShanghai()`（`Asia/Shanghai`，见 `web-ui/src/utils/datetime.ts`），不取浏览器本地时区；否则
+浏览器与实验室时区不同（含 nightly E2E 在 18:00 UTC 运行 = 上海次日 02:00）时会查不到当天新建待办。
 
 ### `POST /api/v1/todos/llm-parse`
 

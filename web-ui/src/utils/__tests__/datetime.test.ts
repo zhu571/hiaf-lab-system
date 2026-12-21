@@ -1,5 +1,12 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { formatDateTime, formatDate, formatFullDate, formatTime, formatRelative } from '@/utils/datetime'
+import {
+  formatDateTime,
+  formatDate,
+  formatFullDate,
+  formatTime,
+  formatRelative,
+  todayInShanghai
+} from '@/utils/datetime'
 import { i18n } from '@/i18n'
 
 // datetime 纯函数单测（重构方案 §5 关键路径 #6）：同一 ts 在 zh/en locale 下输出不同格式；
@@ -72,5 +79,16 @@ describe('formatRelative', () => {
     expect(formatRelative(Date.now() - 5 * 60 * 1000, 'zh')).toMatch(/5 ?分钟前/)
     expect(formatRelative(Date.now() - 3 * 3600 * 1000, 'en')).toBe('3 hours ago')
     expect(formatRelative(Date.now() - 2 * 86400 * 1000, 'zh')).toMatch(/2 ?天前|前天/)
+  })
+})
+
+describe('todayInShanghai', () => {
+  it('UTC 16:00 起属于上海次日（与后端 todos.created_for 同口径）', () => {
+    expect(todayInShanghai(new Date('2026-12-20T15:59:59Z'))).toBe('2026-12-20')
+    expect(todayInShanghai(new Date('2026-12-20T16:00:00Z'))).toBe('2026-12-21')
+  })
+
+  it('夜间 E2E 时刻（18:00 UTC = 上海次日 02:00）返回上海日期', () => {
+    expect(todayInShanghai(new Date('2026-12-20T18:00:00Z'))).toBe('2026-12-21')
   })
 })

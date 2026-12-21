@@ -25,6 +25,7 @@ vi.mock('@/api/projects', () => ({
 }))
 
 import { listTodos, doneTodo, getNotificationTopic } from '@/api/todos'
+import { todayInShanghai } from '@/utils/datetime'
 
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
   return {
@@ -79,7 +80,7 @@ describe('TodoView 列表', () => {
   it('列表渲染：待办行标题/优先级 + 完成勾选调 doneTodo', async () => {
     vi.mocked(listTodos).mockResolvedValue([makeTodo()])
     const wrapper = await mountView('member')
-    expect(listTodos).toHaveBeenCalled()
+    expect(listTodos).toHaveBeenCalledWith({ date: todayInShanghai(), scope: 'all', status: 'open' })
     const rows = wrapper.findAll('.todo-row')
     expect(rows).toHaveLength(1)
     expect(rows[0].text()).toContain('校准真空计')

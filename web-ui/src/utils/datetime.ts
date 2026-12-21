@@ -8,6 +8,19 @@ import { i18n } from '@/i18n'
 
 const EMPTY_TEXT = '—'
 
+/**
+ * 实验室业务时区的今天（YYYY-MM-DD）。服务端 todos.created_for 按 Asia/Shanghai 记日期
+ * （api-contract），前端「今日待办」筛选必须使用同一口径，不能取浏览器本地时区。
+ */
+export function todayInShanghai(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now)
+}
+
 function resolveLocale(locale?: string): 'zh-CN' | 'en-US' {
   return (locale || i18n.global.locale.value) === 'zh' ? 'zh-CN' : 'en-US'
 }

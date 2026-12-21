@@ -55,6 +55,7 @@ import { useAgentPending } from '@/composables/useAgentPending'
 import { useMobile } from '@/composables/useMobile'
 import { usePolling } from '@/composables/usePolling'
 import NotificationPanel from '@/components/business/NotificationPanel.vue'
+import { todayInShanghai } from '@/utils/datetime'
 
 // 通知中心（结构改版 R2 §3.2）：顶栏铃铛聚合「待办 / 活跃告警 / 待审候选」三类待处理事项。
 // 只读既有 GET 端点、零后端改动；各组数据本就由后端鉴权，前端仅聚合入口，无越权面。
@@ -71,17 +72,10 @@ const todos = ref<Todo[]>([])
 const alerts = ref<AlertRecord[]>([])
 const alertsTotal = ref(0)
 
-// 与 TodoView todayStr 同口径（本地时区 YYYY-MM-DD）
-function todayStr() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
-
 async function refreshTodos() {
   try {
-    todos.value = await listTodos({ date: todayStr(), scope: 'all', status: 'open' })
+    // 与后端 todos.created_for 同口径（Asia/Shanghai），不取浏览器本地时区
+    todos.value = await listTodos({ date: todayInShanghai(), scope: 'all', status: 'open' })
   } catch {
     // 聚合入口拉取失败静默降级，下一轮轮询再试，不打断顶栏
   }
