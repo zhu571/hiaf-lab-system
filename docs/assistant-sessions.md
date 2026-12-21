@@ -843,6 +843,15 @@
     全量 `npx vitest run` 89 文件 / 608 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-BSqWeCug.js（112 文件），生产部署 `f2513c3` 后 `/health` 200、
     `lab-server` healthy，首页引用 index-BSqWeCug.js。
+95. **今日用量加载失败行内提示与重试（#538，生产 `8bd59a9`）**：新增 `usageLoadError`；
+    `loadUsage` 失败时保留旧 usage（不再静默清空）并在侧栏显示「加载今日用量失败」行内提示与
+    「重试」按钮（重新 `loadUsage()`）；成功清错误写入新用量；新增 zh/en i18n key
+    `assistant.usageLoadFailed`。新增 1 个 vitest（首次 `getAssistantUsage` reject → 显示加载今日
+    用量失败且无「今日用量 3/100」→ 重试第二次返回 runs=3/input=500/output=1200/limit=100 →
+    调用 2 次、显示「今日用量 3/100」「Token 入 500 / 出 1200」、错误消失）；全量 `npx vitest run`
+    89 文件 / 609 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+    index-B1GyvxIv.js（112 文件），生产部署 `8bd59a9` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-B1GyvxIv.js。
 
 ## 5. 回复链路
 
