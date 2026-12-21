@@ -744,6 +744,13 @@
     才 revoke；全量 `npx vitest run` 89 文件 / 597 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
     通过；静态产物重建 index-Bg2v77wN.js（112 文件），生产部署 `9155557` 后 `/health` 200、
     `lab-server` healthy，首页引用 index-Bg2v77wN.js。
+80. **停止生成等待期间 run 已自然完成不再误报失败（#512，生产 `d2bc004`）**：`stopGeneration`
+    捕获发起时 `runId`；catch 中若 `currentRunId !== runId`（该 run 已由 onResult 结束或被替换）则
+    直接返回，不再在成功回答展示后弹「停止生成失败」。新增 1 个 vitest（pending 流 onRun 后点停止，
+    cancel Promise 待 reject；先 onResult 输出「自然完成的回答」再 reject cancel；清空 spy 后断言
+    `ElMessage.error` 未调用、回答保留）；全量 `npx vitest run` 89 文件 / 598 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-Bf5f3K9r.js（112 文件），
+    生产部署 `d2bc004` 后 `/health` 200、`lab-server` healthy，首页引用 index-Bf5f3K9r.js。
 
 ## 5. 回复链路
 
