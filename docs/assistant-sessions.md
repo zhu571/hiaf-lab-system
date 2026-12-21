@@ -881,7 +881,9 @@ py-agent 侧 `tools/assistant.py`：
   附件上传/删除未落定时 `composerAttachmentsBusy` 禁用发送按钮，`sendMessage` 同样拦截（Ctrl+Enter
   提示 `assistant.attachmentBusy`），上传完成后才可发送，避免本轮 run 看不到新附件或仍引用待删除附件。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
-  生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
+  `stopGeneration` 捕获发起时 `runId`，若取消接口等待期间 run 已自然完成/被替换（`currentRunId`
+  已变化）则不再对已成功的本轮误报 `stopFailed`。生成中 `sendMessage` 以 `sending` 守卫直接返回，
+  重复点击/Ctrl+Enter 不会并发发起第二个 run。
   `result.messages` 只包含本轮新增的用户/助手消息：前端先移除 `__streaming__` 占位，再按 id 合并
   （已存在 id 原位更新、新 id 追加），不会覆盖已加载的会话历史消息；result 到达时仅当草稿仍等于
   本轮发送内容才清空，用户生成期间输入的下一个问题草稿不会被清掉。
@@ -983,6 +985,7 @@ py-agent 侧 `tools/assistant.py`：
   SSE parser 收到 done 即返回不等待连接关闭（API 测试：永不 close 的流仍返回且 onResult 已回调）、
   onResult 之后连接再抛错不误报失败也不重拉覆盖已合并的最终回答、
   导出会话：临时下载链接点击时已挂载且 href 为 object URL，点击后 DOM 节点移除、URL 延后释放、
+  停止接口失败但 run 已先自然完成时不误报停止失败、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、

@@ -1213,12 +1213,15 @@ async function sendMessage() {
 
 async function stopGeneration() {
   const sessionId = streamingSessionId.value
-  if (!sessionId || !currentRunId.value || stopping.value) return
+  const runId = currentRunId.value
+  if (!sessionId || !runId || stopping.value) return
   stopping.value = true
   try {
-    await cancelAssistantRun(sessionId, currentRunId.value)
+    await cancelAssistantRun(sessionId, runId)
   } catch (err) {
     stopping.value = false
+    // 等待取消接口期间该 run 已自然结束/被替换：不再对已成功的本轮误报「停止生成失败」
+    if (currentRunId.value !== runId) return
     showApiError(err, t('assistant.stopFailed'))
   }
 }
