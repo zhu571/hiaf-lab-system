@@ -3537,6 +3537,37 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('加载附件失败')
   })
 
+  it('管理员跨用户调用列表加载失败显示错误态与重试，重试成功后恢复表格', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAdminAssistantToolCalls).mockReset()
+    vi.mocked(listAdminAssistantToolCalls)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ items: [makeAdminCall('tc_admin_retry', 'search_my_sessions', 'sess_01')] })
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载工具调用失败')
+    expect(wrapper.text()).not.toContain('暂无调用记录')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listAdminAssistantToolCalls).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('.el-table__row').length).toBeGreaterThan(0)
+    expect(wrapper.text()).not.toContain('加载工具调用失败')
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)
