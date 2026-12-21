@@ -670,6 +670,14 @@
     `npx vitest run` 88 文件 / 587 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-CAffULih.js（111 文件），生产部署 `f73a731` 后 `/health` 200、
     `lab-server` healthy，首页引用 index-CAffULih.js。
+69. **未提交搜索词不再影响加载更多/run 后刷新（#492，生产 `00d9e30`）**：新增 `appliedSearch`，
+    只在回车/清空触发的 `loadSessions` 开始时写入 `search.trim()`；`loadMoreSessions` 与
+    `refreshSessionsAfterRun` 改用 `appliedSearch`，修复键入未提交搜索词时点加载更多带新 `q` +
+    旧 `offset` 返回空并把 `hasMore` 置 false、第 51 条永远加载不出，以及未提交词误过滤 run 后刷新
+    的问题。新增 1 个 vitest（50 条 + 键入「未提交」不回车 + 点击加载更多 → 最后请求 q=''、offset=50、
+    列表 51 项含「旧会话-50」）；全量 `npx vitest run` 88 文件 / 588 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-BoMwJFoQ.js（111 文件），生产部署 `00d9e30` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-BoMwJFoQ.js。
 
 ## 5. 回复链路
 
