@@ -1018,6 +1018,9 @@ POST /sessions/{id}/runs
   run 上下文取消 → run 置 `cancelled`，已收到的部分回答作为 assistant 消息保存并带
   `content_json.cancelled=true`，已消耗 token 回填；handler 仍发 `result` 事件（不当作错误），
   客户端据此收敛界面；取消仅对进行中的 run 有效，重复取消返回 400。
+- 上游失败（`reply` 返回错误）时 run 仍置 `failed` 并返回 `ErrUpstream`，但若失败前已从
+  usage sink 收到非零 token 快照，仍回填该 failed run 的 `input_tokens/output_tokens` 并累加
+  `assistant_usage` 当日 token（失败不回滚已消耗额度；写回失败仅记 warn）。
 - run 成功后若开启自动摘要（`ASSISTANT_AUTO_SUMMARY`），后台 goroutine 以 90s 超时执行
   `AutoSummarizeIfNeeded`：按摘要覆盖位置计算未覆盖消息数，达到阈值即复用 `summarizeMessages`
   更新 `summary/summary_upto`；不阻塞回复，失败仅记 warn。
@@ -1222,8 +1225,8 @@ py-agent 侧 `tools/assistant.py`：
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、并发配额锁（quota=1 时
   8 个并发 StartRun 仅 1 成功、7 个 ErrQuota、usage.runs=1）、用量查询异常 fail-closed
-  （非法 user_id 时 checkDailyQuota 返回底层错误而非 ErrQuota）、运行取消
-  （CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
+  （非法 user_id 时 checkDailyQuota 返回底层错误而非 ErrQuota）、上游失败前已回传 token 的 failed
+  run 仍回填 run/usage、运行取消（CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
   cancelled run 的 token、多个 usage 事件取最新快照）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token、公开端点每 IP
   120 次/分钟限流 429 rate_limited + Retry-After:60 且 subject=`ip:<host>`、配置

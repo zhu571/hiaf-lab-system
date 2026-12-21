@@ -952,6 +952,16 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 				return s.finishCancelledRun(ctx, sessionID, run, userMsg, partial.String(), tokenUsage)
 			}
 			_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
+			// 上游失败前可能已消耗 token（例如中途 error 事件前已收到 usage 快照）：
+			// 仍把已回传的用量记到 failed run 与当日 usage，不因上游异常而漏记。
+			if tokenUsage.InputTokens > 0 || tokenUsage.OutputTokens > 0 {
+				if err := s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+					slog.Warn("assistant update failed run tokens failed", "run_id", run.ID, "error", err)
+				}
+				if err := s.repo.AddUsageTokens(ctx, userID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+					slog.Warn("assistant add failed run usage tokens failed", "user_id", userID, "error", err)
+				}
+			}
 			return nil, ErrUpstream
 		}
 		reply = answer

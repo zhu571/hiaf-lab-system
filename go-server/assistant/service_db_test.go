@@ -56,6 +56,47 @@ type fakeReplier struct{}
 
 func (fakeReplier) Reply(context.Context, []Message) (string, error) { return "fake answer", nil }
 
+type usageThenErrorReplier struct{}
+
+func (usageThenErrorReplier) Reply(ctx context.Context, _ []Message) (string, error) {
+	if sink := usageSinkFromContext(ctx); sink != nil {
+		sink.InputTokens = 7
+		sink.OutputTokens = 3
+	}
+	return "", errors.New("upstream dropped")
+}
+
+func TestDBFailedRunPersistsReportedTokenUsage(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(usageThenErrorReplier{})
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "失败用量"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "会失败的问题"); !errors.Is(err, ErrUpstream) {
+		t.Fatalf("StartRun err = %v, want ErrUpstream", err)
+	}
+	var status string
+	var inputTokens, outputTokens int
+	if err := db.QueryRow(`SELECT status, input_tokens, output_tokens FROM assistant_runs WHERE session_id = $1 ORDER BY started_at DESC LIMIT 1`, sess.ID).
+		Scan(&status, &inputTokens, &outputTokens); err != nil {
+		t.Fatalf("query run: %v", err)
+	}
+	if status != "failed" || inputTokens != 7 || outputTokens != 3 {
+		t.Fatalf("run status/tokens = %s/%d/%d, want failed/7/3", status, inputTokens, outputTokens)
+	}
+	usage, err := svc.Usage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.Runs != 1 || usage.InputTokens != 7 || usage.OutputTokens != 3 {
+		t.Fatalf("usage = %+v, want runs=1 input=7 output=3", usage)
+	}
+}
+
 func TestDBServiceSessionLifecycle(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))
