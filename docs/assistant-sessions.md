@@ -928,6 +928,14 @@
      `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CqGlKpqh.js（112 文件），
      生产部署 `2588c8e` 后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，
      首页引用 index-CqGlKpqh.js。
+106. **配额查询异常 fail-closed（#558，生产 `8673007`）**：抽出 `Service.checkDailyQuota(ctx,userID)`，
+     `TodayUsage` 出错直接返回错误、不再忽略后继续创建 run；仅查询成功且 `usage.Runs >=
+     runLimitFor(role)` 返回 `ErrQuota`；仍由 `quotaMu` 包住检查→落库→计数。`service_db_test.go`
+     新增 `TestCheckDailyQuotaFailsClosedOnUsageLookupError`（非法 user_id 触发 PostgreSQL uuid 错误，
+     断言返回非 nil 且不是 ErrQuota）；生产同款 PostgreSQL 临时 worktree：gofmt 无输出，
+     顺序配额/并发配额/fail-closed 三测试 PASS，`go test ./assistant -count=1` 整包 PASS（28.611s）；
+     无前端变化，静态仍 index-CqGlKpqh.js（112 文件），生产部署 `8673007` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-CqGlKpqh.js。
 
 ## 5. 回复链路
 
