@@ -318,6 +318,37 @@ class AssistantReplyStreamTest(unittest.TestCase):
         self.assertIn('"input_tokens": 9', text)
         self.assertIn('"output_tokens": 2', text)
 
+    def test_stream_endpoint_emits_final_usage_before_error_on_upstream_failure(self):
+        from starlette.testclient import TestClient
+        from serve import create_app
+
+        class FailingAssistant:
+            def reply_stream(self, messages, user_id="", project_id="", run_id="", session_summary="", usage=None):
+                if usage is not None:
+                    usage.update({"input_tokens": 9, "output_tokens": 1})
+                yield "你"
+                if usage is not None:
+                    usage.update({"input_tokens": 9, "output_tokens": 2})
+                raise RuntimeError("upstream dropped")
+
+        app = create_app(None, None, None, None, "secret", assistant=FailingAssistant())
+        client = TestClient(app)
+        resp = client.post(
+            "/v1/assistant-reply/stream",
+            headers={"Authorization": "Bearer secret"},
+            json={"messages": [{"role": "user", "content": "hi"}]},
+        )
+        self.assertEqual(resp.status_code, 200)
+        text = resp.text
+        self.assertIn('"delta": "你"', text)
+        self.assertEqual(text.count("event: usage"), 2)
+        self.assertIn("assistant_reply_failed", text)
+        second_usage = text.rindex("event: usage")
+        error_at = text.index("event: error")
+        self.assertLess(text.index('"output_tokens": 1'), text.index('"output_tokens": 2'))
+        self.assertLess(second_usage, error_at)
+        self.assertNotIn("event: done", text)
+
 
 class AssistantApiPostTest(unittest.TestCase):
     def test_http_error_exposes_backend_code_and_message(self):

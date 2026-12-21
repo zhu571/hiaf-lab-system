@@ -1034,6 +1034,9 @@ py-agent 侧 `tools/assistant.py`：
 - `reply_stream` 在 `finally` 中调用底层流的 `close()`（若可调用）、`acc.close()` 并最终回填
   `usage`，确保达到 8000 字上限提前 `break` 或上游流抛异常时也关闭底层生成器/连接并结算已累计
   token；流正常结束仍校验 `total==0` 抛 `ValueError("empty assistant reply")`；
+- `serve.py` 的 `assistant_reply_stream` 在异常分支也会比较最终 `usage` 与 `last_usage`，若有变化先
+  下发最新 `event: usage` 再下发 `event: error`（不发送 `event: done`），避免上游中途失败时丢失
+  `reply_stream` finally 刚结算的用量快照。
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
 - 四个工具的内部请求都带 `run_id`（由服务端上下文传给 py-agent，模型不能伪造），Go 端据此写审计行；
@@ -1229,8 +1232,9 @@ py-agent 侧 `tools/assistant.py`：
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）、
   工具 `_api_post` 错误格式（HTTPError 带后端 code/message、非 JSON body 仅状态码、网络异常类型）、
-  令牌文件缺失返回 FileNotFoundError 工具错误而不抛出、
-  流式输出达到 8000 字上限或上游流异常时关闭底层流并保留已产出文本/usage。
+令牌文件缺失返回 FileNotFoundError 工具错误而不抛出、
+SSE 端点上游中途失败时先下发最终 usage 再下发 error（无 done）、
+流式输出达到 8000 字上限或上游流异常时关闭底层流并保留已产出文本/usage。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   多选上传跳过非法文件、剩余额度不足只传前面文件、
