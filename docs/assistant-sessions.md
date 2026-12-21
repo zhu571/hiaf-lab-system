@@ -1138,7 +1138,9 @@ py-agent 侧 `tools/assistant.py`：
   下发最新 `event: usage` 再下发 `event: error`（不发送 `event: done`），避免上游中途失败时丢失
   `reply_stream` finally 刚结算的用量快照。
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
-- 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
+- 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；`date=None`
+  或纯空白规范化为空串（交给 Go 按今日查询），带空白日期 `strip()` 后截前 10 位，避免模型传 `null`
+  变成字符串 `"None"` 触发 400；
 - 四个工具的内部请求都带 `run_id`（由服务端上下文传给 py-agent，模型不能伪造），Go 端据此写审计行；
 - 项目会话额外注册 `search_project_records`（只读，覆盖日志/Issue/经验/扫描/实验批次）与 `propose_log_entry`（待审批）；
 - 写工具不直接写数据，模型要求写操作时提示走人工审批；
@@ -1338,7 +1340,8 @@ py-agent 侧 `tools/assistant.py`：
   before 游标向前翻页、has_more、缺省 limit 100、上限 200、非法 before 报错、越权拒绝；
   Handler 非法 limit 400；时间戳并列时会话按 id DESC 稳定分页、消息旧全量/分页均按 (created_at,id) 正序）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
-  工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
+  工具注册（含 `list_my_todos`）、`list_my_todos(date=None)` 规范化空串/`" 2026-12-01 "`→`2026-12-01`
+  且载荷带 `run_id`、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）、
   工具 `_api_post` 错误格式（HTTPError 带后端 code/message、非 JSON body 仅状态码、网络异常类型）、
 令牌文件缺失返回 FileNotFoundError 工具错误而不抛出、

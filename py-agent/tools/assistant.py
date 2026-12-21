@@ -132,10 +132,11 @@ class AssistantReplier:
 
         def list_my_todos(date: str = "") -> str:
             """列出当前用户某天的待办（只读，默认今天）。"""
-            ensure_safe(str(date))
+            date_text = "" if date is None else str(date).strip()
+            ensure_safe(date_text)
             return AssistantReplier._api_post(
                 "/api/v1/assistant/tools/my-todos",
-                {"user_id": user_id, "date": str(date)[:10], "limit": 10, "run_id": run_id},
+                {"user_id": user_id, "date": date_text[:10], "limit": 10, "run_id": run_id},
             )
 
         list_my_todos.tool_info = {
