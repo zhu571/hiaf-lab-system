@@ -902,7 +902,15 @@
 102. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `8f221eb`（含 #542 并发配额锁、
      #545 分享弹窗 focus 刷新、#547 管理员调用弹窗 focus 刷新、#549 管理员只读详情行内重试）上
      `workflow_dispatch` run 50855162641 **success：Playwright 24 passed (1.6m)**；普通
-     push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c06081f`（index-CgcYpLA8.js）。
+    push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c06081f`（index-CgcYpLA8.js）。
+103. **py-agent 工具调用失败透出后端业务码/文案（#552，生产 `c3421b8`）**：`_api_post` 捕获
+     `urllib.error.HTTPError` 时解析 Go 统一错误体，返回 `assistant tool failed: HTTP <status>
+     <code>: <message>`（message ≤200 字；非 JSON 仅状态码；其它异常报异常类型），不再把所有工具
+     错误写成 `search failed: ...`。`test_assistant.py` 新增 `AssistantApiPostTest` 3 用例（429
+     quota_exceeded 带中文消息、502 非 JSON 仅状态码、TimeoutError 类型）；`python -m py_compile`
+     通过，`python -m unittest discover -s tests -p 'test_assistant.py'` **Ran 20 tests OK**（原 17 +
+     3）；无 Go/前端改动，静态仍 index-CgcYpLA8.js（112 文件）；生产重建并重启 `py-agent-interpret`
+     容器后 `/health` 200、`lab-server` Up/`lab-py-agent-interpret` Up (healthy)，`/health` 日志 200。
 
 ## 5. 回复链路
 
