@@ -729,6 +729,14 @@
     界面保留最终回答且 `listAssistantMessages` 仅 1 次）；全量 `npx vitest run` 88 文件 / 593 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BbszM2bE.js（112 文件），
     生产部署 `5d24375` 后 `/health` 200、`lab-server` healthy，首页引用 index-BbszM2bE.js。
+78. **管理后台剪贴板复制复用共享 helper + clipboard 工具单测（#508，生产 `cab7395`）**：
+    `AdminUsersView` 的 `copyInvitation`/`copyPassword` 改用共享 `copyTextToClipboard`，删除两段内联
+    fallback；execCommand 返回 false 时不再误提示成功，异常时也保证清理临时节点。新增
+    `utils/__tests__/clipboard.test.ts` 3 个单测（Clipboard API 直写不建节点；execCommand 期间临时
+    textarea 只读且值正确、结束后移除；execCommand 返回 false 时 reject 并清理）；全量
+    `npx vitest run` **89 文件 / 596 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-CODhUK9g.js（112 文件），生产部署 `cab7395` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-CODhUK9g.js。
 
 ## 5. 回复链路
 
