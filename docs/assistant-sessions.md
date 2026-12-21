@@ -596,6 +596,14 @@
     用量 1/100、草稿保留）；全量 `npx vitest run` 88 文件 / 579 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-CT_6vTgL.js（111 文件），生产部署 `19c1a22` 后
     `/health` 200、`lab-server` healthy，首页引用 index-CT_6vTgL.js。
+60. **附件上传/删除期间禁止发送（#474，生产 `4dd2ada`）**：新增 `composerAttachmentsBusy`
+    （`uploadingAttachment || !!deletingAttachmentId`），发送按钮 disabled，`sendMessage` 同守卫并提示
+    `assistant.attachmentBusy`（zh/en 新增 key），覆盖 Ctrl+Enter；避免 run 在附件上传落定前发出导致
+    本轮看不到新附件、或删除未完成时仍引用待删除附件。新增 1 个 vitest（上传 pending 时发送按钮
+    disabled、Ctrl+Enter 不调用 `startAssistantRunStream`；上传 resolve 并刷新附件后按钮恢复、点击
+    启动一次 run）；全量 `npx vitest run` 88 文件 / 580 用例、`npx vue-tsc --noEmit`、
+    `npm run test:coverage` 通过；静态产物重建 index-Bj83MZYw.js（111 文件），生产部署 `4dd2ada` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-Bj83MZYw.js。
 
 ## 5. 回复链路
 
