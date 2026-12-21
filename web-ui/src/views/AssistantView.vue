@@ -1574,6 +1574,8 @@ function handleAssistantFocus() {
   void loadStats()
   // 分享弹窗打开时顺带刷新列表，过期状态/撤销按钮随当前时间更新
   if (shareDialog.value) void loadShares()
+  // 管理员调用记录弹窗打开时刷新，待审批/已处理状态与其它管理员的操作保持同步
+  if (callsDialog.value) void loadAdminCalls()
 }
 
 function handleVisibilityChange() {
