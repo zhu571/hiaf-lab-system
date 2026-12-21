@@ -113,10 +113,11 @@ class AssistantReplier:
 
         def search_my_sessions(query: str) -> str:
             """搜索当前用户自己的助手会话（只读）。"""
-            ensure_safe(query)
+            query_text = "" if query is None else str(query).strip()
+            ensure_safe(query_text)
             return AssistantReplier._api_post(
                 "/api/v1/assistant/tools/search-sessions",
-                {"user_id": user_id, "query": query[:200], "limit": 5, "run_id": run_id},
+                {"user_id": user_id, "query": query_text[:200], "limit": 5, "run_id": run_id},
             )
 
         search_my_sessions.tool_info = {
@@ -152,13 +153,14 @@ class AssistantReplier:
 
         def search_project_records(query: str) -> str:
             """搜索当前项目内的日志、Issue、经验、扫描（只读）。"""
-            ensure_safe(query)
+            query_text = "" if query is None else str(query).strip()
+            ensure_safe(query_text)
             return AssistantReplier._api_post(
                 "/api/v1/assistant/tools/project-search",
                 {
                     "user_id": user_id,
                     "project_id": project_id,
-                    "query": query[:200],
+                    "query": query_text[:200],
                     "limit": 5,
                     "run_id": run_id,
                 },
@@ -177,13 +179,14 @@ class AssistantReplier:
 
         def propose_log_entry(content: str) -> str:
             """为当前项目提议一条日志，进入人工审批，不直接写入。"""
-            ensure_safe(content)
+            content_text = "" if content is None else str(content).strip()
+            ensure_safe(content_text)
             return AssistantReplier._api_post(
                 "/api/v1/assistant/tools/propose-log",
                 {
                     "user_id": user_id,
                     "project_id": project_id,
-                    "content": content[:4000],
+                    "content": content_text[:4000],
                     "run_id": run_id,
                 },
             )

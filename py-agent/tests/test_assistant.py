@@ -419,6 +419,35 @@ class AssistantApiPostTest(unittest.TestCase):
             list_todos(date=" 2026-12-01 ")
         self.assertEqual(captured["payload"]["date"], "2026-12-01")
 
+    def test_required_text_tool_args_accept_none_without_type_error(self):
+        from tools.assistant import AssistantReplier
+
+        calls = []
+
+        def fake_post(path, payload):
+            calls.append((path, payload))
+            return '{"ok":true}'
+
+        with patch.object(AssistantReplier, "_api_post", staticmethod(fake_post)):
+            tools = AssistantReplier._tools(
+                "11111111-1111-1111-1111-111111111111",
+                "22222222-2222-2222-2222-222222222222",
+                "run2",
+            )
+            by_name = {t.tool_info["tool_name"]: t for t in tools}
+            self.assertEqual(by_name["search_my_sessions"](query=None), '{"ok":true}')
+            self.assertEqual(by_name["search_project_records"](query="  abc  "), '{"ok":true}')
+            self.assertEqual(by_name["propose_log_entry"](content=None), '{"ok":true}')
+        self.assertEqual(calls[0][0], "/api/v1/assistant/tools/search-sessions")
+        self.assertEqual(calls[0][1]["query"], "")
+        self.assertEqual(calls[0][1]["run_id"], "run2")
+        self.assertEqual(calls[1][0], "/api/v1/assistant/tools/project-search")
+        self.assertEqual(calls[1][1]["query"], "abc")
+        self.assertEqual(calls[1][1]["project_id"], "22222222-2222-2222-2222-222222222222")
+        self.assertEqual(calls[2][0], "/api/v1/assistant/tools/propose-log")
+        self.assertEqual(calls[2][1]["content"], "")
+        self.assertEqual(calls[2][1]["run_id"], "run2")
+
 
 class AssistantStreamCloseTest(unittest.TestCase):
     class TrackedStream:
