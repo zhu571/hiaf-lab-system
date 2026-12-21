@@ -1739,6 +1739,41 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('加载分享链接失败')
   })
 
+  it('分享列表刷新失败时保留旧行并显示行内错误与重试，重试成功后清除错误', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantShares).mockReset()
+    let failRefresh = false
+    vi.mocked(listAssistantShares).mockImplementation(() =>
+      failRefresh ? Promise.reject(new Error('boom')) : Promise.resolve({ items: [makeShare('sh_old', 'sess_01')] })
+    )
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '分享')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(true)
+    failRefresh = true
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(true)
+    expect(wrapper.text()).toContain('加载分享链接失败')
+    failRefresh = false
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    await retry.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('加载分享链接失败')
+    expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(true)
+  })
+
   it('分享弹窗：切换会话后旧会话创建链接的响应不再显示到当前弹窗', async () => {
     const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
     const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
