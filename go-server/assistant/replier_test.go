@@ -157,3 +157,31 @@ func TestHTTPReplierReplyStreamErrorEvent(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestHTTPReplierReplyStreamKeepsUsageBeforeErrorEvent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"delta\":\"你\"}\n\n")
+		fmt.Fprint(w, "event: usage\ndata: {\"input_tokens\":9,\"output_tokens\":3}\n\n")
+		fmt.Fprint(w, "event: error\ndata: {\"message\":\"assistant_reply_failed\"}\n\n")
+	}))
+	defer srv.Close()
+
+	sink := &TokenUsage{}
+	ctx := WithUsageSink(context.Background(), sink)
+	r := &httpReplier{client: srv.Client(), url: srv.URL}
+	var got []string
+	_, err := r.ReplyStream(ctx, []Message{{Role: "user", Content: "hi"}}, func(delta string) error {
+		got = append(got, delta)
+		return nil
+	})
+	if err == nil {
+		t.Fatal("expected upstream error")
+	}
+	if len(got) != 1 || got[0] != "你" {
+		t.Fatalf("deltas = %v, want [你]", got)
+	}
+	if sink.InputTokens != 9 || sink.OutputTokens != 3 {
+		t.Fatalf("usage = %d/%d, want 9/3 preserved before error event", sink.InputTokens, sink.OutputTokens)
+	}
+}
