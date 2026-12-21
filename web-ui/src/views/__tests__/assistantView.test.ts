@@ -2894,4 +2894,65 @@ describe('AssistantView', () => {
     expect(wrapper.find('.assistant-main-head').text()).toContain('命中会话')
     expect(wrapper.text()).toContain('sess_hit 的消息')
   })
+
+  it('显示已归档时新建会话会切回活跃列表并保持新会话选中', async () => {
+    const activeExisting = makeSession({ id: 'sess_active', title: '活跃会话' })
+    const archived = makeSession({ id: 'sess_archived', title: '已归档会话', status: 'archived' })
+    const created = makeSession({ id: 'sess_created', title: '新会话', status: 'active' })
+    let createdFlag = false
+    vi.mocked(listAssistantSessions).mockImplementation(async (params = {}) => ({
+      items:
+        params.status === 'archived'
+          ? [archived]
+          : createdFlag
+            ? [created, activeExisting]
+            : [activeExisting]
+    }))
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(createAssistantSession).mockReset()
+    vi.mocked(createAssistantSession).mockImplementation(async () => {
+      createdFlag = true
+      return created
+    })
+    const wrapper = await mountView()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('活跃会话')
+
+    const archivedToggle = wrapper.find('.assistant-archived-toggle input')
+    await archivedToggle.setValue(true)
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'archived',
+      q: '',
+      limit: 50,
+      offset: 0
+    })
+    expect(wrapper.find('.assistant-session').text()).toContain('已归档会话')
+
+    await wrapper.findAll('button').find((b) => b.text().trim() === '新建会话')!.trigger('click')
+    await flushPromises()
+    expect(createAssistantSession).toHaveBeenCalledWith('', '')
+    expect((wrapper.find('.assistant-archived-toggle input').element as HTMLInputElement).checked).toBe(false)
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '',
+      limit: 50,
+      offset: 0
+    })
+    expect(wrapper.find('.assistant-main-head').text()).toContain('新会话')
+    expect(wrapper.find('.assistant-placeholder').exists()).toBe(false)
+    const items = wrapper.findAll('.assistant-session')
+    expect(items).toHaveLength(2)
+    expect(items[0].classes()).toContain('active')
+    expect(items[0].text()).toContain('新会话')
+  })
 })
