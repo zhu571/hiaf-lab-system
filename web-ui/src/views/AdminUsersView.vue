@@ -181,6 +181,7 @@ import ListPage from '@/components/base/ListPage.vue'
 import FormDialog from '@/components/base/FormDialog.vue'
 import ResponsiveTable from '@/components/base/ResponsiveTable.vue'
 import { formatDate } from '@/utils/datetime'
+import { copyTextToClipboard } from '@/utils/clipboard'
 import StateBlock from '@/components/base/StateBlock.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 
@@ -219,7 +220,14 @@ onMounted(() => { load(); loadInvitations() })
 
 async function loadInvitations() { invitationLoading.value=true; invitationError.value=''; try { invitations.value=(await listInvitationCodes(invitationStatus.value ? {status: invitationStatus.value} : {})).items } catch(err) { invitationError.value=err instanceof Error?err.message:t('adminUsers.invitationCodes.loadFailed') } finally { invitationLoading.value=false } }
 async function generateInvitation() { invitationSaving.value=true; try { const result=await createInvitationCode(invitationExpiry.value ? {expires_at:new Date(invitationExpiry.value).toISOString()} : {}); invitationCode.value=result.data.code; invitationRequestId.value=result.requestId; invitationDialog.value=false; invitationResultDialog.value=true; invitationExpiry.value=''; await loadInvitations() } catch(err) { showApiError(err,t('adminUsers.invitationCodes.generateFailed')) } finally { invitationSaving.value=false } }
-async function copyInvitation() { try { if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(invitationCode.value); else { const el=document.createElement('textarea');el.value=invitationCode.value;document.body.appendChild(el);el.select();document.execCommand('copy');el.remove() }; ElMessage.success(t('adminUsers.invitationCodes.copied')) } catch { ElMessage.error(t('adminUsers.copyFailed')) } }
+async function copyInvitation() {
+  try {
+    await copyTextToClipboard(invitationCode.value)
+    ElMessage.success(t('adminUsers.invitationCodes.copied'))
+  } catch {
+    ElMessage.error(t('adminUsers.copyFailed'))
+  }
+}
 async function closeInvitationResult() { invitationResultDialog.value=false; invitationCode.value='' }
 async function revokeInvitation(row: InvitationCode) { try { await ElMessageBox.confirm(t('adminUsers.invitationCodes.revokeConfirm',{prefix:row.code_prefix}),t('adminUsers.invitationCodes.revoke')); const result=await revokeInvitationCode(row.id);ElMessage.success(t('adminUsers.invitationCodes.revokeSuccess',{requestId:result.requestId}));await loadInvitations() } catch(err) { if(err==='cancel')return;showApiError(err,t('adminUsers.invitationCodes.revokeFailed')) } }
 
@@ -396,17 +404,7 @@ async function retryJoin() {
 
 async function copyPassword() {
   try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(temporaryPassword.value)
-    } else {
-      // HTTP intranet deployment has no clipboard API; fall back to a hidden textarea.
-      const el = document.createElement('textarea')
-      el.value = temporaryPassword.value
-      document.body.appendChild(el)
-      el.select()
-      document.execCommand('copy')
-      document.body.removeChild(el)
-    }
+    await copyTextToClipboard(temporaryPassword.value)
     ElMessage.success(t('adminUsers.copied'))
   } catch {
     ElMessage.error(t('adminUsers.copyFailed'))
