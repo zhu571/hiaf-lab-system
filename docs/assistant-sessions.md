@@ -994,6 +994,9 @@ py-agent 侧 `tools/assistant.py`：
   在收到 chunk 时把它写回 `usage` 字典，`serve.py` 在每个 `delta` 后若发现 usage 变化就提前下发
   `event: usage`（最终变化快照只发一次）；Go 的 SSE 解析对多个 usage 事件取最新快照，
   因此取消时 `finishCancelledRun` 能回填已消耗 token（不再必然为 0）；
+- `reply_stream` 在 `finally` 中调用底层流的 `close()`（若可调用）、`acc.close()` 并最终回填
+  `usage`，确保达到 8000 字上限提前 `break` 或上游流抛异常时也关闭底层生成器/连接并结算已累计
+  token；流正常结束仍校验 `total==0` 抛 `ValueError("empty assistant reply")`；
 - 只读工具 `search_my_sessions` 通过 Go 内部端点按 `user_id` 搜索会话；
 - 只读工具 `list_my_todos` 按 `user_id` + `date` 查待办（默认今天），Go 侧过 todos ACL；
 - 四个工具的内部请求都带 `run_id`（由服务端上下文传给 py-agent，模型不能伪造），Go 端据此写审计行；
@@ -1188,7 +1191,8 @@ py-agent 侧 `tools/assistant.py`：
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
   流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）、
-  工具 `_api_post` 错误格式（HTTPError 带后端 code/message、非 JSON body 仅状态码、网络异常类型）。
+  工具 `_api_post` 错误格式（HTTPError 带后端 code/message、非 JSON body 仅状态码、网络异常类型）、
+  流式输出达到 8000 字上限或上游流异常时关闭底层流并保留已产出文本/usage。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   多选上传跳过非法文件、剩余额度不足只传前面文件、

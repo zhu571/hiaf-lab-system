@@ -359,5 +359,65 @@ class AssistantApiPostTest(unittest.TestCase):
         self.assertEqual(out, "assistant tool failed: TimeoutError")
 
 
+class AssistantStreamCloseTest(unittest.TestCase):
+    class TrackedStream:
+        def __init__(self, chunks, error=None):
+            self._chunks = list(chunks)
+            self._error = error
+            self._index = 0
+            self.closed = False
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            if self._index < len(self._chunks):
+                chunk = self._chunks[self._index]
+                self._index += 1
+                return chunk
+            if self._error is not None:
+                err, self._error = self._error, None
+                raise err
+            raise StopIteration
+
+        def close(self):
+            self.closed = True
+
+    def test_closes_tracked_stream_when_output_hits_limit(self):
+        from tools.assistant import AssistantReplier
+
+        stream = self.TrackedStream(["a" * 5000, "b" * 4000, "c"])
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                return stream
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        chunks = list(replier.reply_stream([{"role": "user", "content": "hi"}]))
+        self.assertEqual(len("".join(chunks)), 8000)
+        self.assertTrue(stream.closed)
+
+    def test_closes_tracked_stream_and_keeps_usage_on_error(self):
+        from tools.assistant import AssistantReplier
+
+        stream = self.TrackedStream(["a" * 10], error=RuntimeError("upstream dropped"))
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                return stream
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        got = []
+        with self.assertRaises(RuntimeError):
+            for piece in replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage):
+                got.append(piece)
+        self.assertEqual("".join(got), "a" * 10)
+        self.assertTrue(stream.closed)
+        self.assertEqual(usage, {"input_tokens": 0, "output_tokens": 0})
+
+
 if __name__ == "__main__":
     unittest.main()
