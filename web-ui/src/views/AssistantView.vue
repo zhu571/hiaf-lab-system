@@ -1142,7 +1142,6 @@ async function sendMessage() {
         if (stickToBottom) void scrollMessagesToBottom()
       },
       onResult: (result) => {
-        settled = true
         if (activeId.value === sessionId) {
           const stickToBottom = isMessagesNearBottom()
           // 作废可能仍在途的切换消息请求，并把本轮结果合并进已加载历史
@@ -1174,6 +1173,7 @@ async function sendMessage() {
         void loadUsage()
         void refreshSessionsAfterRun()
         void loadStats()
+        settled = true
       },
       onError: (message) => {
         settled = true
@@ -1197,8 +1197,11 @@ async function sendMessage() {
       showApiError(new Error('stream ended unexpectedly'), t('assistant.sendFailed'))
     }
   } catch (err) {
-    syncAfterStreamAbort()
-    showApiError(err, t('assistant.sendFailed'))
+    // result/error 已正常处理完后连接再抛错（如 result 后、done 前重置）：本轮已成功，不误报失败/重拉
+    if (!settled) {
+      syncAfterStreamAbort()
+      showApiError(err, t('assistant.sendFailed'))
+    }
   } finally {
     sending.value = false
     streamingSessionId.value = ''
