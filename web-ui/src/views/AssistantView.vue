@@ -1042,9 +1042,15 @@ async function createSession() {
   creating.value = true
   try {
     const session = await createAssistantSession('', newProject.value)
-    sessions.value = [session, ...sessions.value]
     activeId.value = session.id
     resetMessagesForNewSession()
+    if (showArchived.value) {
+      // 归档列表里不能只插入新生效会话：切回活跃列表并重新拉取，避免本轮刷新后新会话被过滤掉
+      showArchived.value = false
+      await loadSessions()
+    } else {
+      sessions.value = [session, ...sessions.value]
+    }
     void loadStats()
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
@@ -1445,9 +1451,14 @@ async function init() {
 async function startQuotedSession(quote: AssistantQuote) {
   try {
     const session = await createAssistantSession(`引用：${quote.title}`)
-    sessions.value = [session, ...sessions.value]
     activeId.value = session.id
     resetMessagesForNewSession()
+    if (showArchived.value) {
+      showArchived.value = false
+      await loadSessions()
+    } else {
+      sessions.value = [session, ...sessions.value]
+    }
     void loadStats()
     draft.value = quote.text
   } catch (err) {

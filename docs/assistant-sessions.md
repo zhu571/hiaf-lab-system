@@ -707,6 +707,8 @@ py-agent 侧 `tools/assistant.py`：
   搜索返回后若搜索词非空且当前 active 不在命中列表里，`loadSessions` 自动选中首个命中，并清空旧
   消息/工具调用/附件后由 `loadMessages` 加载命中会话；清空搜索后仍保持该会话。搜索词为空时仅切换
   「显示已归档」不自动跳转（保留原 active，主区显示占位，切回后恢复）。
+  在「显示已归档」状态下新建或引用新建会话时，会自动取消归档勾选并重新拉取活跃列表（active 仍为
+  新会话），避免新 active 会话留在归档视图里、被随后 `refreshSessionsAfterRun` 的 archived 查询过滤掉。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
 - 长会话消息分页：首屏 `listAssistantMessages(id, {limit:100})`；`has_more` 时消息区顶部显示
@@ -844,6 +846,7 @@ py-agent 侧 `tools/assistant.py`：
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、
+  显示已归档时新建会话自动切回活跃列表、新会话保持选中且不显示占位、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
