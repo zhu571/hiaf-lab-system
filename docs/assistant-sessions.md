@@ -1076,6 +1076,10 @@
      `schema_migrations.version=57, dirty=false`，`assistant_runs` placeholder=0、py-agent=16
      （done 15 + cancelled 1，prompt_version 均 assistant-chat-v1）、runs_with_tokens_placeholder=0；
      `/health` 200、`lab-server` 与 `lab-py-agent-interpret` healthy，静态仍 index-BYoxjXKL.js。
+127. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `f866ac7`（含 #588 py-agent
+     close 异常隔离、#590 迁移 057 元数据回填）上 `workflow_dispatch` run 50920629238
+     **success：Playwright 24 passed (1.6m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `62723c9`（index-BYoxjXKL.js）。
 
 ## 5. 回复链路
 
