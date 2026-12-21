@@ -8,6 +8,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -664,6 +665,53 @@ func TestDBDailyRunLimit(t *testing.T) {
 	fresh := NewService(NewRepository(db))
 	if usage, err := fresh.Usage(ctx, dbTestOtherID); err != nil || usage.RunLimit != defaultDailyRuns {
 		t.Fatalf("default limit usage = %+v, err = %v", usage, err)
+	}
+}
+
+func TestDBConcurrentStartRunRespectsQuota(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	svc.SetReplier(fakeReplier{})
+	svc.SetDailyRunLimit(1)
+	ctx := context.Background()
+
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "并发配额"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	const workers = 8
+	var wg sync.WaitGroup
+	results := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, err := svc.StartRun(ctx, dbTestUserID, sess.ID, fmt.Sprintf("并发问题 %d", i))
+			results <- err
+		}(i)
+	}
+	wg.Wait()
+	close(results)
+	success, quota := 0, 0
+	for err := range results {
+		switch {
+		case err == nil:
+			success++
+		case errors.Is(err, ErrQuota):
+			quota++
+		default:
+			t.Fatalf("unexpected StartRun error: %v", err)
+		}
+	}
+	if success != 1 || quota != workers-1 {
+		t.Fatalf("concurrent StartRun success=%d quota=%d, want 1/%d", success, quota, workers-1)
+	}
+	usage, err := svc.Usage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("Usage: %v", err)
+	}
+	if usage.Runs != 1 {
+		t.Fatalf("usage runs = %d, want 1", usage.Runs)
 	}
 }
 
