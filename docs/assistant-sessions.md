@@ -685,6 +685,10 @@
     → 与 200ms timeout race 仍返回 returned，且 onResult 收到 RESULT）；全量 `npx vitest run` 88 文件 /
     589 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CwMAC9ss.js
     （111 文件），生产部署 `ddc1d80` 后 `/health` 200、`lab-server` healthy，首页引用 index-CwMAC9ss.js。
+71. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `50451d5`（含 #486 时间格式、
+    #488 跨日配额、#490 切换取消、#492 appliedSearch、#494 SSE done 收尾）上 `workflow_dispatch`
+    run 50763340911 **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。
+    本轮无生产代码/静态产物改动，生产仍为 `ddc1d80`（index-CwMAC9ss.js）。
 
 ## 5. 回复链路
 
