@@ -759,6 +759,8 @@ py-agent 侧 `tools/assistant.py`：
   `refreshSessionsAfterRun` 按旧过滤查询排除掉。
   会话最近时间、分享链接创建/过期时间与管理员工具调用时间统一走 `utils/datetime.ts` 的
   `formatDateTime`（YYYY-MM-DD HH:mm，locale 跟随 i18n），不再使用视图内手写 `toLocaleString()`。
+  搜索词只在回车/清空触发 `loadSessions` 时写入 `appliedSearch`；`loadMoreSessions` 与
+  `refreshSessionsAfterRun` 沿用已应用的搜索词，避免键入但未提交的搜索词与当前列表 offset/过滤错配。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
 - 长会话消息分页：首屏 `listAssistantMessages(id, {limit:100})`；`has_more` 时消息区顶部显示
@@ -901,6 +903,7 @@ py-agent 侧 `tools/assistant.py`：
   配额用尽但服务端已跨日重置时 Ctrl+Enter 重拉用量后恢复发送、
   窗口重新获得焦点时刷新用量并跨日解除发送按钮禁用、
   配额重校验期间切换会话后旧会话的待发内容不会继续发送、
+  输入搜索词但未回车时加载更多仍使用上次已应用的搜索条件（q 为空、offset 50 正常追加第 51 条）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
