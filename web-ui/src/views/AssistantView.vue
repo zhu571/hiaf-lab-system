@@ -314,7 +314,19 @@
           <el-option :label="t('assistant.callsDays', { days: 90 })" :value="90" />
         </el-select>
       </div>
-      <el-table v-loading="loadingCalls" :data="adminCalls" size="small" :empty-text="t('assistant.callsEmpty')">
+      <el-empty
+        v-if="adminCallsLoadError && !adminCalls.length"
+        :description="t('assistant.adminCallsFailed')"
+      >
+        <el-button size="small" @click="loadAdminCalls">{{ t('common.retry') }}</el-button>
+      </el-empty>
+      <el-table
+        v-else
+        v-loading="loadingCalls"
+        :data="adminCalls"
+        size="small"
+        :empty-text="t('assistant.callsEmpty')"
+      >
         <el-table-column type="expand">
           <template #default="{ row }">
             <div class="assistant-call-detail">
@@ -534,6 +546,7 @@ const callsDialog = ref(false)
 const callsStatus = ref('')
 const callsDays = ref(7)
 const loadingCalls = ref(false)
+const adminCallsLoadError = ref(false)
 const adminCalls = ref<AssistantToolCall[]>([])
 const hasMoreCalls = ref(false)
 const loadingMoreCalls = ref(false)
@@ -693,6 +706,7 @@ async function loadAdminCalls() {
   adminCallsMoreSeq++
   loadingMoreCalls.value = false
   loadingCalls.value = true
+  adminCallsLoadError.value = false
   hasMoreCalls.value = false
   try {
     const res = await listAdminAssistantToolCalls({
@@ -708,6 +722,7 @@ async function loadAdminCalls() {
   } catch (err) {
     if (seq !== adminCallsSeq) return
     adminCalls.value = []
+    adminCallsLoadError.value = true
     hasMoreCalls.value = false
     showApiError(err, t('assistant.adminCallsFailed'))
   } finally {
