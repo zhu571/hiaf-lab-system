@@ -868,6 +868,10 @@
     两个配额测试 PASS、`go test ./assistant -count=1` 整包 PASS（27.466s）；前端无改动，静态仍
     index-CRmpt9yi.js（112 文件）；生产部署 `f7a94a8` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-CRmpt9yi.js。
+98. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `99c2644`（含 #536 健康度错误态、
+    #538 今日用量错误态、#540 项目列表错误态、#542 并发配额串行化）上 `workflow_dispatch` run
+    50842633648 **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。无
+    生产代码/静态产物改动，生产仍 `f7a94a8`（index-CRmpt9yi.js）。
 
 ## 5. 回复链路
 
