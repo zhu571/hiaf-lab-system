@@ -1133,7 +1133,9 @@ py-agent 侧 `tools/assistant.py`：
 - 未配置 `PY_AGENT_INTERPRET_URL` 时 Go 回退到明确的占位回复。
 - `startRun` 创建 run 时按是否注入真实 replier 写 `assistant_runs.model/prompt_version`：有 replier
   时落库即 `py-agent`/`assistant-chat-v1`（成功、上游失败、取消等记录一致），否则
-  `placeholder`/`assistant-placeholder-v1`；修正此前仅更新内存、DB 始终为 placeholder 的问题。
+  `placeholder`/`assistant-placeholder-v1`；修正此前仅更新内存、DB 始终为 placeholder 的问题；
+  迁移 057 对历史记录中可确认真实的 run（非 done/有 token 用量/有非 placeholder 助手消息）回填为
+  `py-agent`/`assistant-chat-v1`，真正占位回复保持 placeholder。
 
 ## 6. 配额
 
