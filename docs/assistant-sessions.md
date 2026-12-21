@@ -776,6 +776,10 @@
     89 文件 / **600 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
     index-B8BnF0hT.js（112 文件），生产部署 `7c3091a` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-B8BnF0hT.js。
+85. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `1f3ae7e`（含 #517 管理员只读
+    会话消息时间、#519 writeText 被拒降级 execCommand）上 `workflow_dispatch` run 50802568956
+    **success：Playwright 24 passed (1.9m)**；普通 push/pull_request CI 均 success。无生产代码/静态
+    产物改动，生产仍 `7c3091a`（index-B8BnF0hT.js）。
 
 ## 5. 回复链路
 
