@@ -958,6 +958,11 @@
      **Ran 22 tests OK**（原 20 + 2）；无 Go/前端改动，静态仍 index-Bk9JUNUj.js（112 文件）；生产
      重建并重启 `py-agent-interpret` 容器后 `/health` 200、启动日志 Application startup complete、
      `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
+110. **assistant Go 包 race detector 回归（仅验证/文档）**：在 main `95c9d0f` 的临时 worktree 上以
+     生产同款 PostgreSQL 运行 `go test -race ./assistant -count=1`：**ok
+     github.com/zhu571/hiaf-lab-system/go-server/assistant 29.844s**，无数据竞争报告（覆盖
+     `quotaMu` 并发配额、取消/运行句柄、自动摘要等）；无代码/静态改动，生产仍 `a3b97dd`
+     （index-Bk9JUNUj.js）。
 
 ## 5. 回复链路
 
