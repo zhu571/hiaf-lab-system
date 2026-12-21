@@ -2955,4 +2955,61 @@ describe('AssistantView', () => {
     expect(items[0].classes()).toContain('active')
     expect(items[0].text()).toContain('新会话')
   })
+
+  it('搜索过滤下新建会话会清空搜索并拉回包含新会话的完整活跃列表', async () => {
+    const activeExisting = makeSession({ id: 'sess_active', title: '活跃会话' })
+    const created = makeSession({ id: 'sess_created', title: '新会话', status: 'active' })
+    let createdFlag = false
+    vi.mocked(listAssistantSessions).mockImplementation(async (params = {}) => ({
+      items:
+        params.q === '筛选'
+          ? [activeExisting]
+          : createdFlag
+            ? [created, activeExisting]
+            : [activeExisting]
+    }))
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(createAssistantSession).mockReset()
+    vi.mocked(createAssistantSession).mockImplementation(async () => {
+      createdFlag = true
+      return created
+    })
+    const wrapper = await mountView()
+    const searchInput = wrapper.find('.assistant-search input')
+    await searchInput.setValue('筛选')
+    await searchInput.trigger('keyup.enter')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '筛选',
+      limit: 50,
+      offset: 0
+    })
+
+    await wrapper.findAll('button').find((b) => b.text().trim() === '新建会话')!.trigger('click')
+    await flushPromises()
+    expect((wrapper.find('.assistant-search input').element as HTMLInputElement).value).toBe('')
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '',
+      limit: 50,
+      offset: 0
+    })
+    expect(wrapper.find('.assistant-main-head').text()).toContain('新会话')
+    expect(wrapper.find('.assistant-placeholder').exists()).toBe(false)
+    const items = wrapper.findAll('.assistant-session')
+    expect(items).toHaveLength(2)
+    expect(items[0].classes()).toContain('active')
+    expect(items[0].text()).toContain('新会话')
+  })
 })
