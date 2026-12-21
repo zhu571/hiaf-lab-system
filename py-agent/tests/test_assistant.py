@@ -398,6 +398,27 @@ class AssistantApiPostTest(unittest.TestCase):
             out = AssistantReplier._api_post("/api/v1/assistant/tools/search-sessions", {})
         self.assertEqual(out, "assistant tool failed: FileNotFoundError")
 
+    def test_list_my_todos_none_date_uses_empty_default(self):
+        from tools.assistant import AssistantReplier
+
+        captured = {}
+
+        def fake_post(path, payload):
+            captured["path"] = path
+            captured["payload"] = payload
+            return '{"items":[]}'
+
+        with patch.object(AssistantReplier, "_api_post", staticmethod(fake_post)):
+            tools = AssistantReplier._tools("11111111-1111-1111-1111-111111111111", "", "run1")
+            list_todos = next(t for t in tools if t.tool_info["tool_name"] == "list_my_todos")
+            self.assertEqual(list_todos(date=None), '{"items":[]}')
+        self.assertEqual(captured["path"], "/api/v1/assistant/tools/my-todos")
+        self.assertEqual(captured["payload"]["date"], "")
+        self.assertEqual(captured["payload"]["run_id"], "run1")
+        with patch.object(AssistantReplier, "_api_post", staticmethod(fake_post)):
+            list_todos(date=" 2026-12-01 ")
+        self.assertEqual(captured["payload"]["date"], "2026-12-01")
+
 
 class AssistantStreamCloseTest(unittest.TestCase):
     class TrackedStream:
