@@ -116,6 +116,9 @@ type Service struct {
 	// running 保存进行中的 run 取消句柄（单实例内存态；多副本时取消只在命中的实例生效）。
 	runMu   sync.Mutex
 	running map[string]runHandle
+	// quotaMu 串行化「检查配额 → 落库用户消息/run → 计数 +1」，避免同进程并发请求同时通过配额检查。
+	// 只覆盖短暂的数据库写入，不包含 LLM 调用。
+	quotaMu sync.Mutex
 }
 
 type runHandle struct {
@@ -883,22 +886,29 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	if sess.Status != statusActive {
 		return nil, ErrInvalid
 	}
-	if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= s.runLimitFor(userRoleFromContext(ctx)) {
-		return nil, ErrQuota
-	}
-	userMsg, err := s.AddMessage(ctx, userID, sessionID, content)
-	if err != nil {
-		return nil, err
-	}
-	run := &Run{SessionID: sessionID, UserID: userID, Model: "placeholder", PromptVersion: "assistant-placeholder-v1"}
-	if err := s.repo.CreateRun(ctx, run); err != nil {
-		return nil, err
-	}
-	ctx = WithRunID(ctx, run.ID)
-	if sess.ProjectID != nil {
-		ctx = WithProjectID(ctx, *sess.ProjectID)
-	}
-	if err := s.repo.IncrementRunUsage(ctx, userID); err != nil {
+	var userMsg *Message
+	var run *Run
+	if err := func() error {
+		s.quotaMu.Lock()
+		defer s.quotaMu.Unlock()
+		if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= s.runLimitFor(userRoleFromContext(ctx)) {
+			return ErrQuota
+		}
+		var err error
+		userMsg, err = s.AddMessage(ctx, userID, sessionID, content)
+		if err != nil {
+			return err
+		}
+		run = &Run{SessionID: sessionID, UserID: userID, Model: "placeholder", PromptVersion: "assistant-placeholder-v1"}
+		if err := s.repo.CreateRun(ctx, run); err != nil {
+			return err
+		}
+		ctx = WithRunID(ctx, run.ID)
+		if sess.ProjectID != nil {
+			ctx = WithProjectID(ctx, *sess.ProjectID)
+		}
+		return s.repo.IncrementRunUsage(ctx, userID)
+	}(); err != nil {
 		return nil, err
 	}
 	runCtx, cancelRun := context.WithCancelCause(ctx)
