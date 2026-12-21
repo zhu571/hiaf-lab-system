@@ -83,6 +83,7 @@ export default {
     restoreFailed: 'Failed to restore',
     showArchived: 'Show archived',
     usage: 'Today {used}/{limit}',
+    usageLoadFailed: 'Failed to load usage for today',
     usageTokens: 'Tokens in {input} / out {output}',
     quotaExhausted: 'Daily question quota reached. Please try again tomorrow.',
     statsTitle: 'Last {days} days (admin)',

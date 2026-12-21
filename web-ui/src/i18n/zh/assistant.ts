@@ -82,6 +82,7 @@ export default {
     restoreFailed: '恢复失败',
     showArchived: '显示已归档',
     usage: '今日用量 {used}/{limit}',
+    usageLoadFailed: '加载今日用量失败',
     usageTokens: 'Token 入 {input} / 出 {output}',
     quotaExhausted: '今日提问次数已用完，请明天再试',
     statsTitle: '近 {days} 天健康度（管理员）',

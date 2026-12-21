@@ -3614,6 +3614,36 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('加载健康度失败')
   })
 
+  it('今日用量加载失败显示行内错误与重试，重试成功后恢复用量显示', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({
+        date: '2026-12-01',
+        runs: 3,
+        input_tokens: 500,
+        output_tokens: 1200,
+        tool_calls: 2,
+        run_limit: 100
+      })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载今日用量失败')
+    expect(wrapper.text()).not.toContain('今日用量 3/100')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(getAssistantUsage).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('今日用量 3/100')
+    expect(wrapper.text()).toContain('Token 入 500 / 出 1200')
+    expect(wrapper.text()).not.toContain('加载今日用量失败')
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)
