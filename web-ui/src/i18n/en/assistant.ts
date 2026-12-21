@@ -20,6 +20,7 @@ export default {
     attachmentInvalid: 'Text files only (txt/md/csv/json/log/yaml), and no more than 100KB',
     attachmentUploadFailed: 'Failed to upload attachment',
     attachmentDeleteFailed: 'Failed to delete attachment',
+    attachmentLoadFailed: 'Failed to load attachments',
     attachmentLimit: 'Attachment limit reached (5); extra files were not uploaded',
     attachmentBusy: 'Wait for the attachment upload or deletion to finish before sending',
     share: 'Share',
@@ -33,6 +34,7 @@ export default {
     copyMessage: 'Copy',
     messageCopied: 'Copied',
     copyFailed: 'Copy failed',
+    toolCallsLoadFailed: 'Failed to load tool calls',
     shareLinkHint:
       'Anyone with the link can view this session read-only. It stops working once expired or revoked. The full link is shown only once.',
     shareDays1: 'Valid 1 day',

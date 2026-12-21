@@ -157,6 +157,10 @@
         <p v-if="activeSession.summary" class="assistant-summary">
           {{ t('assistant.summaryLabel') }}：{{ activeSession.summary }}
         </p>
+        <div v-if="toolCallsLoadError" class="assistant-inline-error">
+          <span>{{ t('assistant.toolCallsLoadFailed') }}</span>
+          <el-button link type="primary" size="small" @click="loadToolCalls">{{ t('common.retry') }}</el-button>
+        </div>
         <div v-if="toolCalls.length" class="assistant-toolcalls">
           <strong>{{ t('assistant.toolCallsTitle') }}</strong>
           <div v-for="tc in toolCalls" :key="tc.id" class="assistant-toolcall">
@@ -257,6 +261,10 @@
             >
               {{ att.filename }}
             </el-tag>
+            <span v-if="attachmentsLoadError" class="assistant-inline-error">
+              {{ t('assistant.attachmentLoadFailed') }}
+              <el-button link type="primary" size="small" @click="loadAttachments">{{ t('common.retry') }}</el-button>
+            </span>
           </div>
           <div class="assistant-compose-actions">
             <span v-if="quotaExhausted" class="assistant-hint assistant-quota-exhausted">
@@ -553,6 +561,8 @@ const loadingSessions = ref(false)
 const loadingMessages = ref(false)
 const messagesLoadError = ref(false)
 const sessionsLoadError = ref(false)
+const toolCallsLoadError = ref(false)
+const attachmentsLoadError = ref(false)
 const loadingEarlierMessages = ref(false)
 const hasEarlierMessages = ref(false)
 const creating = ref(false)
@@ -843,6 +853,8 @@ function resetMessagesForNewSession() {
     hasEarlierMessages.value = false
     messages.value = []
     messagesLoadError.value = false
+    toolCallsLoadError.value = false
+    attachmentsLoadError.value = false
     toolCalls.value = []
   attachments.value = []
 }
@@ -853,8 +865,10 @@ async function loadMessages() {
   loadingEarlierMessages.value = false
   hasEarlierMessages.value = false
   if (!sessionId) return
-  loadingMessages.value = true
-  messagesLoadError.value = false
+    loadingMessages.value = true
+    messagesLoadError.value = false
+    toolCallsLoadError.value = false
+    attachmentsLoadError.value = false
   try {
     const res = await listAssistantMessages(sessionId, { limit: messagePageSize })
     if (seq !== messageRequestSeq || activeId.value !== sessionId) return
@@ -917,14 +931,16 @@ async function loadAttachments() {
   const seq = ++attachmentRequestSeq
   if (!sessionId) {
     attachments.value = []
+    attachmentsLoadError.value = false
     return
   }
+  attachmentsLoadError.value = false
   try {
     const res = await listAssistantAttachments(sessionId)
     if (seq !== attachmentRequestSeq || activeId.value !== sessionId) return
     attachments.value = res.items ?? []
   } catch {
-    if (seq === attachmentRequestSeq && activeId.value === sessionId) attachments.value = []
+    if (seq === attachmentRequestSeq && activeId.value === sessionId) attachmentsLoadError.value = true
   }
 }
 
@@ -995,14 +1011,16 @@ async function loadToolCalls() {
   const seq = ++toolCallRequestSeq
   if (!sessionId) {
     toolCalls.value = []
+    toolCallsLoadError.value = false
     return
   }
+  toolCallsLoadError.value = false
   try {
     const res = await listAssistantToolCalls(sessionId)
     if (seq !== toolCallRequestSeq || activeId.value !== sessionId) return
     toolCalls.value = res.items ?? []
   } catch {
-    if (seq === toolCallRequestSeq && activeId.value === sessionId) toolCalls.value = []
+    if (seq === toolCallRequestSeq && activeId.value === sessionId) toolCallsLoadError.value = true
   }
 }
 
@@ -1859,6 +1877,13 @@ async function startQuotedSession(quote: AssistantQuote) {
   gap: var(--space-1);
   align-items: center;
   margin-top: var(--space-1);
+}
+.assistant-inline-error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--danger);
+  font-size: var(--fs-body-sm);
 }
 .assistant-attachment-input {
   display: none;
