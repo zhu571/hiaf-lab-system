@@ -2702,4 +2702,40 @@ describe('AssistantView', () => {
     expect(panel.text()).toContain('待审批')
     expect(panel.findAll('button').some((b) => b.text().trim() === '批准')).toBe(true)
   })
+
+  it('SSE 在 result/error 之前提前关闭时清理流式占位并重拉持久化消息', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    let ended = false
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation(async () => ({
+      items: ended
+        ? [makeMessage({ id: 'm_old', content: '旧消息' }), makeMessage({ id: 'm_new', content: '这次的问题' })]
+        : [makeMessage({ id: 'm_old', content: '旧消息' })]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(startAssistantRunStream).mockImplementation(async (_id, _content, handlers) => {
+      handlers.onDelta?.('半截回答')
+      ended = true
+      // 连接正常返回但从未发送 result / error（等价于对端提前关闭 SSE）
+    })
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('这次的问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('半截回答')
+    expect(wrapper.text()).toContain('旧消息')
+    expect(wrapper.text()).toContain('这次的问题')
+    expect(listAssistantMessages).toHaveBeenCalledTimes(2)
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('这次的问题')
+  })
 })
