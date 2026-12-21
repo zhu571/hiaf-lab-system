@@ -780,6 +780,14 @@
     会话消息时间、#519 writeText 被拒降级 execCommand）上 `workflow_dispatch` run 50802568956
     **success：Playwright 24 passed (1.9m)**；普通 push/pull_request CI 均 success。无生产代码/静态
     产物改动，生产仍 `7c3091a`（index-B8BnF0hT.js）。
+86. **用户/其他成员消息也可复制（#522，生产 `10570bb`）**：所有已持久化消息显示复制按钮
+    （`v-if="m.id !== '__streaming__'"`），assistant 文案保持「复制回答」、用户/其他成员显示
+    「复制」；新增 `assistant.copyMessage`/`assistant.messageCopied` zh/en key，`copyMessage` 复用
+    `copyTextToClipboard` 并按角色提示。新增 1 个 vitest（消息列表含其他成员 user 消息时同时存在
+    「复制」「复制回答」按钮，点击用户复制调用 writeText('其他成员提出的问题')）；全量
+    `npx vitest run` 89 文件 / 601 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-CqOQdSdh.js（112 文件），生产部署 `10570bb` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-CqOQdSdh.js。
 
 ## 5. 回复链路
 
