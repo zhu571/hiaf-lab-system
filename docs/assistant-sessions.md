@@ -880,7 +880,7 @@ py-agent 侧 `tools/assistant.py`：
   贴底等待两轮 `nextTick`：`messages` 与 `loadingMessages` 同轮变化时首轮可能先于实际 DOM patch，
   实测会拿到 null 的 `messagesBox`（Playwright E2E 发现首屏 scrollTop 仍为 0），两轮后稳定挂载。
 - 助手消息下方提供「复制回答」：优先 `navigator.clipboard.writeText(m.content)`；内网 HTTP 等非安全
-  上下文没有 Clipboard API 时退回临时只读 textarea + `document.execCommand('copy')`（finally 移除
+  上下文没有 Clipboard API、或 `writeText` 因权限/非聚焦被拒绝时退回临时只读 textarea + `document.execCommand('copy')`（finally 移除
   临时节点），仍失败则提示；分享链接复制与待办页复制主题/订阅链接/兑换密码统一复用
   `utils/clipboard.ts` 的 `copyTextToClipboard`，管理后台复制邀请码/临时密码也复用同一 helper
   （execCommand 返回 false 时正确报失败并清理节点）。流式占位消息（`__streaming__`）不显示复制按钮。
@@ -1027,6 +1027,7 @@ py-agent 侧 `tools/assistant.py`：
   非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点、
   待办页 HTTP 非安全上下文复制主题/订阅链接同样退回 execCommand（共享 clipboard helper）、
   clipboard 工具单测（Clipboard API 直写 / execCommand 捕获文本与只读清理 / 返回 false 抛错仍清理）、
+  Clipboard API writeText 被拒绝时退回 execCommand 并清理临时节点、
   消息角色行显示持久化发送时间（formatDateTime 与创建时间一致）、
   管理员只读会话弹窗消息角色行显示 formatDateTime(created_at) 发送时间、
   公开分享页每条消息角色旁显示发送时间（formatDateTime 与 created_at 一致）、
