@@ -458,6 +458,49 @@ class AssistantStreamCloseTest(unittest.TestCase):
         self.assertTrue(stream.closed)
         self.assertEqual(usage, {"input_tokens": 0, "output_tokens": 0})
 
+    def test_close_failure_does_not_break_completed_stream_or_usage(self):
+        from tools.assistant import AssistantReplier
+
+        class BrokenCloseStream(self.TrackedStream):
+            def close(self):
+                super().close()
+                raise RuntimeError("close failed")
+
+        stream = BrokenCloseStream(["ok"])
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                return stream
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        chunks = list(replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage))
+        self.assertEqual("".join(chunks), "ok")
+        self.assertTrue(stream.closed)
+        self.assertEqual(usage, {"input_tokens": 0, "output_tokens": 0})
+
+    def test_close_failure_keeps_original_upstream_error(self):
+        from tools.assistant import AssistantReplier
+
+        class BrokenCloseStream(self.TrackedStream):
+            def close(self):
+                super().close()
+                raise RuntimeError("close failed")
+
+        stream = BrokenCloseStream(["a"], error=ValueError("upstream dropped"))
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                return stream
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        with self.assertRaises(ValueError) as ctx:
+            list(replier.reply_stream([{"role": "user", "content": "hi"}]))
+        self.assertEqual(str(ctx.exception), "upstream dropped")
+        self.assertTrue(stream.closed)
+
 
 if __name__ == "__main__":
     unittest.main()
