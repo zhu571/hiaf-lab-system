@@ -1096,8 +1096,10 @@ py-agent 侧 `tools/assistant.py`：
   提示 `assistant.attachmentBusy`），上传完成后才可发送，避免本轮 run 看不到新附件或仍引用待删除附件。
   `loadAttachments` 失败时保留旧附件并在附件行内显示「加载附件失败」与「重试」按钮，不再静默清空。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
-  `stopGeneration` 捕获发起时 `runId`，若取消接口等待期间 run 已自然完成/被替换（`currentRunId`
-  已变化）则不再对已成功的本轮误报 `stopFailed`。生成中 `sendMessage` 以 `sending` 守卫直接返回，
+`stopGeneration` 捕获发起时 `runId`，若取消接口等待期间 run 已自然完成/被替换（`currentRunId`
+已变化）则不再对已成功的本轮误报 `stopFailed`；服务端 `CancelRun` 对已不在运行的 run 返回
+400 `invalid_request` 时同样忽略（即使 SSE result 尚未到达，也等待其正常收尾），其余错误仍提示。
+生成中 `sendMessage` 以 `sending` 守卫直接返回，
   重复点击/Ctrl+Enter 不会并发发起第二个 run。
 - 输入区提示 `assistant.runtimePending` 已改为反映真实运行时的文案（zh「AI 回复由模型生成，请核对
   重要信息；写操作需人工审批。」/ en 对应）；仅在历史 placeholder 消息上保留 `runtimeReply` 旧说明。
@@ -1216,6 +1218,7 @@ py-agent 侧 `tools/assistant.py`：
   onResult 之后连接再抛错不误报失败也不重拉覆盖已合并的最终回答、
   导出会话：临时下载链接点击时已挂载且 href 为 object URL，点击后 DOM 节点移除、URL 延后释放、
   停止接口失败但 run 已先自然完成时不误报停止失败、
+  停止接口返回 400（run 已结束但 result 尚未到达）时不提示失败，随后 result 正常收尾渲染回答、
   输入区提示不再显示「AI 运行时尚未接入」旧文案而显示模型生成/人工审批提示、
   消息首屏加载失败显示错误态与重试按钮，重试成功后渲染消息且不残留空态、
   会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话且不残留空态、

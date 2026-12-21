@@ -551,6 +551,7 @@ import {
 } from '@/api/assistant'
 import { listProjects, type Project } from '@/api/projects'
 import { showApiError } from '@/composables/useNotify'
+import { isApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { consumeAssistantQuote, type AssistantQuote } from '@/utils/assistantQuote'
 import { copyTextToClipboard } from '@/utils/clipboard'
@@ -1328,6 +1329,9 @@ async function stopGeneration() {
     stopping.value = false
     // 等待取消接口期间该 run 已自然结束/被替换：不再对已成功的本轮误报「停止生成失败」
     if (currentRunId.value !== runId) return
+    // 服务端 CancelRun 对已不在运行中的 run 返回 400 invalid_request；若 SSE result 尚在传输途中，
+    // 同样属于「已经结束」，不弹失败提示，等待 result 正常收尾。
+    if (isApiError(err) && err.status === 400) return
     showApiError(err, t('assistant.stopFailed'))
   }
 }

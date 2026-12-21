@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import AssistantView from '@/views/AssistantView.vue'
 import { ElMessage } from 'element-plus'
 import { createTestI18n } from '@/test-utils/setup'
+import { ApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import type {
   AssistantMessage,
@@ -3461,6 +3462,67 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(errorSpy).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('自然完成的回答')
+  })
+
+  it('停止接口返回 400（run 已不在运行）时不误报停止失败，等待 result 正常收尾', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let handlers!: AssistantStreamHandlers
+    let resolveStream!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          handlers = h
+          resolveStream = resolve
+        })
+    )
+    vi.mocked(cancelAssistantRun).mockReset()
+    vi.mocked(cancelAssistantRun).mockRejectedValue(
+      new ApiError('参数不合法', 'unknown', { status: 400 })
+    )
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({ close: () => {} }) as never)
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    handlers.onRun?.('run_ending')
+    await flushPromises()
+    const stopBtn = wrapper.findAll('button').find((b) => b.text().includes('停止'))!
+    errorSpy.mockClear()
+    await stopBtn.trigger('click')
+    await flushPromises()
+    expect(cancelAssistantRun).toHaveBeenCalledWith('sess_01', 'run_ending')
+    expect(errorSpy).not.toHaveBeenCalled()
+
+    handlers.onResult({
+      run: {
+        id: 'run_ending',
+        session_id: 'sess_01',
+        user_id: 'user_01',
+        status: 'done',
+        model: 'py-agent',
+        prompt_version: 'v1',
+        input_tokens: 0,
+        output_tokens: 0,
+        started_at: '2026-12-01T10:00:00+08:00'
+      },
+      messages: [makeMessage({ id: 'm_ending', role: 'assistant', content: '自然完成收尾' })]
+    })
+    await flushPromises()
+    resolveStream()
+    await flushPromises()
+    expect(wrapper.text()).toContain('自然完成收尾')
+    expect(errorSpy).not.toHaveBeenCalled()
   })
 
   it('输入区提示反映 AI 运行时已接入（不再显示尚未接入的旧文案）', async () => {
