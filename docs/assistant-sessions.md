@@ -835,6 +835,14 @@
     会话加载错误态重试、#529 分享列表错误态、#531 工具调用/附件行内错误重试、#533 管理员调用列表
     错误态）上 `workflow_dispatch` run 50826616842 **success：Playwright 24 passed (1.5m)**；普通
     push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `affb6a1`（index-BYFp5L7r.js）。
+94. **管理员健康度加载失败行内提示与重试（#536，生产 `f2513c3`）**：新增 `statsLoadError`；
+    admin `loadStats` 失败时保留旧 stats 并在侧栏显示「加载健康度失败」行内提示与「重试」按钮
+    （重新 `loadStats()`），非 admin 清错误不请求；新增 zh/en i18n key `assistant.statsLoadFailed`。
+    新增 1 个 vitest（admin 首次 `getAssistantStats` reject → 显示加载健康度失败且不显示面板 →
+    重试第二次返回完整 stats → 调用 2 次、显示「近 7 天健康度（管理员）」「待审批 3」、错误消失）；
+    全量 `npx vitest run` 89 文件 / 608 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-BSqWeCug.js（112 文件），生产部署 `f2513c3` 后 `/health` 200、
+    `lab-server` healthy，首页引用 index-BSqWeCug.js。
 
 ## 5. 回复链路
 
