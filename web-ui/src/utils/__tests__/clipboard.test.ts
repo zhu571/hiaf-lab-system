@@ -18,6 +18,17 @@ describe('copyTextToClipboard', () => {
     expect(document.querySelectorAll('body > textarea')).toHaveLength(0)
   })
 
+  it('Clipboard API writeText 被拒绝时退回 execCommand', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const execCommand = vi.fn().mockReturnValue(true)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    await copyTextToClipboard('fallback-text')
+    expect(writeText).toHaveBeenCalledWith('fallback-text')
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(document.querySelectorAll('body > textarea')).toHaveLength(0)
+  })
+
   it('无 Clipboard API 时用临时 textarea 调用 execCommand 并清理节点', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
     let captured = ''
