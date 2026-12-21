@@ -494,6 +494,9 @@
           </div>
           <p class="assistant-admin-session-note">{{ t('assistant.adminSessionNote') }}</p>
         </template>
+        <el-empty v-else-if="adminSessionLoadError" :description="t('assistant.adminSessionLoadFailed')">
+          <el-button size="small" @click="openAdminSession(adminSessionTargetId)">{{ t('common.retry') }}</el-button>
+        </el-empty>
       </div>
     </el-dialog>
   </div>
@@ -568,6 +571,8 @@ const loadingMoreSessions = ref(false)
 const adminSessionDialog = ref(false)
 const adminSessionLoading = ref(false)
 const adminSessionDetail = ref<AdminAssistantSessionDetail | null>(null)
+const adminSessionTargetId = ref('')
+const adminSessionLoadError = ref(false)
 const toolStatusKeys: Record<string, string> = {
   pending_approval: 'assistant.toolStatus.pending',
   approved: 'assistant.toolStatus.approved',
@@ -1321,16 +1326,18 @@ let adminSessionSeq = 0
 
 async function openAdminSession(sessionId: string) {
   const seq = ++adminSessionSeq
+  adminSessionTargetId.value = sessionId
   adminSessionLoading.value = true
   adminSessionDialog.value = true
   adminSessionDetail.value = null
+  adminSessionLoadError.value = false
   try {
     const detail = await getAdminAssistantSession(sessionId)
     if (seq !== adminSessionSeq) return
     adminSessionDetail.value = detail
   } catch (err) {
     if (seq !== adminSessionSeq) return
-    adminSessionDialog.value = false
+    adminSessionLoadError.value = true
     showApiError(err, t('assistant.adminSessionLoadFailed'))
   } finally {
     if (seq === adminSessionSeq) adminSessionLoading.value = false

@@ -1078,6 +1078,9 @@ py-agent 侧 `tools/assistant.py`：
   打开会话的详情响应。
   `loadAdminCalls` 首屏失败时 `adminCallsLoadError` 显示「加载工具调用失败」错误态与「重试」按钮
   （重新 `loadAdminCalls`），不再显示「暂无调用记录」；加载更多失败保留已有列表 + toast。
+  `openAdminSession` 失败时保留弹窗（`adminSessionDialog` 不再关闭），显示「加载会话内容失败」
+  错误态与「重试」按钮，点击以 `adminSessionTargetId` 重新加载；成功清错误渲染详情，旧响应仍由
+  `adminSessionSeq` 丢弃。
 - `loadStats` 带 `statsRequestSeq` 只采纳最新响应；创建/引用会话、归档/恢复、run result/SSE error、
   工具审批或拒绝成功后都会 `loadStats()` 刷新管理员健康度（待审批数、会话/运行计数等）。
   admin `loadStats` 失败时保留旧统计并在侧栏显示「加载健康度失败」行内提示与「重试」按钮（重新
@@ -1172,6 +1175,7 @@ py-agent 侧 `tools/assistant.py`：
   窗口重新获得焦点时刷新用量并跨日解除发送按钮禁用、
   分享弹窗打开时窗口重新获得焦点会再次加载分享列表（末次调用当前会话）、
   管理员调用记录弹窗打开时窗口重新获得焦点会再次按当前筛选加载调用列表、
+  管理员只读查看会话详情失败保留弹窗显示错误与重试，重试成功后渲染详情内容、
   配额重校验期间切换会话后旧会话的待发内容不会继续发送、
   输入搜索词但未回车时加载更多仍使用上次已应用的搜索条件（q 为空、offset 50 正常追加第 51 条）、
   非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点、
