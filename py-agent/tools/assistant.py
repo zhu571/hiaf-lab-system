@@ -73,26 +73,32 @@ class AssistantReplier:
         )
         total = 0
         acc = _UsageAccumulator()
-        for chunk in stream:
-            acc.feed(chunk)
+        try:
+            for chunk in stream:
+                acc.feed(chunk)
+                if usage is not None:
+                    # 中途也回填「已结算轮次 + 当前轮累计快照」的用量，供 SSE 提前下发；
+                    # 客户端取消后 Go 侧可据此把已消耗 token 记到 cancelled run 上。
+                    snap = acc.current()
+                    if snap.get("input_tokens") != usage.get("input_tokens") or snap.get("output_tokens") != usage.get("output_tokens"):
+                        usage.update(snap)
+                text = _chunk_text(chunk)
+                if not text:
+                    continue
+                remaining = 8000 - total
+                if remaining <= 0:
+                    break
+                text = text[:remaining]
+                total += len(text)
+                yield text
+        finally:
+            # 达到 8000 字上限 break 或上游流异常时也关闭底层流并结算已累计 usage，避免连接/生成器悬挂。
+            close = getattr(stream, "close", None)
+            if callable(close):
+                close()
+            acc.close()
             if usage is not None:
-                # 中途也回填「已结算轮次 + 当前轮累计快照」的用量，供 SSE 提前下发；
-                # 客户端取消后 Go 侧可据此把已消耗 token 记到 cancelled run 上。
-                snap = acc.current()
-                if snap.get("input_tokens") != usage.get("input_tokens") or snap.get("output_tokens") != usage.get("output_tokens"):
-                    usage.update(snap)
-            text = _chunk_text(chunk)
-            if not text:
-                continue
-            remaining = 8000 - total
-            if remaining <= 0:
-                break
-            text = text[:remaining]
-            total += len(text)
-            yield text
-        acc.close()
-        if usage is not None:
-            usage.update(acc.result())
+                usage.update(acc.result())
         if total == 0:
             raise ValueError("empty assistant reply")
 
