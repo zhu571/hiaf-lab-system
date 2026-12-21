@@ -823,6 +823,14 @@
     reject → 提示 → 重试返回 `notes-retry.txt` 并清错误）；全量 `npx vitest run` 89 文件 / 606 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BmFlfPgH.js（112 文件），
     生产部署 `31b093a` 后 `/health` 200、`lab-server` healthy，首页引用 index-BmFlfPgH.js。
+92. **管理员跨用户调用列表首屏失败错误态与重试（#533，生产 `affb6a1`）**：新增
+    `adminCallsLoadError`，`loadAdminCalls` 首屏失败时弹窗显示「加载工具调用失败」`el-empty` +
+    「重试」按钮（重新 `loadAdminCalls`），不再显示「暂无调用记录」；加载更多失败仍保留已有列表 +
+    toast。新增 1 个 vitest（admin 打开弹窗首次 reject → 显示错误且不含暂无调用记录 → 重试第二次
+    返回 `tc_admin_retry` → 调用 2 次、出现表格行、错误文案消失）；全量 `npx vitest run` 89 文件 /
+    607 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BYFp5L7r.js
+    （112 文件），生产部署 `affb6a1` 后 `/health` 200、`lab-server` healthy，首页引用
+    index-BYFp5L7r.js。
 
 ## 5. 回复链路
 
