@@ -872,6 +872,13 @@
     #538 今日用量错误态、#540 项目列表错误态、#542 并发配额串行化）上 `workflow_dispatch` run
     50842633648 **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。无
     生产代码/静态产物改动，生产仍 `f7a94a8`（index-CRmpt9yi.js）。
+99. **分享弹窗打开时窗口重新获得焦点刷新列表（#545，生产 `e78457d`）**：`handleAssistantFocus()`
+    在 `shareDialog.value` 为真时额外 `void loadShares()`，重新拉取当前会话分享列表，使跨过期时刻
+    或切回标签页后 `shareStatusLabel`/`shareIsActive`/撤销按钮按当前时间更新；弹窗未开不请求。
+    新增 1 个 vitest（打开分享弹窗加载完成后 dispatch `focus`，`listAssistantShares` 调用数增加且
+    最后一次入参为当前 `sess_01`）；全量 `npx vitest run` 89 文件 / 611 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-3ctYqEzI.js（112 文件），
+    生产部署 `e78457d` 后 `/health` 200、`lab-server` healthy，首页引用 index-3ctYqEzI.js。
 
 ## 5. 回复链路
 
