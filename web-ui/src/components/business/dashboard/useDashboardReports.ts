@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError, isApiError } from '@/api/client'
 import { listReports, type DailyReport } from '@/api/logs'
+import { todayInShanghai } from '@/utils/datetime'
 
 // 首页简报与成员日报共享的日报数据单例（结构改版 R6 §7.1 拆分）：拆分前 DashboardView
 // 单组件内两块面板共用同一份 listReports 数据与 selectedDate 日期状态；拆分后经本模块级
@@ -16,16 +17,13 @@ const error = ref<ApiError | null>(null)
 let seq = 0
 let activeMounts = 0
 
-// 本地时区日期格式化，不用 toISOString（UTC 会差一天）
-function localDate(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+// 日报的 report_date 是实验室业务日（Asia/Shanghai）；「昨天/最近 7 天」不能按浏览器本地时区算
+function shanghaiDaysAgo(days: number): string {
+  return todayInShanghai(new Date(Date.now() - days * 86400000))
 }
 
 function yesterdayDate() {
-  return localDate(new Date(Date.now() - 86400000))
+  return shanghaiDaysAgo(1)
 }
 
 // 默认显示昨天
@@ -68,8 +66,10 @@ function selectDate(date: string) {
 }
 
 function shiftDate(delta: number) {
-  const base = selectedDate.value ? new Date(`${selectedDate.value}T00:00:00`) : new Date()
-  selectedDate.value = localDate(new Date(base.getTime() + delta * 86400000))
+  const base = selectedDate.value ? Date.parse(`${selectedDate.value}T00:00:00+08:00`) : NaN
+  selectedDate.value = Number.isNaN(base)
+    ? yesterdayDate()
+    : todayInShanghai(new Date(base + delta * 86400000))
 }
 
 function truncate(text: string | undefined, max = 120) {
@@ -96,7 +96,7 @@ export function useDashboardReports() {
   // 最近 7 天（今天往前），摘要拼接后截断 200 字
   const briefDays = computed(() =>
     Array.from({ length: 7 }, (_, i) => {
-      const date = localDate(new Date(Date.now() - i * 86400000))
+      const date = shanghaiDaysAgo(i)
       const dayReports = reportsByDate.value[date] || []
       return {
         date,
@@ -107,9 +107,8 @@ export function useDashboardReports() {
   )
 
   function briefDayLabel(date: string) {
-    const now = Date.now()
-    if (date === localDate(new Date(now))) return t('dashboard.today')
-    if (date === localDate(new Date(now - 86400000))) return t('dashboard.yesterday')
+    if (date === shanghaiDaysAgo(0)) return t('dashboard.today')
+    if (date === shanghaiDaysAgo(1)) return t('dashboard.yesterday')
     return date.slice(5) // MM-DD
   }
 
