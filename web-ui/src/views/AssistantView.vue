@@ -215,6 +215,10 @@
         </el-empty>
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
         <div v-else ref="messagesBox" class="assistant-messages">
+          <div v-if="messagesLoadError" class="assistant-inline-error">
+            <span>{{ t('assistant.messagesFailed') }}</span>
+            <el-button link type="primary" size="small" @click="loadMessages">{{ t('common.retry') }}</el-button>
+          </div>
           <div v-if="hasEarlierMessages" class="assistant-load-earlier">
             <el-button
               size="small"
