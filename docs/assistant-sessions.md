@@ -860,6 +860,14 @@
     全量 `npx vitest run` 89 文件 / 610 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-CRmpt9yi.js（112 文件），生产部署 `7fc4eaa` 后 `/health` 200、`lab-server`
     healthy，首页引用 index-CRmpt9yi.js。
+97. **并发 StartRun 配额检查与计数串行化（#542，生产 `f7a94a8`）**：`Service` 新增 `quotaMu`，
+    `startRun` 持锁执行「TodayUsage 检查 → AddMessage → CreateRun → WithRunID/项目上下文 →
+    IncrementRunUsage」，防止同进程并发请求同时读到旧计数而超限创建 run；不含 LLM 调用。
+    `service_db_test.go` 新增 `TestDBConcurrentStartRunRespectsQuota`（quota=1、8 goroutine 并发：
+    1 成功 + 7 ErrQuota，Usage.runs=1）；生产同款 PostgreSQL 临时 worktree 实测 gofmt 无输出、
+    两个配额测试 PASS、`go test ./assistant -count=1` 整包 PASS（27.466s）；前端无改动，静态仍
+    index-CRmpt9yi.js（112 文件）；生产部署 `f7a94a8` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-CRmpt9yi.js。
 
 ## 5. 回复链路
 
