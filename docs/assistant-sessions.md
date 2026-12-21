@@ -831,6 +831,10 @@
     607 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BYFp5L7r.js
     （112 文件），生产部署 `affb6a1` 后 `/health` 200、`lab-server` healthy，首页引用
     index-BYFp5L7r.js。
+93. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `e216d61`（含 #525/#527 消息/
+    会话加载错误态重试、#529 分享列表错误态、#531 工具调用/附件行内错误重试、#533 管理员调用列表
+    错误态）上 `workflow_dispatch` run 50826616842 **success：Playwright 24 passed (1.5m)**；普通
+    push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `affb6a1`（index-BYFp5L7r.js）。
 
 ## 5. 回复链路
 
