@@ -3699,6 +3699,34 @@ describe('AssistantView', () => {
     expect(calls[calls.length - 1]).toEqual(['sess_01'])
   })
 
+  it('管理员调用记录弹窗打开时窗口重新获得焦点会刷新调用列表', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAdminAssistantToolCalls).mockReset()
+    vi.mocked(listAdminAssistantToolCalls).mockResolvedValue({ items: [] })
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!.trigger('click')
+    await flushPromises()
+    const calls = vi.mocked(listAdminAssistantToolCalls).mock.calls
+    const before = calls.length
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(calls.length).toBeGreaterThan(before)
+    expect(
+      calls.slice(before).some((args) => args[0]?.days === 7 && args[0]?.status === '' && args[0]?.offset === 0)
+    ).toBe(true)
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)
