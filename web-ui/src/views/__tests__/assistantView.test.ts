@@ -3442,4 +3442,33 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('重试后加载的消息')
     expect(wrapper.find('.el-empty__description').exists()).toBe(false)
   })
+
+  it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
+    vi.mocked(listAssistantSessions).mockReset()
+    vi.mocked(listAssistantSessions)
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({ items: [makeSession({ title: '重试后的会话' })] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.find('.el-empty__description').text()).toContain('会话加载失败')
+    expect(wrapper.text()).not.toContain('暂无会话')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.assistant-session').text()).toContain('重试后的会话')
+    expect(wrapper.text()).not.toContain('会话加载失败')
+  })
 })

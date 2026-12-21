@@ -58,6 +58,12 @@
         <el-button size="small" @click="openAdminCalls">{{ t('assistant.adminCalls') }}</el-button>
       </div>
       <div v-if="loadingSessions" v-loading="true" class="assistant-loading" />
+      <el-empty
+        v-else-if="sessionsLoadError && !sessions.length"
+        :description="t('assistant.loadFailed')"
+      >
+        <el-button size="small" @click="loadSessions">{{ t('common.retry') }}</el-button>
+      </el-empty>
       <el-empty v-else-if="!sessions.length" :description="t('assistant.emptySessions')" />
       <ul v-else class="assistant-sessions">
         <li
@@ -534,6 +540,7 @@ const draft = ref('')
 const loadingSessions = ref(false)
 const loadingMessages = ref(false)
 const messagesLoadError = ref(false)
+const sessionsLoadError = ref(false)
 const loadingEarlierMessages = ref(false)
 const hasEarlierMessages = ref(false)
 const creating = ref(false)
@@ -719,6 +726,7 @@ async function loadSessions() {
   const q = search.value.trim()
   appliedSearch.value = q
   loadingSessions.value = true
+  sessionsLoadError.value = false
   try {
     const res = await listAssistantSessions({
       status: showArchived.value ? 'archived' : 'active',
@@ -742,6 +750,7 @@ async function loadSessions() {
     }
   } catch (err) {
     if (seq !== sessionListSeq) return
+    sessionsLoadError.value = true
     showApiError(err, t('assistant.loadFailed'))
   } finally {
     if (seq === sessionListSeq) loadingSessions.value = false
