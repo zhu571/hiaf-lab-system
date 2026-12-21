@@ -93,12 +93,17 @@ class AssistantReplier:
                 yield text
         finally:
             # 达到 8000 字上限 break 或上游流异常时也关闭底层流并结算已累计 usage，避免连接/生成器悬挂。
-            close = getattr(stream, "close", None)
-            if callable(close):
-                close()
-            acc.close()
-            if usage is not None:
-                usage.update(acc.result())
+            try:
+                close = getattr(stream, "close", None)
+                if callable(close):
+                    close()
+            except Exception:
+                # 关闭上游流失败不应覆盖已产出内容或原始上游异常；usage 仍要在 finally 结算。
+                pass
+            finally:
+                acc.close()
+                if usage is not None:
+                    usage.update(acc.result())
         if total == 0:
             raise ValueError("empty assistant reply")
 
