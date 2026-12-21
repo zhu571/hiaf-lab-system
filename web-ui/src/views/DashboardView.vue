@@ -37,7 +37,7 @@ import { computed, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChatDotRound, CirclePlus, EditPen, VideoPlay } from '@element-plus/icons-vue'
-import { formatFullDate } from '@/utils/datetime'
+import { formatFullDate, todayInShanghai } from '@/utils/datetime'
 import { filterNavByRole } from '@/config/navigation'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
@@ -65,8 +65,8 @@ const displayName = computed(() => auth.user?.display_name || auth.user?.usernam
 
 const greeting = computed(() => t(`dashboard.greeting.${greetingKey.value}`, { name: displayName.value }))
 
-// 今日日期走 utils/datetime.ts（含星期，locale 跟随 i18n）
-const bannerDate = computed(() => formatFullDate(new Date()))
+// 横幅日期是实验室业务日（Asia/Shanghai），与日报/待办同口径；不取浏览器本地时区
+const bannerDate = computed(() => formatFullDate(new Date(`${todayInShanghai()}T12:00:00+08:00`)))
 
 // 快捷操作（§3.1 依据表）：写日报/新建批次 maintainer+（DailyReportView canSubmit、
 // RunListView canEdit），新建待办/AI 问答全角色；新建批次在项目列表为空时隐藏。
