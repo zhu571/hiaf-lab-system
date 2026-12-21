@@ -815,6 +815,14 @@
     → 出现「撤销」按钮、错误文案消失，请求 2 次）；全量 `npx vitest run` 89 文件 / 604 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BvTp9Aee.js（112 文件），
     生产部署 `c41fcee` 后 `/health` 200、`lab-server` healthy，首页引用 index-BvTp9Aee.js。
+91. **工具调用/附件列表加载失败行内提示与重试（#531，生产 `31b093a`）**：新增
+    `toolCallsLoadError`/`attachmentsLoadError`，两 loader 失败时保留旧列表并分别在消息区上方/
+    附件行内显示「加载工具调用失败」「加载附件失败」+ 重试按钮；新增 zh/en i18n 2 个 key 与
+    `.assistant-inline-error`（--danger）；`loadMessages`/`resetMessagesForNewSession` 复位。新增
+    2 个 vitest（工具调用首次 reject → 行内提示 → 重试返回 `search_my_sessions` 并清错误；附件首次
+    reject → 提示 → 重试返回 `notes-retry.txt` 并清错误）；全量 `npx vitest run` 89 文件 / 606 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BmFlfPgH.js（112 文件），
+    生产部署 `31b093a` 后 `/health` 200、`lab-server` healthy，首页引用 index-BmFlfPgH.js。
 
 ## 5. 回复链路
 
