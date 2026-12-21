@@ -386,7 +386,19 @@
         <el-button size="small" @click="copyShareUrl">{{ t('assistant.shareCopy') }}</el-button>
         <p class="assistant-share-hint">{{ t('assistant.shareLinkHint') }}</p>
       </div>
-      <el-table v-loading="sharesLoading" :data="shares" size="small" :empty-text="t('assistant.shareEmpty')">
+      <el-empty
+        v-if="sharesLoadError && !shares.length"
+        :description="t('assistant.shareLoadFailed')"
+      >
+        <el-button size="small" @click="loadShares">{{ t('common.retry') }}</el-button>
+      </el-empty>
+      <el-table
+        v-else
+        v-loading="sharesLoading"
+        :data="shares"
+        size="small"
+        :empty-text="t('assistant.shareEmpty')"
+      >
         <el-table-column :label="t('assistant.shareColCreated')" width="170">
           <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
         </el-table-column>
@@ -561,6 +573,7 @@ const summarizingSessionId = ref('')
 const shareDialog = ref(false)
 const shares = ref<AssistantShare[]>([])
 const sharesLoading = ref(false)
+const sharesLoadError = ref(false)
 const creatingShare = ref(false)
 const creatingShareSessionId = ref('')
 const revokingShareId = ref('')
@@ -1287,15 +1300,18 @@ async function loadShares() {
   const seq = ++shareListSeq
   if (!sessionId) {
     sharesLoading.value = false
+    sharesLoadError.value = false
     return
   }
   sharesLoading.value = true
+  sharesLoadError.value = false
   try {
     const res = await listAssistantShares(sessionId)
     if (seq !== shareListSeq || activeId.value !== sessionId) return
     shares.value = res.items ?? []
   } catch (err) {
     if (seq !== shareListSeq || activeId.value !== sessionId) return
+    sharesLoadError.value = true
     showApiError(err, t('assistant.shareLoadFailed'))
   } finally {
     if (seq === shareListSeq) sharesLoading.value = false
