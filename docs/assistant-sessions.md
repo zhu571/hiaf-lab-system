@@ -653,6 +653,15 @@
     静态产物重建 index-Gpvbm3AV.js（111 文件），生产部署 `8a89f6e` 后 `/health` 200、`lab-server`
     healthy，首页引用 index-Gpvbm3AV.js。另在修复前 main `fa2c7e6` 上 `workflow_dispatch` 完整
     Playwright E2E run 50748797659 **success：24 passed (1.8m)**，确认 #464–#484 改动无 E2E 回归。
+67. **跨日过期配额自动重校验（#488，生产 `f7cbf01`）**：新增 `quotaRevalidating`；`sendMessage`
+    在 `quotaExhausted` 时先 `await loadUsage()` 重拉今日用量，若服务端已跨日重置则继续发送，仍用尽
+    才提示拦截；重拉期间入口守卫与发送按钮 loading/disabled 防并发。挂载注册 `window.focus` /
+    `document.visibilitychange` 刷新 `loadUsage()+loadStats()`，`onBeforeUnmount` 移除，跨日切回标签
+    页即解除过期禁用。新增 2 个 vitest（满额 100→跨日 0：Ctrl+Enter 调 usage 2 次并实际启动 run；
+    focus 事件后用量 0/100、发送按钮不再 disabled）；原有配额用尽用例继续通过；全量 `npx vitest run`
+    88 文件 / 586 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+    index-B0WRxdHc.js（111 文件），生产部署 `f7cbf01` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-B0WRxdHc.js。
 
 ## 5. 回复链路
 
