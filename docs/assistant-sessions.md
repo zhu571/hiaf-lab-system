@@ -999,6 +999,8 @@ py-agent 侧 `tools/assistant.py`：
   本轮 user 消息可能已落库、run 记为 failed），草稿保留供用户重试/修改；同时 `loadUsage()` 刷新
   用量（失败 run 也计入配额）与 `refreshSessionsAfterRun()` 刷新会话标题（user 消息落库可能触发
   首条自动命名）；`loadUsage` 带 `usageRequestSeq` 只采纳最新响应，旧响应不会覆盖新用量。
+  `loadUsage` 失败时保留旧用量数据并在侧栏显示「加载今日用量失败」行内提示与「重试」按钮（重新
+  `loadUsage()`），不再静默清空导致用量/配额状态消失；成功清错误写入新用量。
   若 SSE 在 `result`/`error` 之前被对端提前关闭（`settled` 仍为 false），或流读取/网络异常进入
   catch：`syncAfterStreamAbort()` 统一清理本地 `streamingMessage`、移除占位并 `loadMessages()`
   重拉持久化消息，同时 `loadUsage()`/`refreshSessionsAfterRun()`/`loadStats()` 刷新派生状态并提示
@@ -1107,6 +1109,7 @@ py-agent 侧 `tools/assistant.py`：
   附件列表加载失败显示行内错误与重试，重试成功后显示附件并清除错误、
   管理员跨用户调用列表加载失败显示错误态与重试，重试成功后恢复表格且错误文案消失、
   管理员健康度加载失败显示行内错误与重试，重试成功后恢复健康度面板与待审批数、
+  今日用量加载失败显示行内错误与重试，重试成功后恢复「今日用量 3/100」与 Token 入/出显示、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、

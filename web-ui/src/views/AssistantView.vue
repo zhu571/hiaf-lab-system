@@ -36,6 +36,10 @@
           {{ t('assistant.usageTokens', { input: usage.input_tokens, output: usage.output_tokens }) }}
         </span>
       </div>
+      <div v-if="usageLoadError" class="assistant-inline-error">
+        <span>{{ t('assistant.usageLoadFailed') }}</span>
+        <el-button link type="primary" size="small" @click="loadUsage">{{ t('common.retry') }}</el-button>
+      </div>
       <div v-if="isAdmin && stats" class="assistant-stats">
         <div class="assistant-stats-title">{{ t('assistant.statsTitle', { days: stats.window_days }) }}</div>
         <div class="assistant-stats-row">
@@ -1079,15 +1083,17 @@ async function loadProjects() {  try {
 }
 
 let usageRequestSeq = 0
+const usageLoadError = ref(false)
 
 async function loadUsage() {
   const seq = ++usageRequestSeq
+  usageLoadError.value = false
   try {
     const res = await getAssistantUsage()
     if (seq !== usageRequestSeq) return
     usage.value = res
   } catch {
-    if (seq === usageRequestSeq) usage.value = null
+    if (seq === usageRequestSeq) usageLoadError.value = true
   }
 }
 
