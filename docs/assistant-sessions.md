@@ -604,6 +604,15 @@
     启动一次 run）；全量 `npx vitest run` 88 文件 / 580 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-Bj83MZYw.js（111 文件），生产部署 `4dd2ada` 后
     `/health` 200、`lab-server` healthy，首页引用 index-Bj83MZYw.js。
+61. **助手每日配额按 Asia/Shanghai 业务日重置（#476，生产 `efd762b`）**：生产 `lab-postgres` 与
+    `lab-server` 均为 UTC，原 `assistant_usage` 用 `CURRENT_DATE` 导致日配额在上海 08:00 才重置。
+    新增 `usageBusinessLocation`（固定 +08:00）与 `usageDateAt(now)`；`TodayUsage`/`IncrementRunUsage`/
+    `AddUsageTokens`/`bumpToolCallUsage` 四处改为应用层生成日期并以 `$n::date` 传参，无行时 `Date`
+    同口径；docs §6 补注。新增 Go 单测覆盖 UTC 15:59:59→12-20、16:00→12-21、18:00→12-21；生产
+    临时 worktree `gofmt -l` 无输出、`go test ./assistant -count=1` 连库全量通过（26.3s）、`go vet
+    ./assistant` 通过；PR CI 全部 success（含 go-test/frontend-test/python-check/windows/migration）。
+    无前端/静态产物改动（仍 index-Bj83MZYw.js / 111 文件）；生产部署 `efd762b` 后 `/health` 200、
+    `lab-server` healthy；`/api/v1/assistant/usage` 200 返回 `{"date":"2026-12-21","runs":0,...,"run_limit":300}`。
 
 ## 5. 回复链路
 
