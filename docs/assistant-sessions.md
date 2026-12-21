@@ -1068,6 +1068,14 @@
      `python -m unittest tests.test_assistant -v` **Ran 26 tests OK**（原 24 + 2）；无 Go/前端改动，
      静态仍 index-BYoxjXKL.js（112 文件）；生产重建并重启 `py-agent-interpret` 后 `/health` 200、
      启动日志 Application startup complete、`lab-py-agent-interpret` 与 `lab-server` 均 healthy。
+126. **迁移 057 回填历史真实 py-agent run 元数据（#590，生产 `62723c9`）**：新增
+     `migrations/057_backfill_assistant_run_metadata.up.sql`（仅回填可确认真实运行的 placeholder run；
+     占位回复保持）与 no-op down；AGENTS 迁移版本数 56→57。合并前生产事务内 dry-run+ROLLBACK：
+     UPDATE 16、remaining_placeholder=0、pyagent_runs=16；`check-doc-stats.sh` OK（views=33,
+     migrations=57）；CI 迁移 up/down check success。生产部署（lab-migrate Exited 0）后：
+     `schema_migrations.version=57, dirty=false`，`assistant_runs` placeholder=0、py-agent=16
+     （done 15 + cancelled 1，prompt_version 均 assistant-chat-v1）、runs_with_tokens_placeholder=0；
+     `/health` 200、`lab-server` 与 `lab-py-agent-interpret` healthy，静态仍 index-BYoxjXKL.js。
 
 ## 5. 回复链路
 
