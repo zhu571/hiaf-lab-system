@@ -564,6 +564,15 @@
     success：Playwright **24 passed (1.5m)**（notifications admin 7.6s、viewer 1.9s）、PR/push CI success。
     静态产物重建 index-CQfksyOV.js（111 文件），生产部署 `fad45b4` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-CQfksyOV.js；夜间真实 02:00 调度仍待下一次定时运行确认。
+56. **关联修复：首页日报「昨天/最近 7 天」按 Asia/Shanghai 业务日（#466，生产 `33f7de8`）**：
+    排查发现 `useDashboardReports` 的 `yesterdayDate`/`briefDays`/`briefDayLabel`/`shiftDate` 仍用浏览器
+    本地时区拼日期；UTC 浏览器在上海 02:00（18:00 UTC）时默认「昨天」和 7 天窗口偏一天。改为
+    `shanghaiDaysAgo(n)=todayInShanghai(Date.now()-n*86400000)`，`shiftDate` 按 `T00:00:00+08:00` 解析
+    所选日期后偏移；`weekdayLabel` 纯日期取星期不变。`dashboardReports.test.ts` 改用上海日期 helper，
+    新增 fake time `2030-01-03T18:00:00Z`（上海 01-04 02:00）默认日期应为 `2030-01-03`、标签「昨天」；
+    全量 `npx vitest run` 88 文件 / 576 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-iAJj5zTX.js（111 文件），生产部署 `33f7de8` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-iAJj5zTX.js。
 
 ## 5. 回复链路
 
