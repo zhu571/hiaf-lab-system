@@ -995,6 +995,15 @@
      **Ran 24 tests OK**（原 23 + 1）；无 Go/前端改动，静态仍 index-DlOchL-2.js（112 文件）；生产重建
      并重启 `py-agent-interpret` 后 `/health` 200、启动日志 Application startup complete、
      `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
+115. **上游 failed run 仍回填已回传 token（#573，生产 `62f23c1`）**：`startRun` 在 `s.reply` 返回
+     非取消错误时仍 `FinishRun(failed)` + 返回 `ErrUpstream`，若 `tokenUsage` 非零则
+     `UpdateRunTokens` 回填 failed run 并 `AddUsageTokens` 累加当日 usage（写回失败仅 warn）；
+     与取消/成功路径一致，避免上游中途失败丢失已消耗 token。`service_db_test.go` 新增
+     `usageThenErrorReplier` + `TestDBFailedRunPersistsReportedTokenUsage`（sink 7/3 后出错 →
+     ErrUpstream、run failed/7/3、Usage runs=1/7/3）；生产同款 PostgreSQL 临时 worktree：gofmt
+     无输出，定向 4 测试 PASS（4.791s），整包 `go test ./assistant -count=1` PASS（29.831s）；无前端
+     改动，静态仍 index-DlOchL-2.js（112 文件）；生产部署 `62f23c1` 后 `/health` 200、`lab-server`
+     与 `lab-py-agent-interpret` 均 healthy，首页引用 index-DlOchL-2.js。
 
 ## 5. 回复链路
 
