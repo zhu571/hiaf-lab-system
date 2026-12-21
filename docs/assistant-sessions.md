@@ -1051,6 +1051,10 @@
      worktree：gofmt 无输出、两定向测试 PASS、整包 `go test ./assistant -count=1` PASS（29.978s）；
      无前端改动，静态仍 index-BYoxjXKL.js（112 文件）；生产部署 `9f2f9b2` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BYoxjXKL.js。
+123. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `73e7c72`（含 #582 Go SSE
+     usage 契约测试、#584 run model/prompt 元数据落库修复）上 `workflow_dispatch` run 50911383089
+     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `9f2f9b2`（index-BYoxjXKL.js）。
 
 ## 5. 回复链路
 
