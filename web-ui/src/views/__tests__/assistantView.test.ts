@@ -3474,6 +3474,69 @@ describe('AssistantView', () => {
     expect(wrapper.find('.el-empty__description').exists()).toBe(false)
   })
 
+  it('工具调用加载失败显示行内错误与重试，重试成功后显示工具并清除错误', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantToolCalls).mockReset()
+    vi.mocked(listAssistantToolCalls)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ items: [makeAdminCall('tc_retry', 'search_my_sessions')] })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载工具调用失败')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listAssistantToolCalls).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.assistant-toolcalls').text()).toContain('search_my_sessions')
+    expect(wrapper.text()).not.toContain('加载工具调用失败')
+  })
+
+  it('附件列表加载失败显示行内错误与重试，重试成功后显示附件并清除错误', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const attachment = {
+      id: 'att_retry',
+      session_id: 'sess_01',
+      user_id: 'user_01',
+      filename: 'notes-retry.txt',
+      content_type: 'text/plain',
+      size_bytes: 5,
+      created_at: '2026-12-01T10:00:00+08:00'
+    }
+    vi.mocked(listAssistantAttachments).mockReset()
+    vi.mocked(listAssistantAttachments)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ items: [attachment] })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载附件失败')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listAssistantAttachments).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('notes-retry.txt')
+    expect(wrapper.text()).not.toContain('加载附件失败')
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)

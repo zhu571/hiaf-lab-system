@@ -19,6 +19,7 @@ export default {
     attachmentInvalid: '仅支持文本文件（txt/md/csv/json/log/yaml），且不超过 100KB',
     attachmentUploadFailed: '上传附件失败',
     attachmentDeleteFailed: '删除附件失败',
+    attachmentLoadFailed: '加载附件失败',
     attachmentLimit: '附件数量已达上限（5 个），超出部分未上传',
     attachmentBusy: '请等待附件上传或删除完成后再发送',
     share: '分享',
@@ -32,6 +33,7 @@ export default {
     copyMessage: '复制',
     messageCopied: '已复制',
     copyFailed: '复制失败',
+    toolCallsLoadFailed: '加载工具调用失败',
     shareLinkHint:
       '任何拿到链接的人都能只读查看本会话；过期或撤销后立即失效，完整链接只在创建时显示一次，请立即复制。',
     shareDays1: '1 天内有效',

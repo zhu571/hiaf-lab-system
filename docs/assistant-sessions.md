@@ -955,8 +955,9 @@ py-agent 侧 `tools/assistant.py`：
   loading/其它会话禁用上传，上传期间忽略重复文件选择事件，结束后仅在原会话 `loadAttachments()`；
   删除绑定发起时 sessionId + `deletingAttachmentId`：进行中所有标签隐藏关闭按钮（防重复删除），
   等待期间切走不刷新新会话附件列表，返回原会话重新加载。
-  附件上传/删除未落定时 `composerAttachmentsBusy` 禁用发送按钮，`sendMessage` 同样拦截（Ctrl+Enter
+附件上传/删除未落定时 `composerAttachmentsBusy` 禁用发送按钮，`sendMessage` 同样拦截（Ctrl+Enter
   提示 `assistant.attachmentBusy`），上传完成后才可发送，避免本轮 run 看不到新附件或仍引用待删除附件。
+  `loadAttachments` 失败时保留旧附件并在附件行内显示「加载附件失败」与「重试」按钮，不再静默清空。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
   `stopGeneration` 捕获发起时 `runId`，若取消接口等待期间 run 已自然完成/被替换（`currentRunId`
   已变化）则不再对已成功的本轮误报 `stopFailed`。生成中 `sendMessage` 以 `sending` 守卫直接返回，
@@ -1003,6 +1004,7 @@ py-agent 侧 `tools/assistant.py`：
   即可看到最新状态。
 - run 结束时 `onResult` 调用 `loadToolCalls()` 刷新工具调用面板，本轮新产生的待审批写工具（如
   `propose_log_entry`）立即出现并可审批；失败 run 由 `onError` 重拉 messages 时一并刷新。
+  `loadToolCalls` 失败时保留旧列表并在消息区上方显示「加载工具调用失败」行内提示与「重试」按钮。
 - 日志详情/Issue 抽屉提供「问 AI」：带入引用草稿后助手页自动新建「引用：…」会话并预填输入框，
   用户确认后再发送。
 
@@ -1069,6 +1071,8 @@ py-agent 侧 `tools/assistant.py`：
   消息首屏加载失败显示错误态与重试按钮，重试成功后渲染消息且不残留空态、
   会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话且不残留空态、
   分享列表加载失败显示错误态与重试按钮，重试成功后显示链接行（撤销按钮可见）且错误态消失、
+  工具调用加载失败显示行内错误与重试，重试成功后显示工具并清除错误、
+  附件列表加载失败显示行内错误与重试，重试成功后显示附件并清除错误、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、
