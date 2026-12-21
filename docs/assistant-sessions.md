@@ -919,6 +919,15 @@
      89 文件 / 614 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
      index-Bp3iLlLM.js（112 文件），生产部署 `7737169` 后 `/health` 200、`lab-server` 与
      `lab-py-agent-interpret` 均 healthy，首页引用 index-Bp3iLlLM.js。
+105. **会话列表刷新失败（已有旧行）保留列表并显示行内错误与重试（#556，生产 `2588c8e`）**：
+     侧栏模板非空分支改为 `<template v-else>`，`sessionsLoadError` 为真时在 `<ul>` 上方显示
+     `.assistant-inline-error`「会话加载失败」+「重试」按钮（调用 `loadSessions()`），旧列表保留，
+     避免切换搜索/归档过滤失败后旧列表与控件状态错配；成功清错误提示。新增 1 个 vitest（初始
+     显示「刷新前的会话」→ 搜索回车触发 reject → 旧 `.assistant-session` 行仍在且显示「会话加载
+     失败」→ 重试成功后错误消失、会话行仍在）；全量 `npx vitest run` 89 文件 / 615 用例、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-CqGlKpqh.js（112 文件），
+     生产部署 `2588c8e` 后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，
+     首页引用 index-CqGlKpqh.js。
 
 ## 5. 回复链路
 
