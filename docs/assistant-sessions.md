@@ -1043,6 +1043,14 @@
      py-agent→Go 用量契约；生产同款 PostgreSQL 临时 worktree：gofmt 无输出、
      `TestHTTPReplierReplyStream*` 5 测试 PASS、整包 `go test ./assistant -count=1` PASS（29.863s）；
      无生产代码/静态改动，生产仍 `b9e9e9a`（index-BYoxjXKL.js）。
+122. **真实 LLM run 创建时即落库正确 model/prompt_version（#584，生产 `9f2f9b2`）**：`startRun` 按
+     `s.replier != nil` 选择创建参数：真实 replier → `model=py-agent/prompt_version=assistant-chat-v1`，
+     未注入 → placeholder/assistant-placeholder-v1；修复此前只在内存赋值、DB 始终记录 placeholder
+     的问题（成功/失败/取消均准确）。扩展 `TestDBServiceSessionLifecycle`（成功 run DB 元数据）与
+     `TestDBFailedRunPersistsReportedTokenUsage`（failed run 元数据）；生产同款 PostgreSQL 临时
+     worktree：gofmt 无输出、两定向测试 PASS、整包 `go test ./assistant -count=1` PASS（29.978s）；
+     无前端改动，静态仍 index-BYoxjXKL.js（112 文件）；生产部署 `9f2f9b2` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BYoxjXKL.js。
 
 ## 5. 回复链路
 
