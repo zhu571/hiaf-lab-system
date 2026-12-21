@@ -134,6 +134,7 @@ import FormDialog from '@/components/base/FormDialog.vue'
 import { useAsyncData } from '@/composables/useAsyncData'
 import { showApiError } from '@/composables/useNotify'
 import { statusMetaFor } from '@/utils/statusMeta'
+import { copyTextToClipboard } from '@/utils/clipboard'
 import { todayInShanghai } from '@/utils/datetime'
 import { useAuthStore } from '@/stores/auth'
 
@@ -355,7 +356,7 @@ async function onRedeem() {
 
 async function copyText(text: string) {
   try {
-    await navigator.clipboard.writeText(text)
+    await copyTextToClipboard(text)
     ElMessage.success(t('todos.copied'))
   } catch {
     ElMessage.warning(t('todos.copyFailed'))
