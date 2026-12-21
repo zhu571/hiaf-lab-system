@@ -77,20 +77,26 @@
         <el-button size="small" @click="loadSessions">{{ t('common.retry') }}</el-button>
       </el-empty>
       <el-empty v-else-if="!sessions.length" :description="t('assistant.emptySessions')" />
-      <ul v-else class="assistant-sessions">
-        <li
-          v-for="s in sessions"
-          :key="s.id"
-          :class="['assistant-session', { active: s.id === activeId }]"
-          @click="selectSession(s.id)"
-        >
-          <span class="assistant-session-title">
-            {{ s.title || t('assistant.untitled') }}
-            <span v-if="s.project_id" class="assistant-shared">{{ t('assistant.shared') }}</span>
-          </span>
-          <span class="assistant-session-time">{{ s.last_message_at ? formatDateTime(s.last_message_at) : '' }}</span>
-        </li>
-      </ul>
+      <template v-else>
+        <div v-if="sessionsLoadError" class="assistant-inline-error assistant-sessions-error">
+          <span>{{ t('assistant.loadFailed') }}</span>
+          <el-button link type="primary" size="small" @click="loadSessions">{{ t('common.retry') }}</el-button>
+        </div>
+        <ul class="assistant-sessions">
+          <li
+            v-for="s in sessions"
+            :key="s.id"
+            :class="['assistant-session', { active: s.id === activeId }]"
+            @click="selectSession(s.id)"
+          >
+            <span class="assistant-session-title">
+              {{ s.title || t('assistant.untitled') }}
+              <span v-if="s.project_id" class="assistant-shared">{{ t('assistant.shared') }}</span>
+            </span>
+            <span class="assistant-session-time">{{ s.last_message_at ? formatDateTime(s.last_message_at) : '' }}</span>
+          </li>
+        </ul>
+      </template>
       <el-button
         v-if="hasMoreSessions"
         class="assistant-load-more"
@@ -1937,6 +1943,9 @@ async function startQuotedSession(quote: AssistantQuote) {
   font-size: var(--fs-body-sm);
 }
 .assistant-projects-error {
+  margin-bottom: var(--space-2);
+}
+.assistant-sessions-error {
   margin-bottom: var(--space-2);
 }
 .assistant-attachment-input {
