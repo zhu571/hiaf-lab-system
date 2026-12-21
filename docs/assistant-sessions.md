@@ -704,6 +704,14 @@
     全量 `npx vitest run` 88 文件 / 591 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-DICFduln.js（**112 文件**，新增共享 clipboard chunk），生产部署 `a736325` 后
     `/health` 200、`lab-server` healthy，首页引用 index-DICFduln.js。
+74. **助手消息显示发送时间（#501，生产 `164b90c`）**：消息角色行追加
+    `<span class="assistant-message-time">· {{ formatDateTime(m.created_at) }}</span>`，已持久化消息用
+    服务端时间，流式占位用本地当前时间并由 result 合并后的持久化消息替换；不改后端/数据结构。
+    新增 1 个 vitest（`created_at='2026-12-01T10:00:00+08:00'` 时 `.assistant-message-role` 与
+    `.assistant-message-time` 都包含 `formatDateTime(...)` 输出）；全量 `npx vitest run` 88 文件 /
+    592 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+    index-CJweNaUR.js（112 文件），生产部署 `164b90c` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-CJweNaUR.js。
 
 ## 5. 回复链路
 
