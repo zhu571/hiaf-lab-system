@@ -985,7 +985,16 @@
      `py_compile` 通过、`python -m unittest tests.test_assistant -v` **Ran 23 tests OK**（原 22 + 1）；
      无 Go/前端改动，静态仍 index-DlOchL-2.js（112 文件）；生产重建并重启 `py-agent-interpret` 容器后
      `/health` 200、启动日志 Application startup complete、`lab-py-agent-interpret` 与 `lab-server`
-     均 healthy。
+    均 healthy。
+114. **py-agent SSE 上游中途失败时先发最终 usage 再发 error（#571，生产 `17ca75e`）**：
+     `serve.py` 的 `assistant_reply_stream` 异常分支比较最终 `usage` 与 `last_usage`，有非零变化时先
+     `yield event: usage` 再 `yield event: error`（不发送 done），补回 #563 在 `reply_stream` finally
+     结算但原先被丢弃的用量快照。`test_assistant.py` 新增 1 个端点测试（FakeAssistant 更新 usage
+     9/1 → yield "你" → 更新 9/2 → RuntimeError；TestClient POST 断言 200、delta、usage 事件 2 次、
+     最终 9/2 早于 error、无 done）；本地 `py_compile` 通过、`python -m unittest tests.test_assistant -v`
+     **Ran 24 tests OK**（原 23 + 1）；无 Go/前端改动，静态仍 index-DlOchL-2.js（112 文件）；生产重建
+     并重启 `py-agent-interpret` 后 `/health` 200、启动日志 Application startup complete、
+     `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 
 ## 5. 回复链路
 
