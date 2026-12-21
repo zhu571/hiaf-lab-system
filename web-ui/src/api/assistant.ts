@@ -239,6 +239,11 @@ export async function startAssistantRunStream(
         }
       }
       if (event === 'result' && dataLine) handlers.onResult(JSON.parse(dataLine) as AssistantRunResult)
+      if (event === 'done') {
+        // done 是服务端本轮终止事件；主动取消读取，避免代理保持 SSE 连接时 sending 一直为 true
+        void reader.cancel().catch(() => {})
+        return
+      }
       if (event === 'error') {
         let message = 'AI 服务暂时不可用'
         try {
@@ -247,6 +252,7 @@ export async function startAssistantRunStream(
           // ignore
         }
         handlers.onError?.(message)
+        void reader.cancel().catch(() => {})
         return
       }
       idx = buffer.indexOf('\n\n')
