@@ -628,6 +628,16 @@
     88 文件 / 582 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
     index-CxpTD6eK.js（111 文件），生产部署 `1e55efa` 后 `/health` 200、`lab-server` healthy，
     首页引用 index-CxpTD6eK.js。
+64. **显示已归档时新建会话切回活跃视图（#482，生产 `9661dce`）**：原 `createSession` 把新 active
+    会话插入归档列表且保持 `showArchived=true`，首轮 run 结束 `refreshSessionsAfterRun()` 按
+    `status=archived` 刷新后新会话被过滤掉、`activeSession` 变 undefined、主区回退占位。
+    `createSession`/`startQuotedSession` 改为在 `showArchived=true` 时将其置 false 并
+    `await loadSessions()` 拉取活跃列表（active 保持新会话）；非归档视图不变。新增 1 个 vitest
+    （勾选归档显示 `[已归档会话]` → 新建返回 `sess_created` → 归档勾选取消、最后请求
+    `status:'active'`、侧栏 2 项首项为新会话且 active、主区标题「新会话」无占位）；全量
+    `npx vitest run` 88 文件 / 583 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-C0GTvvTI.js（111 文件），生产部署 `9661dce` 后 `/health` 200、
+    `lab-server` healthy，首页引用 index-C0GTvvTI.js。
 
 ## 5. 回复链路
 
