@@ -751,6 +751,13 @@
     `ElMessage.error` 未调用、回答保留）；全量 `npx vitest run` 89 文件 / 598 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-Bf5f3K9r.js（112 文件），
     生产部署 `d2bc004` 后 `/health` 200、`lab-server` healthy，首页引用 index-Bf5f3K9r.js。
+81. **输入区旧占位提示文案更新（#514，生产 `83df3de`）**：`assistant.runtimePending` 原仍写着
+    「AI 回复运行时尚未接入；当前只保存你的消息。」，与已接入的真实 LLM 运行时矛盾。zh/en 改为
+    「AI 回复由模型生成，请核对重要信息；写操作需人工审批。」/英文对应；历史 placeholder 消息的
+    `runtimeReply` 保留。新增 1 个 vitest（界面含新提示且不含旧「AI 回复运行时尚未接入」）；全量
+    `npx vitest run` 89 文件 / 599 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-rGlWIDUF.js（112 文件），生产部署 `83df3de` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-rGlWIDUF.js。
 
 ## 5. 回复链路
 
