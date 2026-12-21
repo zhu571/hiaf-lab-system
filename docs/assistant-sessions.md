@@ -718,6 +718,10 @@
     含 `formatDateTime('2026-12-16T10:00:00+08:00')` 输出）；全量 `npx vitest run` 88 文件 / 592 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-SciPgdJ_.js（112 文件），
     生产部署 `342e552` 后 `/health` 200、`lab-server` healthy，首页引用 index-SciPgdJ_.js。
+76. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `df2eef4`（含 #499 共享
+    clipboard、#501 消息时间、#503 分享页时间、#504 文档）上 `workflow_dispatch` run 50777383352
+    **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/静态
+    产物改动，生产仍 `342e552`（index-SciPgdJ_.js）。
 
 ## 5. 回复链路
 
