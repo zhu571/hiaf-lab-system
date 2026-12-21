@@ -820,6 +820,8 @@ py-agent 侧 `tools/assistant.py`：
   catch：`syncAfterStreamAbort()` 统一清理本地 `streamingMessage`、移除占位并 `loadMessages()`
   重拉持久化消息，同时 `loadUsage()`/`refreshSessionsAfterRun()`/`loadStats()` 刷新派生状态并提示
   发送失败；草稿保留。
+- `startAssistantRunStream` 解析到服务端终止事件 `done` 或 `error` 后立即 `reader.cancel()` 并
+  返回，不等待连接 EOF；即使代理/连接保持打开，`sendMessage` 也能正常收尾复位 `sending`。
 - 流式占位回答为 `reactive` 对象，delta 到达即触发重绘；流式状态绑定发起会话 `streamingSessionId`，
   切换会话后迟到的 delta/result 不会写入当前会话，停止按钮只在发起会话显示且取消的仍是原会话；
   切回发起会话时 `loadMessages` 会把尚未落库的本地占位回答合并回列表。`loadMessages`/`loadToolCalls`/
@@ -903,6 +905,7 @@ py-agent 侧 `tools/assistant.py`：
   流式期间输入的下一个问题草稿在 result 到达时保留、
   SSE error 后重拉已持久化的本轮用户消息并移除流式占位、同时刷新用量与会话自动标题、
   SSE 在 result/error 前提前关闭时清理占位并重拉持久化消息、刷新用量与标题、
+  SSE parser 收到 done 即返回不等待连接关闭（API 测试：永不 close 的流仍返回且 onResult 已回调）、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
   附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、

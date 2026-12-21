@@ -76,6 +76,37 @@ describe('startAssistantRunStream', () => {
     expect(onResult).not.toHaveBeenCalled()
   })
 
+  it('done 事件后立即结束，不等待 SSE 连接关闭', async () => {
+    const encoder = new TextEncoder()
+    // 只写入 result + done，但永不 close：模拟代理保持连接打开时客户端仍应立即收尾
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `event: result\ndata: ${JSON.stringify(RESULT)}\n\nevent: done\ndata: {}\n\n`
+          )
+        )
+      }
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+      )
+    )
+    const onResult = vi.fn()
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const outcome = await Promise.race([
+      startAssistantRunStream('s1', 'hi', { onResult }).then(() => 'returned'),
+      new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve('timeout'), 200)
+      })
+    ])
+    if (timeoutId) clearTimeout(timeoutId)
+    expect(outcome).toBe('returned')
+    expect(onResult).toHaveBeenCalledWith(RESULT)
+  })
+
   it('throws on non-2xx response', async () => {
     vi.stubGlobal(
       'fetch',
