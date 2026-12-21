@@ -1044,9 +1044,12 @@ async function createSession() {
     const session = await createAssistantSession('', newProject.value)
     activeId.value = session.id
     resetMessagesForNewSession()
-    if (showArchived.value) {
-      // 归档列表里不能只插入新生效会话：切回活跃列表并重新拉取，避免本轮刷新后新会话被过滤掉
-      showArchived.value = false
+    const hadViewFilter = showArchived.value || search.value.trim() !== ''
+    if (showArchived.value) showArchived.value = false
+    if (search.value.trim() !== '') search.value = ''
+    if (hadViewFilter) {
+      // 归档/搜索过滤下列表里不能只插入新生效会话：清空视图过滤并重新拉取活跃列表，
+      // 否则随后 refreshSessionsAfterRun 按旧过滤查询会把新会话从列表移除
       await loadSessions()
     } else {
       sessions.value = [session, ...sessions.value]
@@ -1453,8 +1456,10 @@ async function startQuotedSession(quote: AssistantQuote) {
     const session = await createAssistantSession(`引用：${quote.title}`)
     activeId.value = session.id
     resetMessagesForNewSession()
-    if (showArchived.value) {
-      showArchived.value = false
+    const hadViewFilter = showArchived.value || search.value.trim() !== ''
+    if (showArchived.value) showArchived.value = false
+    if (search.value.trim() !== '') search.value = ''
+    if (hadViewFilter) {
       await loadSessions()
     } else {
       sessions.value = [session, ...sessions.value]
