@@ -923,6 +923,9 @@ py-agent 侧 `tools/assistant.py`：
   `startRun` 的配额检查与 `/usage` 的 `run_limit` 都用 `runLimitFor(role)`；未带角色上下文按 member；
   viewer/agent 等未配置角色回退基础配额。
 - run 创建时计数，失败尝试也计入，防止刷接口。
+  `Service.quotaMu` 将「检查今日用量 → 落库 user 消息/run → `IncrementRunUsage`」串行化（只覆盖短暂
+  数据库写，不含 LLM 调用）：同进程并发 `StartRun` 不会同时通过配额检查而超限，超限请求返回
+  `ErrQuota`；跨副本仍受单实例内存锁边界限制（当前单机单 server 部署）。
 - `assistant_usage.usage_date` 按 Asia/Shanghai 业务日划分：应用层 `usageDateAt(time.Now())`
   生成日期并作为参数写入/查询（`TodayUsage`/`IncrementRunUsage`/`AddUsageTokens`/
   `bumpToolCallUsage`），不依赖数据库 `CURRENT_DATE` 或容器 UTC 时区；每日配额在上海零点重置，
@@ -1065,7 +1068,8 @@ py-agent 侧 `tools/assistant.py`：
 
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
-  assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、运行取消
+  assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、并发配额锁（quota=1 时
+  8 个并发 StartRun 仅 1 成功、7 个 ErrQuota、usage.runs=1）、运行取消
   （CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
   cancelled run 的 token、多个 usage 事件取最新快照）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token、公开端点每 IP
