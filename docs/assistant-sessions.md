@@ -936,6 +936,11 @@
      顺序配额/并发配额/fail-closed 三测试 PASS，`go test ./assistant -count=1` 整包 PASS（28.611s）；
      无前端变化，静态仍 index-CqGlKpqh.js（112 文件），生产部署 `8673007` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-CqGlKpqh.js。
+107. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `d588859`（含 #545/#547 弹窗
+     focus 刷新、#549 管理员只读详情重试、#552 py-agent 工具错误细节、#554 分享刷新失败行内提示、
+     #556 会话刷新失败行内提示、#558 配额查询 fail-closed）上 `workflow_dispatch` run 50870654862
+     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `8673007`（index-CqGlKpqh.js）。
 
 ## 5. 回复链路
 
