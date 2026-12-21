@@ -1063,6 +1063,8 @@ POST /sessions/{id}/runs
 - 上游失败（`reply` 返回错误）时 run 仍置 `failed` 并返回 `ErrUpstream`，但若失败前已从
   usage sink 收到非零 token 快照，仍回填该 failed run 的 `input_tokens/output_tokens` 并累加
   `assistant_usage` 当日 token（失败不回滚已消耗额度；写回失败仅记 warn）。
+  `httpReplier.ReplyStream` 在 `event: usage` 后收到 `event: error` 时已保留的 sink 快照不被覆盖，
+  回归测试锁定「error 前的 usage 仍写入 sink，且已产出 delta 保留」。
 - run 成功后若开启自动摘要（`ASSISTANT_AUTO_SUMMARY`），后台 goroutine 以 90s 超时执行
   `AutoSummarizeIfNeeded`：按摘要覆盖位置计算未覆盖消息数，达到阈值即复用 `summarizeMessages`
   更新 `summary/summary_upto`；不阻塞回复，失败仅记 warn。
@@ -1265,7 +1267,8 @@ py-agent 侧 `tools/assistant.py`：
 
 ## 8. 测试
 
-- `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析、
+- `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析（含 error 事件前的
+  usage 保留在 sink 且 delta 保留）、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、配额注入（SetDailyRunLimit）、并发配额锁（quota=1 时
   8 个并发 StartRun 仅 1 成功、7 个 ErrQuota、usage.runs=1）、用量查询异常 fail-closed
