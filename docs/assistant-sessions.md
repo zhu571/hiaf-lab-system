@@ -879,6 +879,14 @@
     最后一次入参为当前 `sess_01`）；全量 `npx vitest run` 89 文件 / 611 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-3ctYqEzI.js（112 文件），
     生产部署 `e78457d` 后 `/health` 200、`lab-server` healthy，首页引用 index-3ctYqEzI.js。
+100. **管理员调用记录弹窗打开时窗口重新获得焦点刷新列表（#547，生产 `74a599e`）**：
+     `handleAssistantFocus()` 在 `callsDialog.value` 为真时额外 `void loadAdminCalls()`，按当前
+     `callsDays`/`callsStatus` 重新拉取首屏（limit=50/offset=0），同步其它管理员处理后的待审批/
+     已处理状态；弹窗未开不请求，非 admin 函数自身返回。新增 1 个 vitest（admin 打开跨用户工具
+     调用弹窗后 dispatch `focus`，`listAdminAssistantToolCalls` 调用数增加且新增调用中存在
+     `{days:7,status:'',offset:0}`）；全量 `npx vitest run` 89 文件 / 612 用例、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BwwHMonV.js（112 文件），
+     生产部署 `74a599e` 后 `/health` 200、`lab-server` healthy，首页引用 index-BwwHMonV.js。
 
 ## 5. 回复链路
 
