@@ -1,6 +1,10 @@
 import sys
 import unittest
+import io
+import json
+import urllib.error
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
@@ -313,6 +317,46 @@ class AssistantReplyStreamTest(unittest.TestCase):
         self.assertLess(text.index("event: usage"), text.index('"delta": "好"'))
         self.assertIn('"input_tokens": 9', text)
         self.assertIn('"output_tokens": 2', text)
+
+
+class AssistantApiPostTest(unittest.TestCase):
+    def test_http_error_exposes_backend_code_and_message(self):
+        from tools.assistant import AssistantReplier
+
+        body = json.dumps(
+            {"error": {"code": "quota_exceeded", "message": "今日 AI 助手次数已用完"}}
+        ).encode("utf-8")
+        err = urllib.error.HTTPError(
+            "http://server:8000/api/v1/assistant/tools/propose-log",
+            429,
+            "Too Many Requests",
+            {},
+            io.BytesIO(body),
+        )
+        with patch("urllib.request.urlopen", side_effect=err):
+            out = AssistantReplier._api_post("/api/v1/assistant/tools/propose-log", {})
+        self.assertEqual(out, "assistant tool failed: HTTP 429 quota_exceeded: 今日 AI 助手次数已用完")
+
+    def test_http_error_with_non_json_body_only_reports_status(self):
+        from tools.assistant import AssistantReplier
+
+        err = urllib.error.HTTPError(
+            "http://server:8000/api/v1/assistant/tools/my-todos",
+            502,
+            "Bad Gateway",
+            {},
+            io.BytesIO(b"<html>bad gateway</html>"),
+        )
+        with patch("urllib.request.urlopen", side_effect=err):
+            out = AssistantReplier._api_post("/api/v1/assistant/tools/my-todos", {})
+        self.assertEqual(out, "assistant tool failed: HTTP 502")
+
+    def test_network_error_reports_exception_type(self):
+        from tools.assistant import AssistantReplier
+
+        with patch("urllib.request.urlopen", side_effect=TimeoutError()):
+            out = AssistantReplier._api_post("/api/v1/assistant/tools/search-sessions", {})
+        self.assertEqual(out, "assistant tool failed: TimeoutError")
 
 
 if __name__ == "__main__":
