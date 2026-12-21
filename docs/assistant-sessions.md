@@ -728,6 +728,8 @@ py-agent 侧 `tools/assistant.py`：
   新建或引用新建会话时若存在视图过滤（`showArchived=true` 或搜索词非空），会自动取消归档勾选、
   清空搜索并重新拉取完整活跃列表（active 仍为新会话），避免新 active 会话留在过滤视图里、被随后
   `refreshSessionsAfterRun` 按旧过滤查询排除掉。
+  会话最近时间、分享链接创建/过期时间与管理员工具调用时间统一走 `utils/datetime.ts` 的
+  `formatDateTime`（YYYY-MM-DD HH:mm，locale 跟随 i18n），不再使用视图内手写 `toLocaleString()`。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
 - 长会话消息分页：首屏 `listAssistantMessages(id, {limit:100})`；`has_more` 时消息区顶部显示
