@@ -86,6 +86,7 @@ export default {
     usageTokens: 'Tokens in {input} / out {output}',
     quotaExhausted: 'Daily question quota reached. Please try again tomorrow.',
     statsTitle: 'Last {days} days (admin)',
+    statsLoadFailed: 'Failed to load health stats',
     statsSessions: 'Sessions',
     statsRuns: 'Runs',
     statsFailed: 'Failed',
