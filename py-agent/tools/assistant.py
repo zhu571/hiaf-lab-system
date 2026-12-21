@@ -1,5 +1,6 @@
 import json
 import os
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -202,8 +203,27 @@ class AssistantReplier:
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 return resp.read().decode("utf-8")[:4000]
+        except urllib.error.HTTPError as exc:
+            # Go 侧统一错误体为 {"error":{"code","message"},"request_id"}；把业务码/文案带回给模型，
+            # 便于它向用户说明原因（如 429 quota_exceeded、400 invalid_request），而不是只看到 HTTPError。
+            detail = f"HTTP {exc.code}"
+            try:
+                payload = json.loads(exc.read().decode("utf-8", "replace"))
+                err = payload.get("error") if isinstance(payload, dict) else None
+                if isinstance(err, dict):
+                    code = str(err.get("code") or "").strip()
+                    message = str(err.get("message") or "").strip()
+                    if code:
+                        detail += " " + code
+                    if message:
+                        detail += ": " + message[:200]
+            except Exception:
+                pass
+            finally:
+                exc.close()
+            return "assistant tool failed: " + detail
         except Exception as exc:
-            return "search failed: " + type(exc).__name__
+            return "assistant tool failed: " + type(exc).__name__
 
     @staticmethod
     def _query(messages, session_summary=""):

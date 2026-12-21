@@ -67,6 +67,9 @@
   `search_my_sessions`、`list_my_todos`、`search_project_records` 带 `run_id` 由 Go 侧记录
   success/failed 与结果摘要（之前遗漏，已补齐）；`propose_log_entry` 记录 pending_approval
 - 写工具 `propose_log_entry`：只登记 `pending_approval`，不写业务数据
+- py-agent 工具调用 Go API 失败时返回 `assistant tool failed: HTTP <status> <code>: <message>`
+  （非 JSON 错误体只报状态码，网络异常报异常类型）；不再把所有工具错误写成 `search failed: ...`，
+  便于模型区分 429 配额、400 参数等并向用户说明。
 - 写工具人工审批：`maintainer`/`admin` 在会话内批准或拒绝；批准后才按**原始申请人**
   身份调用 `logs.CreateLog`，并回填 `result_digest`
 - 前端待审批面板：显示工具名/参数/状态，批准与拒绝按钮仅对 maintainer/admin 显示
@@ -1131,7 +1134,8 @@ py-agent 侧 `tools/assistant.py`：
   Handler 非法 limit 400；时间戳并列时会话按 id DESC 稳定分页、消息旧全量/分页均按 (created_at,id) 正序）。
 - `py-agent/tests/test_assistant.py`：消息校验器（含 `session_summary`）、流式块顺序/空流、
   工具注册（含 `list_my_todos`）、工具轮次上限、usage 累计（每轮快照/尾块/多轮/非流式）、
-  流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）。
+  流式期间 usage 快照提前可见（`current()`/SSE 中途 `event: usage` 早于 `done` 与下一个 delta）、
+  工具 `_api_post` 错误格式（HTTPError 带后端 code/message、非 JSON body 仅状态码、网络异常类型）。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   多选上传跳过非法文件、剩余额度不足只传前面文件、
