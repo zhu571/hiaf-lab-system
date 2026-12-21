@@ -1058,6 +1058,7 @@ async function sendMessage() {
   // 用户主动发送时定位到底部，随后流式增量只在仍接近底部时跟随
   void scrollMessagesToBottom()
   const streamingId = '__streaming__'
+  let settled = false
   try {
     await startAssistantRunStream(sessionId, content, {
       onRun: (runId) => {
@@ -1082,6 +1083,7 @@ async function sendMessage() {
         if (stickToBottom) void scrollMessagesToBottom()
       },
       onResult: (result) => {
+        settled = true
         if (activeId.value === sessionId) {
           const stickToBottom = isMessagesNearBottom()
           // 作废可能仍在途的切换消息请求，并把本轮结果合并进已加载历史
@@ -1115,6 +1117,7 @@ async function sendMessage() {
         void loadStats()
       },
       onError: (message) => {
+        settled = true
         streamingMessage = null
         if (activeId.value === sessionId) {
           messages.value = messages.value.filter((m) => m.id !== streamingId)
@@ -1129,6 +1132,16 @@ async function sendMessage() {
         showApiError(new Error(message), t('assistant.sendFailed'))
       }
     })
+    // 流在 result/error 之前被对端关闭（无 done 语义）：不能把占位永远留在列表里
+    if (!settled) {
+      streamingMessage = null
+      if (activeId.value === sessionId) {
+        messages.value = messages.value.filter((m) => m.id !== streamingId)
+        // 服务端可能已落库本轮 user 消息；按 SSE error 的同样口径重拉持久化状态
+        void loadMessages()
+      }
+      showApiError(new Error('stream ended unexpectedly'), t('assistant.sendFailed'))
+    }
   } catch (err) {
     if (activeId.value === sessionId) {
       messages.value = messages.value.filter((m) => m.id !== streamingId)
