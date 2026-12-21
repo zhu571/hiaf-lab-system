@@ -1103,6 +1103,8 @@ async function sendMessage() {
           messages.value = merged
           // 流式期间用户可能已经在输入下一个问题：只有草稿仍等于本轮发送的内容时才清空
           if (draft.value.trim() === content) draft.value = ''
+          // 本轮可能新产生/更新了工具调用（如 propose_log_entry 待审批），刷新面板使其立即可见
+          void loadToolCalls()
           if (stickToBottom) void scrollMessagesToBottom()
         }
         streamingMessage = null

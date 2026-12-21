@@ -2642,4 +2642,64 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('待审批 0')
     expect(wrapper.text()).toContain('已批准')
   })
+
+  it('run 结束后刷新工具调用，新建的待审批工具立即可见', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let runFinished = false
+    vi.mocked(listAssistantToolCalls).mockReset()
+    vi.mocked(listAssistantToolCalls).mockImplementation(async () => ({
+      items: runFinished ? [makeAdminCall('tc_run', 'propose_log_entry')] : []
+    }))
+    let finish!: () => void
+    vi.mocked(startAssistantRunStream).mockImplementation(
+      (_id, _content, h) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            runFinished = true
+            h.onResult({
+              run: {
+                id: 'run_tools',
+                session_id: 'sess_01',
+                user_id: 'user_01',
+                status: 'done',
+                model: 'py-agent',
+                prompt_version: 'v1',
+                input_tokens: 0,
+                output_tokens: 0,
+                started_at: '2026-12-01T10:00:00+08:00'
+              },
+              messages: [
+                makeMessage({ id: 'msg_u', content: '帮我提一条日志' }),
+                makeMessage({ id: 'msg_a', role: 'assistant', content: '已提交审批' })
+              ]
+            })
+            resolve()
+          }
+        })
+    )
+    const wrapper = await mountView('admin')
+    expect(wrapper.find('.assistant-toolcalls').exists()).toBe(false)
+    await wrapper.find('textarea').setValue('帮我提一条日志')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+    finish()
+    await flushPromises()
+
+    expect(listAssistantToolCalls).toHaveBeenCalledTimes(2)
+    const panel = wrapper.find('.assistant-toolcalls')
+    expect(panel.exists()).toBe(true)
+    expect(panel.text()).toContain('propose_log_entry')
+    expect(panel.text()).toContain('待审批')
+    expect(panel.findAll('button').some((b) => b.text().trim() === '批准')).toBe(true)
+  })
 })

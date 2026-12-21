@@ -713,6 +713,8 @@ py-agent 侧 `tools/assistant.py`：
   请求期间锁定全部审批按钮并只对被点的按钮显示 loading，重复点击直接返回；`decideToolCall` 捕获
   发起时 sessionId + 工具 id，等待期间切换会话后不再刷新新会话的工具列表，返回原会话时重新加载
   即可看到最新状态。
+- run 结束时 `onResult` 调用 `loadToolCalls()` 刷新工具调用面板，本轮新产生的待审批写工具（如
+  `propose_log_entry`）立即出现并可审批；失败 run 由 `onError` 重拉 messages 时一并刷新。
 - 日志详情/Issue 抽屉提供「问 AI」：带入引用草稿后助手页自动新建「引用：…」会话并预填输入框，
   用户确认后再发送。
 
@@ -766,6 +768,7 @@ py-agent 侧 `tools/assistant.py`：
   生成摘要 loading 只属发起会话、切走后摘要按钮禁用且不重复请求、结果写回原会话、
   归档/恢复等待期间切换会话后新会话按钮不 loading 且 disabled、
   管理员批准工具调用后刷新健康度统计（待审批 1→0、getAssistantStats 调用 2 次）、
+  run 结束后刷新工具调用（新建待审批工具立即可见、面板含 propose_log_entry/待审批/批准按钮）、
   从有更早消息的旧会话新建会话后不继承 has_more、新会话流式输出和 result 后均不出现「加载更早消息」、
   流式期间输入的下一个问题草稿在 result 到达时保留、
   SSE error 后重拉已持久化的本轮用户消息并移除流式占位、同时刷新用量与会话自动标题、
