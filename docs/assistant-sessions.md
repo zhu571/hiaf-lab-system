@@ -737,6 +737,13 @@
     `npx vitest run` **89 文件 / 596 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
     静态产物重建 index-CODhUK9g.js（112 文件），生产部署 `cab7395` 后 `/health` 200、`lab-server`
     healthy，首页引用 index-CODhUK9g.js。
+79. **Markdown 导出下载链路加固（#510，生产 `9155557`）**：`exportActive` 将临时
+    `<a download>` 挂载到 `document.body` 后 click，finally 移除节点并以 `setTimeout(0)` 延后
+    `URL.revokeObjectURL`，避免部分浏览器下载未开始即释放 object URL；新增 1 个 fake-timer vitest
+    覆盖点击时链接已挂载且 href 为 blob URL、点击后 DOM 节点移除、0ms 前未 revoke、推进定时器后
+    才 revoke；全量 `npx vitest run` 89 文件 / 597 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
+    通过；静态产物重建 index-Bg2v77wN.js（112 文件），生产部署 `9155557` 后 `/health` 200、
+    `lab-server` healthy，首页引用 index-Bg2v77wN.js。
 
 ## 5. 回复链路
 
