@@ -704,6 +704,8 @@ py-agent 侧 `tools/assistant.py`：
   loading/其它会话禁用上传，上传期间忽略重复文件选择事件，结束后仅在原会话 `loadAttachments()`；
   删除绑定发起时 sessionId + `deletingAttachmentId`：进行中所有标签隐藏关闭按钮（防重复删除），
   等待期间切走不刷新新会话附件列表，返回原会话重新加载。
+  附件上传/删除未落定时 `composerAttachmentsBusy` 禁用发送按钮，`sendMessage` 同样拦截（Ctrl+Enter
+  提示 `assistant.attachmentBusy`），上传完成后才可发送，避免本轮 run 看不到新附件或仍引用待删除附件。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
   生成中 `sendMessage` 以 `sending` 守卫直接返回，重复点击/Ctrl+Enter 不会并发发起第二个 run。
   `result.messages` 只包含本轮新增的用户/助手消息：前端先移除 `__streaming__` 占位，再按 id 合并
@@ -801,6 +803,7 @@ py-agent 侧 `tools/assistant.py`：
   SSE error 后重拉已持久化的本轮用户消息并移除流式占位、同时刷新用量与会话自动标题、
   SSE 在 result/error 前提前关闭时清理占位并重拉持久化消息、刷新用量与标题、
   流式请求网络异常时清理占位并重拉消息、刷新用量与标题、
+  附件上传期间发送按钮 disabled 且 Ctrl+Enter 不启动 run（完成后恢复发送）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

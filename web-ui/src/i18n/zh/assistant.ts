@@ -20,6 +20,7 @@ export default {
     attachmentUploadFailed: '上传附件失败',
     attachmentDeleteFailed: '删除附件失败',
     attachmentLimit: '附件数量已达上限（5 个），超出部分未上传',
+    attachmentBusy: '请等待附件上传或删除完成后再发送',
     share: '分享',
     shareTitle: '分享只读链接',
     shareCreate: '创建链接',

@@ -259,7 +259,13 @@
             <el-button
               type="primary"
               :loading="sendingCurrent"
-              :disabled="activeSession.status === 'archived' || !draft.trim() || quotaExhausted || sending"
+              :disabled="
+                activeSession.status === 'archived' ||
+                !draft.trim() ||
+                quotaExhausted ||
+                sending ||
+                composerAttachmentsBusy
+              "
               @click="sendMessage"
             >
               {{ t('assistant.send') }}
@@ -564,6 +570,8 @@ const activeSession = computed(() => sessions.value.find((s) => s.id === activeI
 const uploadingAttachmentCurrent = computed(
   () => uploadingAttachment.value && uploadingAttachmentSessionId.value === activeId.value
 )
+// 附件上传/删除的异步写未落定前不能发起 run，否则本轮可能看不到新附件或仍引用正在删除的附件
+const composerAttachmentsBusy = computed(() => uploadingAttachment.value || !!deletingAttachmentId.value)
 // 仅当流式运行属于当前查看的会话时，停止按钮/发送 loading 才归属于该会话
 const sendingCurrent = computed(() => sending.value && streamingSessionId.value === activeId.value)
 const archivingCurrent = computed(() => archiving.value && archivingSessionId.value === activeId.value)
@@ -1044,6 +1052,10 @@ async function sendMessage() {
   if (!content || !sessionId) return
   if (quotaExhausted.value) {
     ElMessage.warning(t('assistant.quotaExhausted'))
+    return
+  }
+  if (composerAttachmentsBusy.value) {
+    ElMessage.warning(t('assistant.attachmentBusy'))
     return
   }
   sending.value = true
