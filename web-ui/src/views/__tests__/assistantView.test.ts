@@ -2704,8 +2704,11 @@ describe('AssistantView', () => {
   })
 
   it('SSE 在 result/error 之前提前关闭时清理流式占位并重拉持久化消息', async () => {
-    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     let ended = false
+    vi.mocked(listAssistantSessions).mockReset()
+    vi.mocked(listAssistantSessions).mockImplementation(async () => ({
+      items: [makeSession({ title: ended ? '这次的问题' : '新会话' })]
+    }))
     vi.mocked(listAssistantMessages).mockReset()
     vi.mocked(listAssistantMessages).mockImplementation(async () => ({
       items: ended
@@ -2714,14 +2717,15 @@ describe('AssistantView', () => {
     }))
     vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
     vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
-    vi.mocked(getAssistantUsage).mockResolvedValue({
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage).mockImplementation(async () => ({
       date: '2026-12-01',
-      runs: 0,
+      runs: ended ? 1 : 0,
       input_tokens: 0,
       output_tokens: 0,
       tool_calls: 0,
       run_limit: 100
-    })
+    }))
     vi.mocked(startAssistantRunStream).mockImplementation(async (_id, _content, handlers) => {
       handlers.onDelta?.('半截回答')
       ended = true
@@ -2737,5 +2741,51 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('这次的问题')
     expect(listAssistantMessages).toHaveBeenCalledTimes(2)
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('这次的问题')
+    expect(wrapper.find('.assistant-session').text()).toContain('这次的问题')
+    expect(wrapper.text()).toContain('今日用量 1/100')
+    expect(getAssistantUsage).toHaveBeenCalledTimes(2)
+  })
+
+  it('流式请求网络异常时清理占位并重拉消息、刷新用量与标题', async () => {
+    let failed = false
+    vi.mocked(listAssistantSessions).mockReset()
+    vi.mocked(listAssistantSessions).mockImplementation(async () => ({
+      items: [makeSession({ title: failed ? '网络失败的问题' : '新会话' })]
+    }))
+    vi.mocked(listAssistantMessages).mockReset()
+    vi.mocked(listAssistantMessages).mockImplementation(async () => ({
+      items: failed
+        ? [makeMessage({ id: 'm_old', content: '旧消息' }), makeMessage({ id: 'm_new', content: '网络失败的问题' })]
+        : [makeMessage({ id: 'm_old', content: '旧消息' })]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage).mockImplementation(async () => ({
+      date: '2026-12-01',
+      runs: failed ? 1 : 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    }))
+    vi.mocked(startAssistantRunStream).mockImplementation(async (_id, _content, handlers) => {
+      handlers.onDelta?.('半截回答')
+      failed = true
+      throw new Error('network down')
+    })
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('网络失败的问题')
+    await wrapper.findAll('button').find((b) => b.text().includes('发送'))!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('半截回答')
+    expect(wrapper.text()).toContain('旧消息')
+    expect(wrapper.text()).toContain('网络失败的问题')
+    expect(listAssistantMessages).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.assistant-session').text()).toContain('网络失败的问题')
+    expect(wrapper.text()).toContain('今日用量 1/100')
+    expect(getAssistantUsage).toHaveBeenCalledTimes(2)
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('网络失败的问题')
   })
 })
