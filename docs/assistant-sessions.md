@@ -1090,8 +1090,16 @@
      `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 129. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `8408c50`（含 #593
      `list_my_todos` 日期规范化）上 `workflow_dispatch` run 50925063687
-     **success：Playwright 24 passed (1.9m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `758d211`（index-BYoxjXKL.js）。
+    **success：Playwright 24 passed (1.9m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `758d211`（index-BYoxjXKL.js）。
+130. **会话列表新查询开始即复位分页游标（#596，生产 `111484a`）**：`loadSessions` 开始新一轮查询
+     即 `hasMoreSessions.value=false`，成功按结果长度重算；已有满页列表遇到搜索/归档刷新失败时保留
+     旧行与行内错误/重试，但隐藏「加载更多会话」，避免用旧 `sessions.length` offset 搭新
+     `appliedSearch` 追加造成筛选错配；重试成功恢复。扩展会话刷新失败 vitest（初始 50 条满页 →
+     失败后旧行仍在/错误显示/加载更多隐藏 → 重试成功错误消失/满页/加载更多恢复）；全量
+     `npx vitest run` 89 文件 / 618 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+     静态产物重建 index-DxyDJDr6.js（112 文件），生产部署 `111484a` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-DxyDJDr6.js。
 
 ## 5. 回复链路
 
