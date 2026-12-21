@@ -1707,6 +1707,37 @@ describe('AssistantView', () => {
     expect(revokeAssistantShare).not.toHaveBeenCalledWith('sess_b', 'sh_a')
   })
 
+  it('分享列表加载失败显示错误态与重试按钮，重试成功后显示链接', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantShares).mockReset()
+    vi.mocked(listAssistantShares)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ items: [makeShare('sh_retry', 'sess_01')] })
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '分享')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载分享链接失败')
+    expect(wrapper.text()).not.toContain('暂无分享链接')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listAssistantShares).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(true)
+    expect(wrapper.text()).not.toContain('加载分享链接失败')
+  })
+
   it('分享弹窗：切换会话后旧会话创建链接的响应不再显示到当前弹窗', async () => {
     const sessionA = makeSession({ id: 'sess_a', title: '会话A' })
     const sessionB = makeSession({ id: 'sess_b', title: '会话B' })
