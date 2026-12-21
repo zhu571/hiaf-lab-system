@@ -1025,6 +1025,10 @@
      `npm run test:coverage` 通过；静态产物重建 index-BYoxjXKL.js（112 文件），生产部署 `b9e9e9a`
      后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用
      index-BYoxjXKL.js。
+119. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `762b92a`（含 #576 Markdown
+     noreferrer、#578 消息错误横幅移出滚动容器）上 `workflow_dispatch` run 50902233681
+     **success：Playwright 24 passed (1.7m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `b9e9e9a`（index-BYoxjXKL.js）。
 
 ## 5. 回复链路
 
