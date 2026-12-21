@@ -1027,8 +1027,16 @@
      index-BYoxjXKL.js。
 119. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `762b92a`（含 #576 Markdown
      noreferrer、#578 消息错误横幅移出滚动容器）上 `workflow_dispatch` run 50902233681
-     **success：Playwright 24 passed (1.7m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `b9e9e9a`（index-BYoxjXKL.js）。
+    **success：Playwright 24 passed (1.7m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `b9e9e9a`（index-BYoxjXKL.js）。
+120. **2026-12-22 定时 E2E 延迟触发诊断（仅诊断/文档）**：截至 05:33 CST，GitHub Actions
+     workflow `ci.yml` 的 2026-12-21 18:00 UTC（北京时间 12-22 02:00）schedule 仍无新 run；
+     诊断：`gh api repos/zhu571/hiaf-lab-system/actions/workflows/ci.yml` state=active，
+     仓库 public、archived=false、disabled=false、pushed_at 2026-12-21T21:32:22Z，queued runs 为空。
+     历史 schedule 实际 created_at 为 12-16 23:49 UTC / 12-17 21:52 / 12-18 21:41 / 12-19 20:57 /
+     12-20 21:12 UTC（约晚于 18:00 cron 3–6 小时，推断为 GitHub 调度延迟而非仓库配置）；最近 5 条
+     schedule 仍为旧提交 `c4f23f5`/`a02cf38`/`091b8d8` 的失败。生产/代码无变化，仍 `b9e9e9a`
+     （index-BYoxjXKL.js），继续等待实际触发后复核。
 
 ## 5. 回复链路
 
