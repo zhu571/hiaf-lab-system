@@ -896,6 +896,10 @@
      89 文件 / 613 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
      index-CgcYpLA8.js（112 文件），生产部署 `c06081f` 后 `/health` 200、`lab-server` healthy，
      首页引用 index-CgcYpLA8.js。
+102. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `8f221eb`（含 #542 并发配额锁、
+     #545 分享弹窗 focus 刷新、#547 管理员调用弹窗 focus 刷新、#549 管理员只读详情行内重试）上
+     `workflow_dispatch` run 50855162641 **success：Playwright 24 passed (1.6m)**；普通
+     push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c06081f`（index-CgcYpLA8.js）。
 
 ## 5. 回复链路
 
