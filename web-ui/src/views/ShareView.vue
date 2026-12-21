@@ -22,6 +22,7 @@
           <article v-for="(m, i) in data.messages" :key="i" :class="['share-message', m.role]">
             <span class="share-role">
               {{ m.role === 'user' ? t('assistant.role.user') : t('assistant.role.assistant') }}
+              <span class="share-time">· {{ formatDateTime(m.created_at) }}</span>
             </span>
             <MarkdownView v-if="m.role === 'assistant'" :source="m.content" />
             <p v-else class="share-text">{{ m.content }}</p>

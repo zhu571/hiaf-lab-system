@@ -833,7 +833,7 @@ py-agent 侧 `tools/assistant.py`：
   `creating`/`summarizing`/`exporting`/`renaming`/`archiving`/`restoring` 入口均有 busy guard 防重复请求。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
-  只读展示标题、摘要与对话，不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，
+ 只读展示标题、摘要与对话（每条消息角色旁显示 `formatDateTime(created_at)` 发送时间），不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，
   打开弹窗时先清空上一会话的列表；`createShare`/`revokeShare` 捕获发起时的 `sessionId`，
   等待期间切到其它会话后旧响应不再写入当前弹窗（不显示旧会话的链接 URL、不触发错误的列表刷新）。
   `creatingShareSessionId`/`creatingShareCurrent` 让创建按钮 loading 只属发起会话（其它会话禁用但
@@ -956,6 +956,7 @@ py-agent 侧 `tools/assistant.py`：
   非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点、
   待办页 HTTP 非安全上下文复制主题/订阅链接同样退回 execCommand（共享 clipboard helper）、
   消息角色行显示持久化发送时间（formatDateTime 与创建时间一致）、
+  公开分享页每条消息角色旁显示发送时间（formatDateTime 与 created_at 一致）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、

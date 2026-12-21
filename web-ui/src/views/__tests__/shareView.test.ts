@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ShareView from '@/views/ShareView.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { ApiError } from '@/api/client'
+import { formatDateTime } from '@/utils/datetime'
 
 vi.mock('@/api/assistant', () => ({
   getAssistantShare: vi.fn()
@@ -38,6 +39,7 @@ describe('ShareView 公开只读分享页', () => {
     expect(wrapper.text()).toContain('问题一')
     expect(wrapper.text()).toContain('回答一')
     expect(wrapper.text()).toContain('只读分享内容')
+    expect(wrapper.find('.share-time').text()).toContain(formatDateTime('2026-12-16T10:00:00+08:00'))
   })
 
   it('404 显示不可用空态', async () => {
