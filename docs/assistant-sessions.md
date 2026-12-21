@@ -1016,6 +1016,15 @@
      `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BcfCNCXO.js（112 文件），
      生产部署 `cabf879` 后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，
      首页引用 index-BcfCNCXO.js。
+118. **消息重载错误横幅移出滚动容器，长对话底部始终可见（#578，生产 `b9e9e9a`）**：消息区
+     `v-else` 改为 `<template v-else>`，将 `messagesLoadError` 的 `.assistant-inline-error
+     .assistant-messages-error` 放在 `.assistant-messages`（ref=`messagesBox`）滚动容器之前/之外，
+     避免长对话滚动在底部时错误与重试按钮滚到顶部不可见；新增底部间距，自动贴底逻辑与 ref 不变。
+     强化既有重载失败 vitest：断言 `.assistant-messages-error` 存在且 `.assistant-messages
+     .assistant-inline-error` 不存在；全量 `npx vitest run` 89 文件 / 618 用例、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 通过；静态产物重建 index-BYoxjXKL.js（112 文件），生产部署 `b9e9e9a`
+     后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用
+     index-BYoxjXKL.js。
 
 ## 5. 回复链路
 
