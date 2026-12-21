@@ -978,6 +978,14 @@
      400 不误报、#563 py-agent 流关闭/usage 结算、#566 消息重载失败行内提示）上
      `workflow_dispatch` run 50883225573 **success：Playwright 24 passed (1.8m)**；普通
      push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c8f00e8`（index-DlOchL-2.js）。
+113. **py-agent 工具令牌文件读取/请求构造失败返回工具错误（#569，生产 `79536fc`）**：
+     `_api_post` 将 `SERVICE_TOKEN_FILE` 读取、`urllib.request.Request` 构造移入 `try`，缺失/不可读
+     令牌文件等本地异常也返回 `assistant tool failed: <ExceptionType>` 而非抛出。`AssistantApiPostTest`
+     新增 1 用例（不存在的 token 文件 → `assistant tool failed: FileNotFoundError`）；本地
+     `py_compile` 通过、`python -m unittest tests.test_assistant -v` **Ran 23 tests OK**（原 22 + 1）；
+     无 Go/前端改动，静态仍 index-DlOchL-2.js（112 文件）；生产重建并重启 `py-agent-interpret` 容器后
+     `/health` 200、启动日志 Application startup complete、`lab-py-agent-interpret` 与 `lab-server`
+     均 healthy。
 
 ## 5. 回复链路
 
