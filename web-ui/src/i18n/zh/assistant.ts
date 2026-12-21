@@ -120,6 +120,7 @@ export default {
     adminSessionLoadFailed: '加载会话内容失败',
     untitled: '未命名会话',
     privateSession: '私有会话',
+    projectsLoadFailed: '加载项目列表失败',
     shared: '项目共享',
     loadFailed: '会话加载失败',
     messagesFailed: '消息加载失败',

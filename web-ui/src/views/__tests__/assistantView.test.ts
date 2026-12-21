@@ -67,6 +67,7 @@ import {
   getAdminAssistantSession,
   exportAssistantSession
 } from '@/api/assistant'
+import { listProjects } from '@/api/projects'
 import { formatDateTime } from '@/utils/datetime'
 
 function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
@@ -3642,6 +3643,34 @@ describe('AssistantView', () => {
     expect(wrapper.text()).toContain('今日用量 3/100')
     expect(wrapper.text()).toContain('Token 入 500 / 出 1200')
     expect(wrapper.text()).not.toContain('加载今日用量失败')
+  })
+
+  it('项目列表加载失败显示行内错误与重试，重试成功后清除错误', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listProjects).mockReset()
+    vi.mocked(listProjects)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce([{ id: 'p_retry', name: '重试后的项目', short_name: '重试后的项目' } as never])
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(wrapper.text()).toContain('加载项目列表失败')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    expect(retry).toBeTruthy()
+    await retry.trigger('click')
+    await flushPromises()
+    expect(listProjects).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).not.toContain('加载项目列表失败')
   })
 
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
