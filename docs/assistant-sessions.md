@@ -646,6 +646,13 @@
     侧栏 2 项首项新会话 active）；全量 `npx vitest run` 88 文件 / 584 用例、`npx vue-tsc --noEmit`、
     `npm run test:coverage` 通过；静态产物重建 index-BBUnqf1p.js（111 文件），生产部署 `9ce3ca3` 后
     `/health` 200、`lab-server` healthy，首页引用 index-BBUnqf1p.js。
+66. **助手时间显示统一 `formatDateTime` + 最新 main 完整 E2E 回归（#486，生产 `8a89f6e`）**：
+    `AssistantView` 删除手写 `formatDate`（`toLocaleString()`），会话最近时间、分享创建/过期时间、
+    管理员工具调用时间统一走 `utils/datetime.ts` 的 `formatDateTime`（跟随 i18n，YYYY-MM-DD HH:mm）。
+    全量 `npx vitest run` 88 文件 / 584 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-Gpvbm3AV.js（111 文件），生产部署 `8a89f6e` 后 `/health` 200、`lab-server`
+    healthy，首页引用 index-Gpvbm3AV.js。另在修复前 main `fa2c7e6` 上 `workflow_dispatch` 完整
+    Playwright E2E run 50748797659 **success：24 passed (1.8m)**，确认 #464–#484 改动无 E2E 回归。
 
 ## 5. 回复链路
 
