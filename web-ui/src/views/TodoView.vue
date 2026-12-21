@@ -134,12 +134,14 @@ import FormDialog from '@/components/base/FormDialog.vue'
 import { useAsyncData } from '@/composables/useAsyncData'
 import { showApiError } from '@/composables/useNotify'
 import { statusMetaFor } from '@/utils/statusMeta'
+import { todayInShanghai } from '@/utils/datetime'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const auth = useAuthStore()
 
-const filters = reactive({ date: todayStr(), scope: 'all', status: 'open' })
+// 后端 todos.created_for 按 Asia/Shanghai 记「今天」，筛选必须使用同一口径
+const filters = reactive({ date: todayInShanghai(), scope: 'all', status: 'open' })
 // 列表加载收敛 useAsyncData（重构 S4）：内建竞态 seq + 卸载丢弃；error 只写 ref 不 toast，三态走 StateBlock
 const { data: todos, loading, error: loadError, run: load } = useAsyncData<Todo[]>(() =>
   listTodos({ date: filters.date, scope: filters.scope as never, status: filters.status as never })
@@ -161,13 +163,6 @@ const provisioning = ref(false)
 const redeeming = ref(false)
 const redeemed = ref<{ username: string; password: string } | null>(null)
 const subscribeError = ref('')
-
-function todayStr() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
-}
 
 onMounted(() => {
   // 列表首跑由 useAsyncData immediate 承担，此处仅加载辅助数据

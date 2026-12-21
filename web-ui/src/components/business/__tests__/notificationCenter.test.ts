@@ -33,6 +33,7 @@ vi.mock('@/composables/useMobile', async () => {
 import { listTodos } from '@/api/todos'
 import { listAlerts } from '@/api/alerts'
 import { listAgentCandidates } from '@/api/agent'
+import { todayInShanghai } from '@/utils/datetime'
 
 function makeUser(role: string): UserInfo {
   return {
@@ -76,14 +77,6 @@ function makeAlert(id: string, title: string, level: AlertRecord['level'] = 'cri
     resolved_by: '',
     created_at: '2026-08-16T08:00:00+08:00'
   }
-}
-
-// 与组件内 todayStr 同口径（本地时区 YYYY-MM-DD）
-function todayStr() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
 }
 
 async function mountCenter(role: string) {
@@ -133,7 +126,7 @@ describe('NotificationCenter 数据口径与角标', () => {
     vi.mocked(listAgentCandidates).mockResolvedValue({ items: [], total: 4, page: 1, per_page: 1 })
     const wrapper = await mountCenter('admin')
 
-    expect(listTodos).toHaveBeenCalledWith({ date: todayStr(), scope: 'all', status: 'open' })
+    expect(listTodos).toHaveBeenCalledWith({ date: todayInShanghai(), scope: 'all', status: 'open' })
     expect(listAlerts).toHaveBeenCalledWith({ status: 'active', limit: 6 })
     expect(listAgentCandidates).toHaveBeenCalledWith({ status: 'pending_review', page: 1, per_page: 1 })
     await flushPromises()
