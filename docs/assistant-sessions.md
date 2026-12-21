@@ -850,7 +850,8 @@ py-agent 侧 `tools/assistant.py`：
   清空搜索并重新拉取完整活跃列表（active 仍为新会话），避免新 active 会话留在过滤视图里、被随后
   `refreshSessionsAfterRun` 按旧过滤查询排除掉。
   会话最近时间、分享链接创建/过期时间与管理员工具调用时间统一走 `utils/datetime.ts` 的
-  `formatDateTime`（YYYY-MM-DD HH:mm，locale 跟随 i18n），不再使用视图内手写 `toLocaleString()`。
+  `formatDateTime`（YYYY-MM-DD HH:mm，locale 跟随 i18n），不再使用视图内手写 `toLocaleString()`；
+  管理员只读会话弹窗内每条消息的角色行也显示 `formatDateTime(m.created_at)` 发送时间。
   搜索词只在回车/清空触发 `loadSessions` 时写入 `appliedSearch`；`loadMoreSessions` 与
   `refreshSessionsAfterRun` 沿用已应用的搜索词，避免键入但未提交的搜索词与当前列表 offset/过滤错配。
 - 新建时可选“私有/项目”。
@@ -1020,6 +1021,7 @@ py-agent 侧 `tools/assistant.py`：
   待办页 HTTP 非安全上下文复制主题/订阅链接同样退回 execCommand（共享 clipboard helper）、
   clipboard 工具单测（Clipboard API 直写 / execCommand 捕获文本与只读清理 / 返回 false 抛错仍清理）、
   消息角色行显示持久化发送时间（formatDateTime 与创建时间一致）、
+  管理员只读会话弹窗消息角色行显示 formatDateTime(created_at) 发送时间、
   公开分享页每条消息角色旁显示发送时间（formatDateTime 与 created_at 一致）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
