@@ -65,6 +65,7 @@ import {
   deleteAssistantAttachment,
   getAdminAssistantSession
 } from '@/api/assistant'
+import { formatDateTime } from '@/utils/datetime'
 
 function makeSession(overrides: Partial<AssistantSession> = {}): AssistantSession {
   return {
@@ -3172,5 +3173,26 @@ describe('AssistantView', () => {
     expect(execCommand).toHaveBeenCalledWith('copy')
     // 复制用的临时 textarea 已从 document.body 移除
     expect(document.querySelectorAll('body > textarea')).toHaveLength(0)
+  })
+
+  it('消息角色行显示持久化发送时间', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({
+      items: [makeMessage({ id: 'm_time', role: 'assistant', content: '带时间的回答', created_at: '2026-12-01T10:00:00+08:00' })]
+    })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    const expected = formatDateTime('2026-12-01T10:00:00+08:00')
+    expect(wrapper.find('.assistant-message-role').text()).toContain(expected)
+    expect(wrapper.find('.assistant-message-time').text()).toContain(expected)
   })
 })

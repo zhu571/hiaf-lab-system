@@ -192,7 +192,10 @@
             </el-button>
           </div>
           <div v-for="m in messages" :key="m.id" :class="['assistant-message', m.role]">
-            <div class="assistant-message-role">{{ messageAuthor(m) }}</div>
+            <div class="assistant-message-role">
+              {{ messageAuthor(m) }}
+              <span class="assistant-message-time">· {{ formatDateTime(m.created_at) }}</span>
+            </div>
             <div class="assistant-message-content">{{ messageText(m) }}</div>
             <el-button
               v-if="m.role === 'assistant' && m.id !== '__streaming__'"

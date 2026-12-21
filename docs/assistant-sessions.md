@@ -797,6 +797,8 @@ py-agent 侧 `tools/assistant.py`：
   `refreshSessionsAfterRun` 沿用已应用的搜索词，避免键入但未提交的搜索词与当前列表 offset/过滤错配。
 - 新建时可选“私有/项目”。
 - 消息区显示“我/其他成员/助手”。
+- 每条消息的角色行同时显示发送时间 `· YYYY-MM-DD HH:mm`（`formatDateTime`，locale 跟随 i18n）；
+  流式占位使用本地当前时间，最终由 result 合并后的持久化消息时间替换。
 - 长会话消息分页：首屏 `listAssistantMessages(id, {limit:100})`；`has_more` 时消息区顶部显示
   「加载更早消息」，以当前最早消息 id 为 `before` 取更早一页并去重拼到列表头部；切换会话或
   发送/result 到达后，旧的分页响应由 `messageRequestSeq` 判为过期并丢弃，`has_more` 随分页结果更新。
@@ -945,6 +947,7 @@ py-agent 侧 `tools/assistant.py`：
   输入搜索词但未回车时加载更多仍使用上次已应用的搜索条件（q 为空、offset 50 正常追加第 51 条）、
   非安全上下文无 navigator.clipboard 时复制回答退回 execCommand 并清理临时节点、
   待办页 HTTP 非安全上下文复制主题/订阅链接同样退回 execCommand（共享 clipboard helper）、
+  消息角色行显示持久化发送时间（formatDateTime 与创建时间一致）、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
