@@ -3673,6 +3673,32 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('加载项目列表失败')
   })
 
+  it('窗口重新获得焦点时若分享弹窗打开则刷新分享列表（更新过期状态）', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAssistantShares).mockReset()
+    vi.mocked(listAssistantShares).mockResolvedValue({ items: [makeShare('sh_focus', 'sess_01')] })
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '分享')!.trigger('click')
+    await flushPromises()
+    const callsBefore = vi.mocked(listAssistantShares).mock.calls.length
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const calls = vi.mocked(listAssistantShares).mock.calls
+    expect(calls.length).toBeGreaterThan(callsBefore)
+    expect(calls[calls.length - 1]).toEqual(['sess_01'])
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)
