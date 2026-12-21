@@ -808,6 +808,13 @@
     → 侧栏渲染该会话且错误文案消失，请求 2 次）；全量 `npx vitest run` 89 文件 / 603 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-yVFezz9W.js（112 文件），
     生产部署 `6fe7e57` 后 `/health` 200、`lab-server` healthy，首页引用 index-yVFezz9W.js。
+90. **分享列表加载失败显示错误态与重试（#529，生产 `c41fcee`）**：新增 `sharesLoadError`；分享
+    弹窗 `loadShares` 失败时显示「加载分享链接失败」`el-empty` + 「重试」按钮（重新 `loadShares()`），
+    不再显示「暂无分享链接」；有旧列表时刷新失败保留旧表格 + toast；重试成功清错误渲染表格与撤销按钮。
+    新增 1 个 vitest（首次 reject → 显示加载分享链接失败且不含暂无分享链接 → 点击重试返回 sh_retry
+    → 出现「撤销」按钮、错误文案消失，请求 2 次）；全量 `npx vitest run` 89 文件 / 604 用例、
+    `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-BvTp9Aee.js（112 文件），
+    生产部署 `c41fcee` 后 `/health` 200、`lab-server` healthy，首页引用 index-BvTp9Aee.js。
 
 ## 5. 回复链路
 
