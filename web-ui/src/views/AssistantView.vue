@@ -713,7 +713,15 @@ async function loadSessions() {
     const items = res.items ?? []
     sessions.value = items
     hasMoreSessions.value = items.length === sessionPageSize
-    if (!activeId.value && sessions.value.length) activeId.value = sessions.value[0].id
+    const searching = search.value.trim() !== ''
+    const activeVisible = items.some((s) => s.id === activeId.value)
+    // 搜索命中后来不及手动点击时，主区不应停留在「请选择会话」：当前会话不在结果中则选中首个命中
+    if (items.length && (!activeId.value || (searching && !activeVisible))) {
+      activeId.value = items[0].id
+      messages.value = []
+      toolCalls.value = []
+      attachments.value = []
+    }
   } catch (err) {
     if (seq !== sessionListSeq) return
     showApiError(err, t('assistant.loadFailed'))
