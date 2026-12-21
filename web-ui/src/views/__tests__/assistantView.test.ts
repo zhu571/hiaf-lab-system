@@ -2849,4 +2849,49 @@ describe('AssistantView', () => {
     await flushPromises()
     expect(startAssistantRunStream).toHaveBeenCalledTimes(1)
   })
+
+  it('搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息', async () => {
+    const initial = makeSession({ id: 'sess_initial', title: '初始会话' })
+    const hit = makeSession({ id: 'sess_hit', title: '命中会话' })
+    vi.mocked(listAssistantSessions).mockImplementation(async (params = {}) => ({
+      items: params.q === '命中' ? [hit] : [initial, hit]
+    }))
+    vi.mocked(listAssistantMessages).mockImplementation(async (id) => ({
+      items: [makeMessage({ id: `m_${id}`, session_id: id, content: `${id} 的消息` })]
+    }))
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const wrapper = await mountView()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('初始会话')
+    expect(wrapper.text()).toContain('sess_initial 的消息')
+
+    const input = wrapper.find('.assistant-search input')
+    await input.setValue('命中')
+    await input.trigger('keyup.enter')
+    await flushPromises()
+    expect(listAssistantSessions).toHaveBeenLastCalledWith({
+      status: 'active',
+      q: '命中',
+      limit: 50,
+      offset: 0
+    })
+    expect(wrapper.find('.assistant-main-head').text()).toContain('命中会话')
+    expect(wrapper.text()).toContain('sess_hit 的消息')
+    expect(listAssistantMessages).toHaveBeenLastCalledWith('sess_hit', { limit: 100 })
+    expect(wrapper.find('.assistant-placeholder').exists()).toBe(false)
+
+    await input.setValue('')
+    await input.trigger('keyup.enter')
+    await flushPromises()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('命中会话')
+    expect(wrapper.text()).toContain('sess_hit 的消息')
+  })
 })
