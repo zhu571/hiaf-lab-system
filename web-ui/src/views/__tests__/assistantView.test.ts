@@ -3727,6 +3727,56 @@ describe('AssistantView', () => {
     ).toBe(true)
   })
 
+  it('管理员只读查看会话详情加载失败时保留弹窗显示错误与重试，重试成功后渲染详情', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listAdminAssistantToolCalls).mockReset()
+    vi.mocked(listAdminAssistantToolCalls).mockResolvedValue({
+      items: [makeAdminCall('tc_admin_retry', 'search_my_sessions', 'sess_admin_retry')]
+    })
+    vi.mocked(getAdminAssistantSession).mockReset()
+    vi.mocked(getAdminAssistantSession)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({
+        session: makeSession({ id: 'sess_admin_retry', title: '管理员重试会话', user_id: 'user_other' }),
+        messages: [
+          makeMessage({
+            id: 'msg_admin_retry',
+            session_id: 'sess_admin_retry',
+            content: '重试后看到的管理员内容'
+          })
+        ],
+        attachments: []
+      })
+    const wrapper = await mountView('admin')
+    await wrapper.findAll('button').find((b) => b.text().includes('跨用户工具调用'))!.trigger('click')
+    await flushPromises()
+    await wrapper.find('.el-table__expand-icon').trigger('click')
+    await flushPromises()
+    const viewBtn = wrapper.findAll('button').find((b) => b.text().includes('查看会话内容'))!
+    await viewBtn.trigger('click')
+    await flushPromises()
+    expect(getAdminAssistantSession).toHaveBeenCalledWith('sess_admin_retry')
+    expect(wrapper.text()).toContain('加载会话内容失败')
+    expect(wrapper.text()).not.toContain('重试后看到的管理员内容')
+    const retry = wrapper.findAll('button').find((b) => b.text().trim() === '重试')!
+    await retry.trigger('click')
+    await flushPromises()
+    expect(getAdminAssistantSession).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('重试后看到的管理员内容')
+    expect(wrapper.text()).not.toContain('加载会话内容失败')
+  })
+
   it('会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话', async () => {
     vi.mocked(listAssistantSessions).mockReset()
     vi.mocked(listAssistantSessions)
