@@ -620,6 +620,14 @@
     以 `('sess_hit',{limit:100})` 加载、无占位 → 清空搜索仍保持命中）；全量 `npx vitest run` 88 文件 /
     581 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-D-At2V6G.js
     （111 文件），生产部署 `989d81e` 后 `/health` 200、`lab-server` healthy，首页引用 index-D-At2V6G.js。
+63. **工作台横幅日期按 Asia/Shanghai 业务日（#480，生产 `1e55efa`）**：`bannerDate` 原用
+    `formatFullDate(new Date())` 取浏览器本地日期；改为
+    `formatFullDate(new Date(`${todayInShanghai()}T12:00:00+08:00`))`，与待办/日报同口径（问候语
+    时段仍按个人本地时间）。`dashboardView.test.ts` 新增 fake time `2026-12-20T18:00:00Z`（上海
+    次日 02:00）断言 `.banner-date` 含 `2026年12月21日`、不含 `2026年12月20日`；全量 `npx vitest run`
+    88 文件 / 582 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+    index-CxpTD6eK.js（111 文件），生产部署 `1e55efa` 后 `/health` 200、`lab-server` healthy，
+    首页引用 index-CxpTD6eK.js。
 
 ## 5. 回复链路
 
