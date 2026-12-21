@@ -1053,8 +1053,13 @@
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BYoxjXKL.js。
 123. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `73e7c72`（含 #582 Go SSE
      usage 契约测试、#584 run model/prompt 元数据落库修复）上 `workflow_dispatch` run 50911383089
-     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `9f2f9b2`（index-BYoxjXKL.js）。
+    **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `9f2f9b2`（index-BYoxjXKL.js）。
+124. **最新 main assistant Go 包 race detector 回归（仅验证/文档）**：在 main `3d3fade`（含
+     #571/#573 错误前 usage 与 failed run token 回填、#582 SSE 契约测试、#584 run 元数据落库）的
+     临时 worktree 上以生产同款 PostgreSQL 运行 `go test -race ./assistant -count=1`：**ok
+     github.com/zhu571/hiaf-lab-system/go-server/assistant 31.026s**，无数据竞争；无代码/静态
+     改动，生产仍 `9f2f9b2`（index-BYoxjXKL.js）。
 
 ## 5. 回复链路
 
