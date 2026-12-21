@@ -613,6 +613,13 @@
     ./assistant` 通过；PR CI 全部 success（含 go-test/frontend-test/python-check/windows/migration）。
     无前端/静态产物改动（仍 index-Bj83MZYw.js / 111 文件）；生产部署 `efd762b` 后 `/health` 200、
     `lab-server` healthy；`/api/v1/assistant/usage` 200 返回 `{"date":"2026-12-21","runs":0,...,"run_limit":300}`。
+62. **搜索命中自动打开首个结果（#478，生产 `989d81e`）**：`loadSessions` 返回后若搜索词非空且当前
+    `activeId` 不在命中列表，自动选中 `items[0]` 并清空旧消息/工具/附件，由随后的 `loadMessages()`
+    加载命中会话；清空搜索后仍保持该会话；搜索词为空仅切换显示已归档时不强制跳转。新增 1 个 vitest
+    （初始 initial → 搜索「命中」只返回 hit → 主区标题/消息变「命中会话」、`listAssistantMessages`
+    以 `('sess_hit',{limit:100})` 加载、无占位 → 清空搜索仍保持命中）；全量 `npx vitest run` 88 文件 /
+    581 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-D-At2V6G.js
+    （111 文件），生产部署 `989d81e` 后 `/health` 200、`lab-server` healthy，首页引用 index-D-At2V6G.js。
 
 ## 5. 回复链路
 
