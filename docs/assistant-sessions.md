@@ -1078,8 +1078,16 @@
      `/health` 200、`lab-server` 与 `lab-py-agent-interpret` healthy，静态仍 index-BYoxjXKL.js。
 127. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `f866ac7`（含 #588 py-agent
      close 异常隔离、#590 迁移 057 元数据回填）上 `workflow_dispatch` run 50920629238
-     **success：Playwright 24 passed (1.6m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `62723c9`（index-BYoxjXKL.js）。
+    **success：Playwright 24 passed (1.6m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `62723c9`（index-BYoxjXKL.js）。
+128. **list_my_todos 可选日期规范化（#593，生产 `758d211`）**：`date=None`/纯空白 → 空串（Go 按
+     今日查询），带首尾空白先 `strip()` 再截前 10 位，避免模型传 JSON null 被序列化成 `"None"` 或
+     空白日期前 10 位含空格导致 Go 400。`AssistantApiPostTest` 新增 1 用例（patch `_api_post`
+     捕获 `my-todos` 载荷：date=None → `""`、`" 2026-12-01 "` → `"2026-12-01"`、run_id=run1）；
+     本地 `py_compile` 通过、`python -m unittest tests.test_assistant -v` **Ran 27 tests OK**
+     （原 26 + 1）；无 Go/前端改动，静态仍 index-BYoxjXKL.js（112 文件）；生产重建并重启
+     `py-agent-interpret` 后 `/health` 200、启动日志 Application startup complete、
+     `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 
 ## 5. 回复链路
 
