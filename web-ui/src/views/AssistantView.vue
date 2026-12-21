@@ -477,6 +477,7 @@ import { listProjects, type Project } from '@/api/projects'
 import { showApiError } from '@/composables/useNotify'
 import { useAuthStore } from '@/stores/auth'
 import { consumeAssistantQuote, type AssistantQuote } from '@/utils/assistantQuote'
+import { copyTextToClipboard } from '@/utils/clipboard'
 import { formatDateTime } from '@/utils/datetime'
 
 const { t } = useI18n()
@@ -1296,29 +1297,6 @@ async function copyShareUrl() {
   } catch {
     showApiError(new Error('copy failed'), t('assistant.shareCopyFailed'))
   }
-}
-
-// Clipboard API 仅在安全上下文（HTTPS/localhost）可用；内网 HTTP 访问时退回 execCommand('copy')
-async function copyTextToClipboard(text: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text)
-    return
-  }
-  const helper = document.createElement('textarea')
-  helper.value = text
-  helper.setAttribute('readonly', '')
-  helper.style.position = 'fixed'
-  helper.style.top = '0'
-  helper.style.left = '-9999px'
-  document.body.appendChild(helper)
-  helper.select()
-  let copied = false
-  try {
-    copied = typeof document.execCommand === 'function' && document.execCommand('copy')
-  } finally {
-    helper.remove()
-  }
-  if (!copied) throw new Error('clipboard unavailable')
 }
 
 async function copyMessage(m: AssistantMessage) {

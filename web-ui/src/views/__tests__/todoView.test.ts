@@ -116,4 +116,18 @@ describe('TodoView 列表', () => {
     expect(otherActions).not.toContain('编辑')
     expect(otherActions).not.toContain('删除')
   })
+
+  it('内网 HTTP 无 Clipboard API 时复制主题/链接退回 execCommand', async () => {
+    vi.mocked(listTodos).mockResolvedValue([])
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    const execCommand = vi.fn().mockReturnValue(true)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    const wrapper = await mountView('member')
+    const copyBtn = wrapper.findAll('button').find((b) => b.text().trim() === '复制')
+    expect(copyBtn).toBeTruthy()
+    await copyBtn!.trigger('click')
+    await flushPromises()
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(document.querySelectorAll('body > textarea')).toHaveLength(0)
+  })
 })
