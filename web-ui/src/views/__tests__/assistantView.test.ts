@@ -2788,4 +2788,65 @@ describe('AssistantView', () => {
     expect(getAssistantUsage).toHaveBeenCalledTimes(2)
     expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('网络失败的问题')
   })
+
+  it('附件上传期间禁止发送：按钮 disabled 且 Ctrl+Enter 不启动 run；上传完成后恢复', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    const createdAttachment = {
+      id: 'att_01',
+      session_id: 'sess_01',
+      user_id: 'user_01',
+      filename: 'ref.txt',
+      content_type: 'text/plain',
+      size_bytes: 1,
+      created_at: '2026-12-21T10:00:00+08:00'
+    }
+    let uploaded = false
+    vi.mocked(listAssistantAttachments).mockReset()
+    vi.mocked(listAssistantAttachments).mockImplementation(async () => ({
+      items: uploaded ? [createdAttachment] : []
+    }))
+    let resolveCreate!: (value: typeof createdAttachment) => void
+    vi.mocked(createAssistantAttachment).mockReset()
+    vi.mocked(createAssistantAttachment).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        })
+    )
+    vi.mocked(startAssistantRunStream).mockImplementation(() => new Promise<void>(() => {}))
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('请结合附件回答')
+    const file = new File(['a'], 'ref.txt', { type: 'text/plain' })
+    Object.defineProperty(file, 'text', { value: () => Promise.resolve('a') })
+    const input = wrapper.find('input.assistant-attachment-input')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+
+    const sendBtn = wrapper.findAll('button').find((b) => b.text().trim() === '发送')!
+    expect(sendBtn.attributes('disabled')).toBeDefined()
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(startAssistantRunStream).not.toHaveBeenCalled()
+
+    uploaded = true
+    resolveCreate(createdAttachment)
+    await flushPromises()
+    const sendBtnAfter = wrapper.findAll('button').find((b) => b.text().trim() === '发送')!
+    expect(sendBtnAfter.attributes('disabled')).toBeUndefined()
+    await sendBtnAfter.trigger('click')
+    await flushPromises()
+    expect(startAssistantRunStream).toHaveBeenCalledTimes(1)
+  })
 })

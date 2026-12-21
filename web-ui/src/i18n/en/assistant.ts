@@ -21,6 +21,7 @@ export default {
     attachmentUploadFailed: 'Failed to upload attachment',
     attachmentDeleteFailed: 'Failed to delete attachment',
     attachmentLimit: 'Attachment limit reached (5); extra files were not uploaded',
+    attachmentBusy: 'Wait for the attachment upload or deletion to finish before sending',
     share: 'Share',
     shareTitle: 'Share read-only link',
     shareCreate: 'Create link',
