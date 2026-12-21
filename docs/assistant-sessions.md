@@ -1058,8 +1058,16 @@
 124. **最新 main assistant Go 包 race detector 回归（仅验证/文档）**：在 main `3d3fade`（含
      #571/#573 错误前 usage 与 failed run token 回填、#582 SSE 契约测试、#584 run 元数据落库）的
      临时 worktree 上以生产同款 PostgreSQL 运行 `go test -race ./assistant -count=1`：**ok
-     github.com/zhu571/hiaf-lab-system/go-server/assistant 31.026s**，无数据竞争；无代码/静态
-     改动，生产仍 `9f2f9b2`（index-BYoxjXKL.js）。
+    github.com/zhu571/hiaf-lab-system/go-server/assistant 31.026s**，无数据竞争；无代码/静态
+    改动，生产仍 `9f2f9b2`（index-BYoxjXKL.js）。
+125. **py-agent 上游 close 失败不影响正常回答/原异常，usage 仍结算（#588，生产 `34bcfb9`）**：
+     `reply_stream` 的 `finally` 改为嵌套 `try/except/finally`：`stream.close()` 抛错被吞掉，
+     `finally` 仍执行 `acc.close()` 与 `usage` 回填，不把正常流变成失败、不覆盖原始上游异常。
+     `AssistantStreamCloseTest` 新增 2 用例（`BrokenCloseStream`：正常产出 "ok" 不抛且 usage 归零；
+     上游 `ValueError("upstream dropped")` 保持原异常）；本地 `py_compile` 通过、
+     `python -m unittest tests.test_assistant -v` **Ran 26 tests OK**（原 24 + 2）；无 Go/前端改动，
+     静态仍 index-BYoxjXKL.js（112 文件）；生产重建并重启 `py-agent-interpret` 后 `/health` 200、
+     启动日志 Application startup complete、`lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 
 ## 5. 回复链路
 
