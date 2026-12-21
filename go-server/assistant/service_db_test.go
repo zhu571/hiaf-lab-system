@@ -715,6 +715,18 @@ func TestDBConcurrentStartRunRespectsQuota(t *testing.T) {
 	}
 }
 
+func TestCheckDailyQuotaFailsClosedOnUsageLookupError(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db))
+	err := svc.checkDailyQuota(context.Background(), "not-a-uuid")
+	if err == nil {
+		t.Fatal("checkDailyQuota err = nil, want usage lookup error")
+	}
+	if errors.Is(err, ErrQuota) {
+		t.Fatalf("checkDailyQuota err = ErrQuota, want underlying lookup error: %v", err)
+	}
+}
+
 func TestDBToolCallUsageCounter(t *testing.T) {
 	db := openAssistantTestDB(t)
 	repo := NewRepository(db)

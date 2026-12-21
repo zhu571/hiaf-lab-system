@@ -891,8 +891,8 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	if err := func() error {
 		s.quotaMu.Lock()
 		defer s.quotaMu.Unlock()
-		if usage, err := s.repo.TodayUsage(ctx, userID); err == nil && usage.Runs >= s.runLimitFor(userRoleFromContext(ctx)) {
-			return ErrQuota
+		if err := s.checkDailyQuota(ctx, userID); err != nil {
+			return err
 		}
 		var err error
 		userMsg, err = s.AddMessage(ctx, userID, sessionID, content)
@@ -994,6 +994,19 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 		}()
 	}
 	return &RunResult{Run: *run, Messages: []Message{*userMsg, *assistantMsg}}, nil
+}
+
+// checkDailyQuota 检查用户今日 run 用量；用量查询失败时 fail-closed 返回错误，
+// 不再忽略错误继续创建 run（查询与计数 +1 由 startRun 的 quotaMu 串行化）。
+func (s *Service) checkDailyQuota(ctx context.Context, userID string) error {
+	usage, err := s.repo.TodayUsage(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if usage.Runs >= s.runLimitFor(userRoleFromContext(ctx)) {
+		return ErrQuota
+	}
+	return nil
 }
 
 // finishCancelledRun 记录用户取消：run 置 cancelled，保留已生成的部分文本（若有），
