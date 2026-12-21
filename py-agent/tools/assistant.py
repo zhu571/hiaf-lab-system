@@ -197,16 +197,16 @@ class AssistantReplier:
     @staticmethod
     def _api_post(path, payload):
         base = os.getenv("GO_API_BASE", "http://server:8000").rstrip("/")
-        token = ""
-        token_file = os.getenv("SERVICE_TOKEN_FILE", "")
-        if token_file:
-            token = Path(token_file).read_text().strip()
-        req = urllib.request.Request(
-            base + path,
-            data=json.dumps(payload, ensure_ascii=False).encode(),
-            headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
-        )
         try:
+            token = ""
+            token_file = os.getenv("SERVICE_TOKEN_FILE", "")
+            if token_file:
+                token = Path(token_file).read_text().strip()
+            req = urllib.request.Request(
+                base + path,
+                data=json.dumps(payload, ensure_ascii=False).encode(),
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+            )
             with urllib.request.urlopen(req, timeout=15) as resp:
                 return resp.read().decode("utf-8")[:4000]
         except urllib.error.HTTPError as exc:
