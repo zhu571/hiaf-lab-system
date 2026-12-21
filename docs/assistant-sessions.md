@@ -697,6 +697,13 @@
     `document.querySelectorAll('body > textarea')` 为空）；全量 `npx vitest run` 88 文件 / 590 用例、
     `npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建 index-DIMzUqgw.js（111 文件），
     生产部署 `c60a51a` 后 `/health` 200、`lab-server` healthy，首页引用 index-DIMzUqgw.js。
+73. **剪贴板降级抽成共享工具并覆盖待办页（#499，生产 `a736325`）**：新增 `utils/clipboard.ts`
+    导出 `copyTextToClipboard`；`AssistantView` 改用共享 helper，`TodoView.copyText`（复制通知主题/
+    订阅链接/兑换密码）也改用它，修复内网 HTTP 待办页复制失败。`todoView.test.ts` 新增 1 个用例
+    （clipboard=undefined + execCommand mock → 复制按钮调用 execCommand('copy')、临时节点清理）；
+    全量 `npx vitest run` 88 文件 / 591 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+    静态产物重建 index-DICFduln.js（**112 文件**，新增共享 clipboard chunk），生产部署 `a736325` 后
+    `/health` 200、`lab-server` healthy，首页引用 index-DICFduln.js。
 
 ## 5. 回复链路
 
