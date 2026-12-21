@@ -258,12 +258,13 @@
             </el-button>
             <el-button
               type="primary"
-              :loading="sendingCurrent"
+              :loading="sendingCurrent || quotaRevalidating"
               :disabled="
                 activeSession.status === 'archived' ||
                 !draft.trim() ||
                 quotaExhausted ||
                 sending ||
+                quotaRevalidating ||
                 composerAttachmentsBusy
               "
               @click="sendMessage"
@@ -437,7 +438,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -585,6 +586,7 @@ const quotaExhausted = computed(() => {
   const limit = usage.value?.run_limit ?? 0
   return limit > 0 && (usage.value?.runs ?? 0) >= limit
 })
+const quotaRevalidating = ref(false)
 
 function roleLabel(role: string) {
   if (role === 'assistant') return t('assistant.role.assistant')
@@ -1059,13 +1061,22 @@ async function createSession() {
 }
 
 async function sendMessage() {
-  if (sending.value) return
+  if (sending.value || quotaRevalidating.value) return
   const content = draft.value.trim()
   const sessionId = activeId.value
   if (!content || !sessionId) return
   if (quotaExhausted.value) {
-    ElMessage.warning(t('assistant.quotaExhausted'))
-    return
+    // 页面可能跨过上海零点仍保留昨天的 usage：先重拉一次今日用量，确实用尽才拦截
+    quotaRevalidating.value = true
+    try {
+      await loadUsage()
+    } finally {
+      quotaRevalidating.value = false
+    }
+    if (quotaExhausted.value) {
+      ElMessage.warning(t('assistant.quotaExhausted'))
+      return
+    }
   }
   if (composerAttachmentsBusy.value) {
     ElMessage.warning(t('assistant.attachmentBusy'))
@@ -1434,7 +1445,25 @@ async function restoreActive() {
 }
 
 onMounted(() => {
+  window.addEventListener('focus', handleAssistantFocus)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   void init()
+})
+
+function handleAssistantFocus() {
+  if (document.visibilityState === 'hidden') return
+  // 跨日返回页面时恢复今日用量/管理员统计（配额按钮由此解除禁用）
+  void loadUsage()
+  void loadStats()
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') handleAssistantFocus()
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', handleAssistantFocus)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 
 // init：先加载会话，再消费从日志/Issue 页带来的引用草稿；有引用时自动新建会话并预填输入框。

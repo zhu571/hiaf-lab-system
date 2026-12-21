@@ -3012,4 +3012,63 @@ describe('AssistantView', () => {
     expect(items[0].classes()).toContain('active')
     expect(items[0].text()).toContain('新会话')
   })
+
+  it('配额用尽但服务端已跨日重置时，Ctrl+Enter 先重拉用量再发送', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    const baseUsage = {
+      date: '2026-12-21',
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    }
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage)
+      .mockResolvedValueOnce({ ...baseUsage, date: '2026-12-20', runs: 100 })
+      .mockResolvedValue({ ...baseUsage, date: '2026-12-21', runs: 0 })
+    vi.mocked(startAssistantRunStream).mockImplementation(() => new Promise<void>(() => {}))
+    const wrapper = await mountView()
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('新的一天还能问吗')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('发送'))!.attributes('disabled')).toBeDefined()
+
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(getAssistantUsage).toHaveBeenCalledTimes(2)
+    expect(startAssistantRunStream).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('今日用量 0/100')
+  })
+
+  it('窗口重新获得焦点时刷新用量，跨日解除发送按钮禁用', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    const baseUsage = {
+      date: '2026-12-21',
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    }
+    vi.mocked(getAssistantUsage).mockReset()
+    vi.mocked(getAssistantUsage)
+      .mockResolvedValueOnce({ ...baseUsage, date: '2026-12-20', runs: 100 })
+      .mockResolvedValue({ ...baseUsage, date: '2026-12-21', runs: 0 })
+    const wrapper = await mountView()
+    await wrapper.find('textarea').setValue('新的一天还能问吗')
+    const sendBtn = () => wrapper.findAll('button').find((b) => b.text().includes('发送'))!
+    expect(sendBtn().attributes('disabled')).toBeDefined()
+
+    // 同一测试进程里先前挂载的 wrapper 未卸载，focus 也会触发它们注册的监听；这里只验证本次刷新生效
+    vi.mocked(getAssistantUsage).mockClear()
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(getAssistantUsage).toHaveBeenCalled()
+    expect(wrapper.text()).toContain('今日用量 0/100')
+    expect(sendBtn().attributes('disabled')).toBeUndefined()
+  })
 })

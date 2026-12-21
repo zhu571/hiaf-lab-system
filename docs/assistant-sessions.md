@@ -723,7 +723,10 @@ py-agent 侧 `tools/assistant.py`：
 - 超限返回 `429 quota_exceeded`。
 - `GET /usage` 返回 `runs/input_tokens/output_tokens/run_limit`，前端显示“今日用量”与 Token 入/出。
 - 前端配额用尽提示：`usage.runs >= usage.run_limit` 时发送按钮禁用并显示 `quotaExhausted` 提示，
-  Ctrl+Enter 也被前端拦截（服务端 429 quota_exceeded 仍兜底）；配额按角色区分。
+  Ctrl+Enter 在拦截前会先 `await loadUsage()` 重拉今日用量（`quotaRevalidating` 防并发），若服务端
+  已跨日重置则继续发送，仍用尽才提示拦截（服务端 429 quota_exceeded 仍兜底）；配额按角色区分。
+  页面在 `window focus` / `visibilitychange → visible` 时也会刷新 usage 与统计，跨日回到页面即
+  解除过期 quota 的发送按钮禁用。
 
 ## 7. 前端
 
@@ -876,6 +879,8 @@ py-agent 侧 `tools/assistant.py`：
   搜索命中且当前会话不在结果中时自动选中首个命中并加载其消息、清空搜索保留所选命中、
   显示已归档时新建会话自动切回活跃列表、新会话保持选中且不显示占位、
   搜索过滤下新建会话清空搜索并拉回包含新会话的完整活跃列表、
+  配额用尽但服务端已跨日重置时 Ctrl+Enter 重拉用量后恢复发送、
+  窗口重新获得焦点时刷新用量并跨日解除发送按钮禁用、
   `assistantQuote` 工具测试、ShareView 公开分享页（渲染/404/网络错误重试）、
   LogDetailView「问 AI」用例；
 - E2E（`web-ui/e2e/assistant-admin.spec.ts`、`assistant-quote.spec.ts`、`assistant-share.spec.ts`、
