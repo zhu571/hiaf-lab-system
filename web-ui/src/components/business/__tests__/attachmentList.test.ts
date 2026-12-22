@@ -86,6 +86,43 @@ describe('AttachmentList', () => {
     expect(getAttachmentContent).toHaveBeenCalledWith('att_01')
     expect(downloadBlob).toHaveBeenCalledWith(blob, '真空数据.txt')
   })
+
+  it('缩略图请求在途时卸载组件，不再创建 object URL（避免卸载后泄漏）', async () => {
+    vi.mocked(listAttachments).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'att_img',
+          original_name: '真空照片.png',
+          sha256: 'x',
+          description: '',
+          mime_type: 'image/png',
+          file_size: 2048,
+          created_at: '2026-08-14T09:00:00+08:00',
+          updated_at: '2026-08-14T09:00:00+08:00'
+        }
+      ],
+      total: 1,
+      page: 1
+    })
+    let resolveBlob!: (blob: Blob) => void
+    const pendingBlob = new Promise<Blob>((resolve) => {
+      resolveBlob = resolve
+    })
+    vi.mocked(getAttachmentContent).mockReset().mockReturnValueOnce(pendingBlob)
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:late-thumb')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const wrapper = mount(AttachmentList, {
+      props: { entityType: 'daily_report', entityId: 'report_01' },
+      global: { plugins: [createTestI18n()], stubs: { teleport: true } }
+    })
+    await flushPromises()
+    expect(getAttachmentContent).toHaveBeenCalledWith('att_img')
+    wrapper.unmount()
+    resolveBlob(new Blob(['image-bytes'], { type: 'image/png' }))
+    await flushPromises()
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+  })
 })
 
 afterEach(() => {
