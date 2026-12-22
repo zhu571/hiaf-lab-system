@@ -1629,8 +1629,15 @@ onMounted(() => {
   void init()
 })
 
+let lastAssistantFocusAt = 0
+const ASSISTANT_FOCUS_DEDUPE_MS = 500
+
 function handleAssistantFocus() {
   if (document.visibilityState === 'hidden') return
+  // 浏览器切回标签页常同时/紧邻触发 window focus 与 visibilitychange，短时间只刷新一次。
+  const now = Date.now()
+  if (now - lastAssistantFocusAt < ASSISTANT_FOCUS_DEDUPE_MS) return
+  lastAssistantFocusAt = now
   // 跨日返回页面时恢复今日用量/管理员统计（配额按钮由此解除禁用）
   void loadUsage()
   void loadStats()
