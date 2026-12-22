@@ -1743,6 +1743,15 @@
      0；静态产物重建 index-CTA1jzzS.js（113 文件），生产部署 `65a7f624` 后首页 index-CTA1jzzS.js +
      no-cache、上一版 index-DUGlDJ0D.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
      asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+221. **待办创建/编辑防重复提交（#749，生产 `b32b6d67`）**：`TodoView.vue` `onCreate` 入口
+     `if (saving.value) return`；`onEditSave` 入口 `if (!editingTodo || saving.value) return`，
+     避免 FormDialog 连续 submit 并发创建重复待办或重复 PATCH。`todoView.test.ts` 新增第 5 用例
+     （打开添加待办 FormDialog 填「校准真空计」、deferred createTodo、连续两次 emit submit 仅
+     调用 1 次且 payload 正确，resolve 正常收尾）；全量 `npx vitest run` **94 文件 / 664 用例**、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建 index-D9YWyf4-.js
+     （113 文件），生产部署 `b32b6d67` 后首页 index-D9YWyf4-.js + no-cache、上一版 index-CTA1jzzS.js
+     与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
+     no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
