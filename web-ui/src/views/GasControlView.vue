@@ -27,7 +27,7 @@
           <p>{{ t('gasControl.chartHint') }}</p>
         </div>
       </div>
-      <div v-if="error" class="state-panel"><el-result icon="error" :title="t('gasControl.loadFailed')" :sub-title="error" /></div>
+      <div v-if="error" role="alert" class="state-panel"><el-result icon="error" :title="t('gasControl.loadFailed')" :sub-title="error" /></div>
       <canvas v-else ref="chartCanvas" :aria-label="t('gasControl.chartAria')"></canvas>
     </section>
 
