@@ -1,0 +1,113 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createTestI18n } from '@/test-utils/setup'
+import type { ScanItem } from '@/api/scans'
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { id: 'proj_01' } })
+}))
+
+vi.mock('@/api/scans', () => ({
+  listScans: vi.fn(),
+  getScan: vi.fn(),
+  scanFileUrl: vi.fn(() => ''),
+  updateScan: vi.fn(),
+  uploadScan: vi.fn(),
+  voidScan: vi.fn(),
+  downloadScanFile: vi.fn()
+}))
+
+import ProjectScansView from '@/views/ProjectScansView.vue'
+import { listScans } from '@/api/scans'
+
+function makeScan(id: string, filename: string, overrides: Partial<ScanItem> = {}): ScanItem {
+  return {
+    id,
+    project_id: 'proj_01',
+    machine: 'GC-1',
+    filename,
+    source_tag: 'manual',
+    tags: [],
+    scan_at: '2026-12-23T04:00:00+08:00',
+    scan_at_source: 'file',
+    format: 'csv',
+    columns: ['a'],
+    row_count: 1,
+    bad_rows: 0,
+    txt_sha256: `sha-${id}`,
+    txt_size: 10,
+    txt_path: `txt/${id}.txt`,
+    title: '',
+    description: '',
+    ingest_source: 'watcher',
+    is_void: false,
+    created_at: '2026-12-23T04:00:00+08:00',
+    updated_at: '2026-12-23T04:00:00+08:00',
+    ...overrides
+  }
+}
+
+async function mountView() {
+  return mount(ProjectScansView, {
+    global: {
+      plugins: [createTestI18n()],
+      stubs: {
+        teleport: true,
+        ElDatePicker: true,
+        ElPagination: true,
+        ScanCurveChart: true,
+        ElSelect: {
+          name: 'ElSelect',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="el-select-stub"><slot /></div>'
+        },
+        ElOption: true
+      }
+    }
+  })
+}
+
+describe('ProjectScansView filter loading', () => {
+  beforeEach(() => {
+    vi.mocked(listScans).mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('连续查询时旧 listScans 响应迟到不覆盖新筛选结果', async () => {
+    let resolveOld!: (value: { items: ScanItem[]; total: number; page: number; per_page: number }) => void
+    const oldResponse = new Promise<{ items: ScanItem[]; total: number; page: number; per_page: number }>((resolve) => {
+      resolveOld = resolve
+    })
+    vi.mocked(listScans)
+      .mockResolvedValueOnce({ items: [makeScan('initial', '初始扫描.csv')], total: 1, page: 1, per_page: 20 })
+      .mockReturnValueOnce(oldResponse as never)
+      .mockResolvedValueOnce({ items: [makeScan('new', '新扫描.csv', { tags: ['fresh'] })], total: 1, page: 1, per_page: 20 })
+    const wrapper = await mountView()
+    await flushPromises()
+    expect(listScans).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('初始扫描.csv')
+    const annotatedSelect = wrapper.findComponent({ name: 'ElSelect' })
+    const searchButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '查询')!
+
+    annotatedSelect.vm.$emit('update:modelValue', 'true')
+    await searchButton().trigger('click')
+    await flushPromises()
+    expect(listScans).toHaveBeenNthCalledWith(2, 'proj_01', { page: 1, per_page: 20, annotated: 'true' })
+
+    annotatedSelect.vm.$emit('update:modelValue', 'false')
+    await searchButton().trigger('click')
+    await flushPromises()
+    expect(listScans).toHaveBeenNthCalledWith(3, 'proj_01', { page: 1, per_page: 20, annotated: 'false' })
+    expect(wrapper.text()).toContain('新扫描.csv')
+    expect(wrapper.text()).toContain('fresh')
+    expect(listScans).toHaveBeenCalledTimes(3)
+    resolveOld({ items: [makeScan('old', '旧扫描.csv')], total: 1, page: 1, per_page: 20 })
+    await flushPromises()
+    expect(wrapper.text()).toContain('新扫描.csv')
+    expect(wrapper.text()).not.toContain('旧扫描.csv')
+  })
+})
