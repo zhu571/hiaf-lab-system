@@ -1752,6 +1752,15 @@
      （113 文件），生产部署 `b32b6d67` 后首页 index-D9YWyf4-.js + no-cache、上一版 index-CTA1jzzS.js
      与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
      no-store；`/health` 200、两容器 healthy。
+222. **待办逐行完成/推迟/删除防并发重复点击（#751，生产 `992e9c10`）**：`TodoView.vue` 新增
+     `busyTodoIds`，`onToggleDone` / `onDefer` / `onDelete` 入口对同 item 占用直接 return、finally
+     释放（删除取消确认也释放）；checkbox、推迟/删除按钮（loading/disabled）及编辑按钮按 busy
+     禁用。新增 `todoView.test.ts` 第 6 用例（`todo_defer` deferred deferTodo：首次点击后按钮
+     disabled，再点仍只 1 次，resolve 后恢复可用）；全量 `npx vitest run` **94 文件 / 665 用例**、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建 index-I_FEiM30.js
+     （113 文件），生产部署 `992e9c10` 后首页 index-I_FEiM30.js + no-cache、上一版 index-D9YWyf4-.js
+     与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
+     no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
