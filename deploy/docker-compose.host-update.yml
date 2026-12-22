@@ -12,6 +12,7 @@ services:
       UPDATE_REQUEST_DIR: ${REPO_ROOT:-/opt/hiaf-lab-system}/.hermes/update-requests
       UPDATE_LOG_DIR: ${REPO_ROOT:-/opt/hiaf-lab-system}/.hermes/updates
       UPDATE_REQUEST_KEY_FILE: /etc/lab-update/request.key
+      FRONTEND_ASSET_ARCHIVE_DIR: ${REPO_ROOT:-/opt/hiaf-lab-system}/.hermes/frontend-assets
     # 不再需要 docker 组；socket 也从 volumes 中移除。
     group_add: !reset []
     volumes: !override
