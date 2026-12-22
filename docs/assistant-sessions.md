@@ -1300,6 +1300,10 @@
      89 文件 / 624 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0 通过；静态产物
      重建 index-CoX52hVU.js（112 文件），生产部署 `beb69c0f` 后 `/health` 200、`lab-server` 与
      `lab-py-agent-interpret` 均 healthy，首页引用 index-CoX52hVU.js。
+164. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `cbcce207`（含 #649
+     GasControlView/ProjectScansView 错误态 `role="alert"` 与 GasControl 错误态测试）上
+     `workflow_dispatch` run 50998317425 **success：Playwright 24 passed (1.9m)**；普通 push/
+     pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `beb69c0f`（index-CoX52hVU.js）。
 
 ## 5. 回复链路
 
