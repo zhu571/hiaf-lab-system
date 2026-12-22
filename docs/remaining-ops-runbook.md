@@ -274,8 +274,10 @@ curl -s http://127.0.0.1:8000/api/v1/scans?per_page=1 -H "Authorization: Bearer 
   `Cache-Control: no-store`，避免 404 被缓存。
 - `deploy/scripts/archive-frontend-assets.sh` 把当前 `go-server/static/assets` 用 `cp -an` 追加到
   `.hermes/frontend-assets/assets`：只新增不覆盖同名文件、权限 `a+rX`；`FRONTEND_ASSET_ARCHIVE_KEEP_DAYS`
-  默认 14 天（0 不清理）清理过期归档。`.hermes/update.sh` 已在 `git pull` 前调用该脚本；手工部署也
-  必须先执行它再替换 static。
+  默认 14 天（0 不清理）清理过期归档。复制后会对当前构建仍引用的每个 asset 名 `touch` 归档副本，
+  使其 mtime 刷新为本次部署时刻（避免 git 检出继承的旧 mtime 让当前 vendor/chunk 被 `-mtime +N`
+  立即误删）；只存在于历史归档、当前构建已不再引用的旧哈希文件保持原 mtime 并按年龄淘汰。
+  `.hermes/update.sh` 已在 `git pull` 前调用该脚本；手工部署也必须先执行它再替换 static。
 
 ### 6.2 症状与快速诊断
 
