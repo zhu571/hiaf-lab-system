@@ -1141,8 +1141,14 @@
      `TestDBPlaceholderRunKeepsPlaceholderMetadata`（`NewService` 未注入 replier → StartRun 占位回答，
      DB 与结果对象均保持 placeholder/assistant-placeholder-v1），补齐 #584 的另一分支；生产同款
      PostgreSQL 临时 worktree：gofmt 无输出、定向 3 测试 PASS（3.587s）、整包
-     `go test ./assistant -count=1` PASS（31.089s）；无生产代码/静态改动，生产仍 `d4484f30`
-     （index-D75MYvfJ.js）。
+    `go test ./assistant -count=1` PASS（31.089s）；无生产代码/静态改动，生产仍 `d4484f30`
+    （index-D75MYvfJ.js）。
+138. **助手行内错误横幅统一 `role="alert"` 可访问性（#609，生产 `4387377a`）**：项目、用量、管理员
+     统计、会话、工具调用、消息、附件、分享共 8 处 `.assistant-inline-error` 增加 `role="alert"`，
+     错误出现时屏幕阅读器即时播报错误文案与「重试」按钮；既有消息重载失败 vitest 增加 `role`
+     断言；全量 `npx vitest run` 89 文件 / 620 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
+     通过；静态产物重建 index-uUwkj4YG.js（112 文件），生产部署 `4387377a` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-uUwkj4YG.js。
 
 ## 5. 回复链路
 
