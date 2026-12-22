@@ -413,11 +413,13 @@ jobs:
           cd web-ui
           npx playwright install chromium --with-deps
       - name: Run E2E smoke tests
+        id: e2e
         run: |
           bash scripts/test-e2e.sh
-      # 失败时保留 playwright HTML 报告与 trace（VM 随 job 销毁，不传则无从排查）。
-      - name: Upload Playwright artifacts (on failure)
-        if: always() && failure()
+      # 失败或 flaky（重试后最终成功但首次失败仍产生 test-results trace）都保留报告
+      # （VM 随 job 销毁，不传则无从排查）；未执行的 push/PR 跳过步骤不产生空上传。
+      - name: Upload Playwright artifacts (failures and flakes)
+        if: always() && steps.e2e.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
