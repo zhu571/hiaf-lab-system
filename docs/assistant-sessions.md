@@ -1263,6 +1263,10 @@
 157. **assistant Go 包 `go vet` 静态检查（仅验证/文档）**：在 main `0a8f5d4f` 的临时 worktree 执行
      `go vet ./assistant`，退出码 0、无告警（覆盖 #611/#623/#627/#635 等 Go 改动后的静态检查）；
      无代码/静态改动，生产仍 `813beaec`（index-Cw6MI9z8.js）。
+158. **最新 main assistant Go 包 race detector 回归（仅验证/文档）**：在 main `ab60dc15`（含 #635
+     统一 `saveRunTokens` 落库助手与 #637 测试、#640 vet 记录）临时 worktree + 生产同款 PostgreSQL
+     上 `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
+     34.839s**，无数据竞争；无代码/静态改动，生产仍 `813beaec`（index-Cw6MI9z8.js）。
 
 ## 5. 回复链路
 
