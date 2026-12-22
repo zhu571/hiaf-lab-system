@@ -1210,6 +1210,14 @@
      Go `ReplyStream` 纯空白回答拒绝及 #621 py-agent 对齐）临时 worktree + 生产同款 PostgreSQL 上
      `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
      33.647s**，无数据竞争；无代码/静态改动，生产仍 `9e5c1041`（index-uUwkj4YG.js）。
+149. **每日配额用量查询失败前增加 Warn 日志（#627，生产 `a4170a33`）**：`checkDailyQuota` 在
+     `TodayUsage` 失败返回底层错误（保持 fail-closed）前记录
+     `slog.Warn("assistant daily quota usage lookup failed; rejecting run", user_id, error)`；生产同款
+     PostgreSQL 临时 worktree：gofmt 无输出，定向 `TestCheckDailyQuotaFailsClosedOnUsageLookupError`
+     （日志实测输出 `WARN assistant daily quota usage lookup failed; rejecting run user_id=not-a-uuid
+     error=...`）、并发配额、failed run token 三测试 PASS（3.628s），整包 `go test ./assistant -count=1`
+     PASS（32.384s）；无前端改动，静态仍 index-uUwkj4YG.js（112 文件）；生产部署 `a4170a33` 后
+     `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy。
 
 ## 5. 回复链路
 
