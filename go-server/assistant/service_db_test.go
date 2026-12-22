@@ -98,6 +98,45 @@ func TestDBFailedRunPersistsReportedTokenUsage(t *testing.T) {
 	}
 }
 
+func TestDBSaveRunTokensWritesSnapshotAndAccumulatesUsage(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo)
+	ctx := context.Background()
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "统一 token 落库"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	userMsg, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "问题")
+	if err != nil || userMsg == nil {
+		t.Fatalf("AddMessage: %v", err)
+	}
+	run := &Run{SessionID: sess.ID, UserID: dbTestUserID, Model: "py-agent", PromptVersion: "assistant-chat-v1"}
+	if err := repo.CreateRun(ctx, run); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	// 先模拟 failed 路径回填 7/3，再模拟 done 路径最终快照 1/1：run 行保存最新快照，当日 usage 累加两次。
+	svc.saveRunTokens(ctx, run.ID, dbTestUserID, "failed", TokenUsage{InputTokens: 7, OutputTokens: 3})
+	// 零 token 快照应跳过，不改 run 与 usage。
+	svc.saveRunTokens(ctx, run.ID, dbTestUserID, "failed", TokenUsage{})
+	svc.saveRunTokens(ctx, run.ID, dbTestUserID, "done", TokenUsage{InputTokens: 1, OutputTokens: 1})
+	var inputTokens, outputTokens int
+	if err := db.QueryRow(`SELECT input_tokens, output_tokens FROM assistant_runs WHERE id = $1::uuid`, run.ID).
+		Scan(&inputTokens, &outputTokens); err != nil {
+		t.Fatalf("query run tokens: %v", err)
+	}
+	if inputTokens != 1 || outputTokens != 1 {
+		t.Fatalf("run tokens = %d/%d, want latest snapshot 1/1", inputTokens, outputTokens)
+	}
+	usage, err := repo.TodayUsage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("TodayUsage: %v", err)
+	}
+	if usage.InputTokens != 8 || usage.OutputTokens != 4 {
+		t.Fatalf("usage tokens = %d/%d, want accumulated 8/4", usage.InputTokens, usage.OutputTokens)
+	}
+}
+
 func TestDBPlaceholderRunKeepsPlaceholderMetadata(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db)) // 未注入 replier：应走占位回复路径
