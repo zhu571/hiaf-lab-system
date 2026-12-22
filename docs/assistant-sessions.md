@@ -1218,6 +1218,14 @@
      error=...`）、并发配额、failed run token 三测试 PASS（3.628s），整包 `go test ./assistant -count=1`
      PASS（32.384s）；无前端改动，静态仍 index-uUwkj4YG.js（112 文件）；生产部署 `a4170a33` 后
      `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy。
+150. **分享弹窗保持打开时 30 秒实时推进过期状态（#629，生产 `80356d0d`）**：新增响应式
+     `shareNow` 替代直接 `Date.now()`；`shareIsActive`/`shareStatusLabel` 均按 `shareNow` 判断；
+     `watch(shareDialog)` 打开时启动 30 秒 `shareClock` 推进 `shareNow`，跨过 `expires_at` 后无需
+     窗口 focus 即自动显示「已过期」并隐藏「撤销」按钮；关闭弹窗/卸载组件清理定时器，打开时立即
+     对齐当前时间。新增 1 个 fake-timers vitest（有效→推进 30s→已过期且撤销按钮消失）；全量
+     `npx vitest run` 89 文件 / 621 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+     静态产物重建 index-BFF_mPSr.js（112 文件），生产部署 `80356d0d` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BFF_mPSr.js。
 
 ## 5. 回复链路
 
