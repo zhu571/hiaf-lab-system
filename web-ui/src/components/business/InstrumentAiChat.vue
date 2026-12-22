@@ -260,18 +260,19 @@ onBeforeUnmount(() => {
 async function runAICandidate(message: ChatMessage) {
   const ins = aiInstrument.value
   const candidate = message.candidate
-  if (!ins || !candidate?.command || !candidate.validation?.ok || message.done) return
-  if (candidate.risk === 'yellow') {
-    try {
-      await ElMessageBox.confirm(t('instrument.confirmExecute', { command: candidate.command }), t('instrument.manualConfirm'), {
-        confirmButtonText: t('instrument.execute'), cancelButtonText: t('common.cancel'), type: 'warning'
-      })
-    } catch {
-      return
-    }
-  }
+  if (!ins || !candidate?.command || !candidate.validation?.ok || message.done || message.running) return
+  // 在任何 await（包括黄色命令确认弹窗）之前占用，防止快速重复点击并发执行同一条仪器命令
   message.running = true
   try {
+    if (candidate.risk === 'yellow') {
+      try {
+        await ElMessageBox.confirm(t('instrument.confirmExecute', { command: candidate.command }), t('instrument.manualConfirm'), {
+          confirmButtonText: t('instrument.execute'), cancelButtonText: t('common.cancel'), type: 'warning'
+        })
+      } catch {
+        return
+      }
+    }
     const response = await executeCommandWithMeta(ins.id, candidate.command, candidate.params || {})
     message.done = true
     const parsed = await props.parseExecution(ins.id, candidate.command, response.data.response)
