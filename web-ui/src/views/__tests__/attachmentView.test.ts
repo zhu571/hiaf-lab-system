@@ -17,7 +17,7 @@ vi.mock('@/api/attachments', () => ({
   uploadAttachment: vi.fn()
 }))
 
-import { listAttachments } from '@/api/attachments'
+import { listAttachments, getAttachmentContent } from '@/api/attachments'
 
 function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
   return {
@@ -93,5 +93,27 @@ describe('AttachmentView 附件列表', () => {
     const actionButtons = wrapper.findAll('button').map((b) => b.text().trim())
     expect(actionButtons).not.toContain('绑定')
     expect(actionButtons).not.toContain('删除')
+  })
+
+  it('图片缩略图请求在途时卸载页面，不再创建 object URL', async () => {
+    vi.mocked(listAttachments).mockResolvedValue({
+      items: [makeAttachment({ mime_type: 'image/png', original_name: '装置图.png' })],
+      total: 1,
+      page: 1
+    })
+    let resolveBlob!: (blob: Blob) => void
+    const pendingBlob = new Promise<Blob>((resolve) => {
+      resolveBlob = resolve
+    })
+    vi.mocked(getAttachmentContent).mockReset().mockReturnValueOnce(pendingBlob)
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:late-view-thumb')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const wrapper = await mountView('member')
+    expect(getAttachmentContent).toHaveBeenCalledWith('att_01')
+    wrapper.unmount()
+    resolveBlob(new Blob(['image-bytes'], { type: 'image/png' }))
+    await flushPromises()
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(revokeObjectURL).not.toHaveBeenCalled()
   })
 })

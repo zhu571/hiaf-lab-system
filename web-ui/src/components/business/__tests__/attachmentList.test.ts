@@ -123,6 +123,73 @@ describe('AttachmentList', () => {
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(revokeObjectURL).not.toHaveBeenCalled()
   })
+
+  it('列表刷新后旧缩略图请求迟到，不创建 URL 也不覆盖新列表缩略图', async () => {
+    vi.mocked(listAttachments)
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'att_old',
+            original_name: '旧图.png',
+            sha256: 'x',
+            description: '',
+            mime_type: 'image/png',
+            file_size: 1024,
+            created_at: '2026-08-14T09:00:00+08:00',
+            updated_at: '2026-08-14T09:00:00+08:00'
+          }
+        ],
+        total: 1,
+        page: 1
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'att_new',
+            original_name: '新图.png',
+            sha256: 'y',
+            description: '',
+            mime_type: 'image/png',
+            file_size: 2048,
+            created_at: '2026-08-15T09:00:00+08:00',
+            updated_at: '2026-08-15T09:00:00+08:00'
+          }
+        ],
+        total: 1,
+        page: 1
+      })
+    let resolveOld!: (blob: Blob) => void
+    const oldBlob = new Promise<Blob>((resolve) => {
+      resolveOld = resolve
+    })
+    const newBlob = new Blob(['new-image'], { type: 'image/png' })
+    vi.mocked(getAttachmentContent)
+      .mockReset()
+      .mockReturnValueOnce(oldBlob)
+      .mockResolvedValueOnce(newBlob)
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:new-thumb')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const wrapper = mount(AttachmentList, {
+      props: { entityType: 'daily_report', entityId: 'report_01' },
+      global: { plugins: [createTestI18n()], stubs: { teleport: true } }
+    })
+    await flushPromises()
+    expect(getAttachmentContent).toHaveBeenCalledWith('att_old')
+    await wrapper.setProps({ entityId: 'report_02' })
+    await flushPromises()
+    expect(getAttachmentContent).toHaveBeenCalledWith('att_new')
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(createObjectURL).toHaveBeenCalledWith(newBlob)
+
+    resolveOld(new Blob(['old-image'], { type: 'image/png' }))
+    await flushPromises()
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.att-thumb img').attributes('src')).toBe('blob:new-thumb')
+
+    wrapper.unmount()
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:new-thumb')
+  })
 })
 
 afterEach(() => {
