@@ -98,6 +98,30 @@ func TestDBFailedRunPersistsReportedTokenUsage(t *testing.T) {
 	}
 }
 
+func TestDBPlaceholderRunKeepsPlaceholderMetadata(t *testing.T) {
+	db := openAssistantTestDB(t)
+	svc := NewService(NewRepository(db)) // 未注入 replier：应走占位回复路径
+	ctx := context.Background()
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "占位元数据"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	res, err := svc.StartRun(ctx, dbTestUserID, sess.ID, "记录一条占位回答")
+	if err != nil {
+		t.Fatalf("StartRun: %v", err)
+	}
+	var model, promptVersion string
+	if err := db.QueryRow(`SELECT model, prompt_version FROM assistant_runs WHERE id = $1`, res.Run.ID).Scan(&model, &promptVersion); err != nil {
+		t.Fatalf("query run metadata: %v", err)
+	}
+	if model != "placeholder" || promptVersion != "assistant-placeholder-v1" {
+		t.Fatalf("metadata = %s/%s, want placeholder/assistant-placeholder-v1", model, promptVersion)
+	}
+	if res.Run.Model != "placeholder" || res.Run.PromptVersion != "assistant-placeholder-v1" {
+		t.Fatalf("result metadata = %s/%s", res.Run.Model, res.Run.PromptVersion)
+	}
+}
+
 func TestDBServiceSessionLifecycle(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))

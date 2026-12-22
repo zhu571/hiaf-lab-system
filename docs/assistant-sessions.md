@@ -1386,7 +1386,8 @@ py-agent 侧 `tools/assistant.py`：
   usage 保留在 sink 且 delta 保留）、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、run model/prompt_version 落库（真实 replier → py-agent/
-  assistant-chat-v1，失败 run 同样准确）、配额注入（SetDailyRunLimit）、并发配额锁（quota=1 时
+  assistant-chat-v1，失败 run 同样准确；未注入 replier 的占位 run 保持 placeholder/
+  assistant-placeholder-v1）、配额注入（SetDailyRunLimit）、并发配额锁（quota=1 时
   8 个并发 StartRun 仅 1 成功、7 个 ErrQuota、usage.runs=1）、用量查询异常 fail-closed
   （非法 user_id 时 checkDailyQuota 返回底层错误而非 ErrQuota）、上游失败前已回传 token 的 failed
   run 仍回填 run/usage、运行取消（CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
