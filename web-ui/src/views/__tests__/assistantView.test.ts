@@ -582,6 +582,48 @@ describe('AssistantView', () => {
     expect(sessionStorage.getItem('assistant_quote')).toBeNull()
   })
 
+  it('引用自动新建会话请求在途时禁用发送，不把草稿发到旧会话，完成后预填引用草稿', async () => {
+    const oldSession = makeSession({ id: 'sess_old', title: '旧会话' })
+    const quoteSession = makeSession({ id: 'sess_quote_new', title: '引用：日志 xyz' })
+    let resolveCreate!: (session: ReturnType<typeof makeSession>) => void
+    const pendingCreate = new Promise<ReturnType<typeof makeSession>>((resolve) => {
+      resolveCreate = resolve
+    })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [oldSession] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [makeMessage({ content: '旧消息' })], has_more: false })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(createAssistantSession).mockReset().mockReturnValueOnce(pendingCreate)
+    sessionStorage.setItem(
+      'assistant_quote',
+      JSON.stringify({ title: '日志 xyz', text: '请基于下面的日志内容回答：\n---\n内容\n---\n\n我的问题：' })
+    )
+    const wrapper = await mountView()
+    expect(createAssistantSession).toHaveBeenCalledWith('引用：日志 xyz')
+    expect(wrapper.find('.assistant-main-head').text()).toContain('旧会话')
+    await wrapper.find('textarea').setValue('不能发到旧会话')
+    const sendButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '发送')!
+    expect(sendButton().attributes('disabled')).toBeDefined()
+    await sendButton().trigger('click')
+    await wrapper.find('textarea').trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(startAssistantRunStream).not.toHaveBeenCalled()
+
+    resolveCreate(quoteSession)
+    await flushPromises()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('引用：日志 xyz')
+    expect(sendButton().attributes('disabled')).toBeUndefined()
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toContain('请基于下面的日志内容回答')
+  })
+
   it('分享弹窗：创建只读链接并显示 URL，撤销调用接口', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
