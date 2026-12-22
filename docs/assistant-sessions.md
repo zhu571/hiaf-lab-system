@@ -1100,6 +1100,14 @@
      `npx vitest run` 89 文件 / 618 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
      静态产物重建 index-DxyDJDr6.js（112 文件），生产部署 `111484a` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-DxyDJDr6.js。
+131. **三个助手工具的必填文本参数容忍 null/空白（#598，生产 `8cac1f1`）**：
+     `search_my_sessions(query)`、`search_project_records(query)`、`propose_log_entry(content)`
+     将 `None` → 空串并 `strip()` 后再 `ensure_safe`/截断，避免模型传 JSON null 在正则 `search(None)`
+     触发 Python TypeError；空查询/空正文交 Go 返回 400 invalid_request 工具错误。新增 1 个 Python
+     载荷捕获用例（三工具 path/query/content/project_id/run_id 校验）；本地 `py_compile` 通过、
+     `python -m unittest tests.test_assistant -v` **Ran 28 tests OK**（原 27 + 1）；无 Go/前端改动，
+     静态仍 index-DxyDJDr6.js（112 文件）；生产重建并重启 `py-agent-interpret` 后 `/health` 200、
+     启动日志 Application startup complete、`lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 
 ## 5. 回复链路
 
