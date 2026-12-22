@@ -1825,6 +1825,15 @@
      （113 文件），生产部署 `bea483d5` 后首页 index-BldiBpjO.js + no-cache、上一版 index-CJv1qx7h.js
      与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
      no-store；`/health` 200、两容器 healthy。
+230. **告警中心标记解决确认前占用 resolving（#766，生产 `616a3efb`）**：`AlertCenterView.vue`
+     `onResolve` 入口检查 `resolvingId === row.id` 即返回并先占用再弹 `ElMessageBox.confirm`，
+     取消/确认/API/刷新统一由 finally 释放；桌面与移动按钮补 disabled。`alertCenterView.test.ts`
+     新增第 2 用例（deferred confirm 连点按钮 disabled、confirm 仍 1 次、resolveAlert 未调用；
+     resolve 后 `resolveAlert({id:'alert_1'})` 仅 1 次）；全量 `npx vitest run` **94 文件 / 675
+     用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-CZHvLwut.js（113 文件），生产部署 `616a3efb` 后首页 index-CZHvLwut.js + no-cache、上一版
+     index-BldiBpjO.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
