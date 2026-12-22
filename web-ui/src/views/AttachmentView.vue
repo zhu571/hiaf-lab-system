@@ -53,7 +53,7 @@
                 <el-button size="small" @click="download(att)">{{ t('attachment.download') }}</el-button>
                 <template v-if="canOperate">
                   <el-button size="small" type="primary" plain @click="openBind(att)">{{ t('attachment.bind') }}</el-button>
-                  <el-button size="small" type="danger" plain @click="remove(att)">{{ t('attachment.delete') }}</el-button>
+                  <el-button size="small" type="danger" plain :loading="removingIds.includes(att.id)" :disabled="removingIds.includes(att.id)" @click="remove(att)">{{ t('attachment.delete') }}</el-button>
                 </template>
               </div>
             </div>
@@ -70,7 +70,7 @@
         </div>
       </StateBlock>
     </section>
-    <FormDialog v-model="bindDialog" :title="t('attachment.bindTitle')" width="480" @submit="submitBind">
+    <FormDialog v-model="bindDialog" :title="t('attachment.bindTitle')" width="480" :loading="binding" @submit="submitBind">
       <el-form-item :label="t('attachment.bindEntityType')" required>
         <el-select v-model="linkForm.entity_type" :placeholder="t('attachment.selectType')">
           <el-option v-for="t in ATTACHMENT_ENTITY_TYPES" :key="t" :label="t" :value="t" />
@@ -118,6 +118,8 @@ const filterType = ref('')
 const filterEntityId = ref('')
 const bindDialog = ref(false)
 const bindTarget = ref<Attachment | null>(null)
+const binding = ref(false)
+const removingIds = ref<string[]>([])
 const bindForm = reactive({ entity_type: '', entity_id: '', description: '' })
 const linkForm = reactive({ entity_type: '', entity_id: '', description: '' })
 const thumbUrls = ref<Record<string, string>>({})
@@ -221,11 +223,12 @@ function openBind(att: Attachment) {
 }
 
 async function submitBind() {
-  if (!bindTarget.value) return
+  if (!bindTarget.value || binding.value) return
   if (!linkForm.entity_type || !linkForm.entity_id.trim()) {
     ElMessage.warning(t('attachment.bindRequired'))
     return
   }
+  binding.value = true
   try {
     await addAttachmentLink(bindTarget.value.id, {
       entity_type: linkForm.entity_type,
@@ -237,13 +240,18 @@ async function submitBind() {
     await run()
   } catch (err) {
     showApiError(err, t('attachment.bindFailed'))
+  } finally {
+    binding.value = false
   }
 }
 
 async function remove(att: Attachment) {
+  if (removingIds.value.includes(att.id)) return
+  removingIds.value.push(att.id)
   try {
     await ElMessageBox.confirm(t('attachment.confirmDelete', { name: att.original_name }), t('attachment.deleteTitle'), { type: 'warning' })
   } catch {
+    removingIds.value = removingIds.value.filter((id) => id !== att.id)
     return
   }
   try {
@@ -252,6 +260,8 @@ async function remove(att: Attachment) {
     await run()
   } catch (err) {
     showApiError(err, t('attachment.deleteFailed'))
+  } finally {
+    removingIds.value = removingIds.value.filter((id) => id !== att.id)
   }
 }
 

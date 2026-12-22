@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import AttachmentView from '@/views/AttachmentView.vue'
+import FormDialog from '@/components/base/FormDialog.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
 import type { Attachment } from '@/api/attachments'
@@ -17,7 +20,7 @@ vi.mock('@/api/attachments', () => ({
   uploadAttachment: vi.fn()
 }))
 
-import { listAttachments, getAttachmentContent } from '@/api/attachments'
+import { addAttachmentLink, deleteAttachment, listAttachments, getAttachmentContent } from '@/api/attachments'
 
 function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
   return {
@@ -48,7 +51,20 @@ async function mountView(role = 'member') {
     language: 'zh'
   }
   const wrapper = mount(AttachmentView, {
-    global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElSelect: true, ElUpload: true } }
+    global: {
+      plugins: [createTestI18n(), pinia],
+      stubs: {
+        teleport: true,
+        ElUpload: true,
+        ElSelect: {
+          name: 'ElSelect',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="el-select-stub"><slot /></div>'
+        },
+        ElOption: true
+      }
+    }
   })
   await flushPromises()
   return wrapper
@@ -115,5 +131,63 @@ describe('AttachmentView 附件列表', () => {
     await flushPromises()
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(revokeObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('绑定附件请求在途时重复提交只绑定一次', async () => {
+    vi.mocked(listAttachments)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [makeAttachment()], total: 1, page: 1 })
+      .mockResolvedValueOnce({ items: [makeAttachment()], total: 1, page: 1 })
+    let resolveBind!: (value: unknown) => void
+    const pendingBind = new Promise<unknown>((resolve) => {
+      resolveBind = resolve
+    })
+    vi.mocked(addAttachmentLink).mockReset().mockReturnValueOnce(pendingBind as never)
+    const wrapper = await mountView('member')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '绑定')!.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent(FormDialog)
+    dialog.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 'project')
+    await dialog.find('input').setValue('uuid_01')
+    dialog.vm.$emit('submit')
+    await Promise.resolve()
+    dialog.vm.$emit('submit')
+    await flushPromises()
+    expect(addAttachmentLink).toHaveBeenCalledTimes(1)
+    expect(addAttachmentLink).toHaveBeenCalledWith('att_01', {
+      entity_type: 'project',
+      entity_id: 'uuid_01',
+      description: undefined
+    })
+    resolveBind({ data: {}, requestId: 'req_bind' })
+    await flushPromises()
+    expect(listAttachments).toHaveBeenCalledTimes(2)
+  })
+
+  it('删除附件确认/请求在途时忽略重复点击，只删除一次', async () => {
+    vi.mocked(listAttachments)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [makeAttachment()], total: 1, page: 1 })
+      .mockResolvedValueOnce({ items: [], total: 0, page: 1 })
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(deleteAttachment).mockReset().mockResolvedValueOnce(undefined as never)
+    const wrapper = await mountView('member')
+    const deleteButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '删除')!
+    await deleteButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(deleteButton().attributes('disabled')).toBeDefined()
+    await deleteButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(deleteAttachment).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(deleteAttachment).toHaveBeenCalledTimes(1)
+    expect(deleteAttachment).toHaveBeenCalledWith('att_01')
+    expect(wrapper.text()).not.toContain('数据表.xlsx')
   })
 })
