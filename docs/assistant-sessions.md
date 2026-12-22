@@ -1561,6 +1561,17 @@
      0；静态产物重建 index-CISEjF-L.js（113 文件），生产部署 `b7c3157d` 后首页 index-CISEjF-L.js +
      no-cache、上一版 index-CEc2B2fV.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
      immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+202. **E2E 首个 UI 登录 flaky：Vite 预热 + 等待 networkidle（#713，仅测试/文档）**：main
+     `d2b498b3` 的 `workflow_dispatch` run 51105936708 最终 success 但日志 1 flaky / 23 passed：
+     `ai-entry.spec.ts` 首个用例首次 60s 超时在 `login` helper 的 `waitForURL('/')`，日志多次
+     `navigated to /login`。根因：`scripts/test-e2e.sh` 使用 Vite dev server，首个真实浏览器访问
+     `/login` 触发依赖预构建/整页 reload，登录表单填完即被清空；retry 时预构建完成因此快速通过。
+     修复：`web-ui/e2e/helpers.ts` 的 `login` 在 goto 后 `waitForLoadState('networkidle')` 再填表；
+     `scripts/test-e2e.sh` 在启动 Playwright 前用一次性 Chromium 打开 `/login` 等输入框/networkidle/
+     500ms 预热模块图，预热失败仅告警。`npx vue-tsc --noEmit` 通过、全量 `npx vitest run`
+     **93 文件 / 647 用例**、`npm run test:coverage` 退出码 0；生产临时 worktree `bash -n
+     scripts/test-e2e.sh` 通过；无生产代码/静态产物改动，生产仍 `b7c3157d`（index-CISEjF-L.js）。
+     合并后重新 dispatch run 51109269865 **success：Playwright 24 passed (1.9m)，无 flaky**。
 
 ## 5. 回复链路
 
