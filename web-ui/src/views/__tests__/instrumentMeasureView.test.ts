@@ -264,6 +264,38 @@ describe('InstrumentMeasureView 仪器列表', () => {
     expect(emergencyStop).toHaveBeenCalledWith('ins_01')
     expect(emergencyButton().attributes('disabled')).toBeUndefined()
   })
+
+  it('黄色命令确认弹窗挂起时忽略重复点击，确认后只执行一次', async () => {
+    vi.mocked(listInstruments).mockResolvedValue([makeInstrument()])
+    vi.mocked(getWhitelist).mockResolvedValue([makeCommand()])
+    vi.mocked(executeCommand).mockReset().mockResolvedValue({ command: 'SET_VOLTAGE', response: 'OK' } as never)
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    const wrapper = await mountView('maintainer')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '详情')!.trigger('click')
+    await flushPromises()
+    const cmdSelect = wrapper.findAllComponents({ name: 'ElSelect' }).find((c) => c.classes().includes('cmd-select'))!
+    cmdSelect.vm.$emit('update:modelValue', 'SET_VOLTAGE')
+    cmdSelect.vm.$emit('change', 'SET_VOLTAGE')
+    await nextTick()
+    const runButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '执行')!
+    await runButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(runButton().attributes('disabled')).toBeDefined()
+    await runButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(executeCommand).not.toHaveBeenCalled()
+
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(executeCommand).toHaveBeenCalledTimes(1)
+    expect(executeCommand).toHaveBeenCalledWith('ins_01', 'SET_VOLTAGE', {})
+    expect(runButton().attributes('disabled')).toBeUndefined()
+  })
 })
 
 describe('InstrumentMeasureView 权限与白名单', () => {
