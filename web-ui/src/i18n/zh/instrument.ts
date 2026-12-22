@@ -39,6 +39,7 @@ export default {
     flowCreated: '扫频流程已创建，等待另一位 maintainer/admin 通过 API 审批（POST /api/v1/instruments/{id}/flows/{flow_id}/approve）。',
     flowStatus: '流程状态',
     stopFlow: '停止流程',
+    stopFlowFailed: '停止流程失败',
     send: '发送',
     saveDialogTitle: '保存到测试数据',
     project: '项目',
