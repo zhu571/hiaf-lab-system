@@ -1499,6 +1499,17 @@
      断言 `createObjectURL`/`revokeObjectURL` 均未调用。定向 2 文件 / 8 passed；全量
      `npx vitest run` **92 文件 / 640 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；
      无生产代码/静态改动，生产仍 `1d95b7d3`（index-q9l1DPGr.js / 113 文件）。
+195. **仪器 AI 对话扫频流程创建后自动轮询并写入响应式代理（#701，生产 `6afd4bcb`）**：
+     `InstrumentAiChat.vue` 此前仅在 stop 流程时调用 `startFlowPolling`，新建扫频 flow 后卡片永远停在
+     queued/0 点且审批执行后不刷新；现 `sendAI` push 消息后立即轮询。轮询目标经
+     `aiMessages.value.find(item => item.flow?.id === flow.id)` 取回响应式代理再写 `target.flow = latest`
+     （此前对 push 的原始对象赋值不触发 Vue 渲染），终态后清 interval/delete poller；
+     `onBeforeUnmount` 清理后 `pollers.clear()`。新增 `instrumentAiChat.test.ts` 2 用例（创建后 1s
+     GET flow 并渲染 completed/3 点后停止；queued→running 后卸载不再请求）；全量 `npx vitest run`
+     **93 文件 / 642 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-BO9-U7oL.js（113 文件），生产部署 `6afd4bcb` 后首页 index-BO9-U7oL.js + no-cache、上一版
+     index-q9l1DPGr.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset
+     404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
