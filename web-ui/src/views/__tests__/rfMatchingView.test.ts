@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import RFMatchingView from '@/views/RFMatchingView.vue'
+import FormDialog from '@/components/base/FormDialog.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
 import type { RFMatchingRecord } from '@/api/rfmatch'
@@ -18,7 +21,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'proj_01' } })
 }))
 
-import { listRFMatching } from '@/api/rfmatch'
+import { createRFMatching, deleteRFMatching, listRFMatching } from '@/api/rfmatch'
 
 function makeRecord(overrides: Partial<RFMatchingRecord> = {}): RFMatchingRecord {
   return {
@@ -48,7 +51,25 @@ async function mountView(role = 'member') {
     language: 'zh'
   }
   const wrapper = mount(RFMatchingView, {
-    global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElSelect: true } }
+    global: {
+      plugins: [createTestI18n(), pinia],
+      stubs: {
+        teleport: true,
+        ElOption: true,
+        ElSelect: {
+          name: 'ElSelect',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="el-select-stub"><slot /></div>'
+        },
+        ElInputNumber: {
+          name: 'ElInputNumber',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<input class="el-input-number-stub" :value="modelValue" />'
+        }
+      }
+    }
   })
   await flushPromises()
   return wrapper
@@ -87,5 +108,58 @@ describe('RFMatchingView 匹配记录', () => {
     expect(listRFMatching).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).not.toContain('新增记录')
     expect(wrapper.findAll('button').filter((b) => b.text().trim() === '作废')).toHaveLength(0)
+  })
+
+  it('新增记录表单连续提交只创建一次', async () => {
+    vi.mocked(listRFMatching).mockReset().mockResolvedValue({ items: [], total: 0, page: 1 })
+    let resolveCreate!: (value: unknown) => void
+    const pendingCreate = new Promise<unknown>((resolve) => {
+      resolveCreate = resolve
+    })
+    vi.mocked(createRFMatching).mockReset().mockReturnValueOnce(pendingCreate as never)
+    const wrapper = await mountView('member')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '新增记录')!.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent(FormDialog)
+    const selects = dialog.findAllComponents({ name: 'ElSelect' })
+    selects[0].vm.$emit('update:modelValue', 'rf_carpet')
+    selects[1].vm.$emit('update:modelValue', 'pass')
+    dialog.findComponent({ name: 'ElInputNumber' }).vm.$emit('update:modelValue', 2)
+    await nextTick()
+    dialog.vm.$emit('submit')
+    await Promise.resolve()
+    dialog.vm.$emit('submit')
+    await flushPromises()
+    expect(createRFMatching).toHaveBeenCalledTimes(1)
+    expect(createRFMatching).toHaveBeenCalledWith('proj_01', { device: 'rf_carpet', frequency_mhz: 2, status: 'pass' })
+    resolveCreate(makeRecord())
+    await flushPromises()
+    expect(listRFMatching).toHaveBeenCalledTimes(2)
+  })
+
+  it('作废确认/请求在途时重复点击只作废一次', async () => {
+    vi.mocked(listRFMatching)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [makeRecord()], total: 1, page: 1 })
+      .mockResolvedValueOnce({ items: [makeRecord({ is_void: true })], total: 1, page: 1 })
+    let resolvePrompt!: (value: { value: string }) => void
+    const pendingPrompt = new Promise<{ value: string }>((resolve) => {
+      resolvePrompt = resolve
+    })
+    vi.mocked(ElMessageBox.prompt).mockReset().mockReturnValueOnce(pendingPrompt as never)
+    vi.mocked(deleteRFMatching).mockReset().mockResolvedValueOnce({ id: 'rf_01' } as never)
+    const wrapper = await mountView('member')
+    const voidButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '作废')!
+    await voidButton().trigger('click')
+    expect(ElMessageBox.prompt).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(voidButton().attributes('disabled')).toBeDefined()
+    await voidButton().trigger('click')
+    expect(ElMessageBox.prompt).toHaveBeenCalledTimes(1)
+    expect(deleteRFMatching).not.toHaveBeenCalled()
+    resolvePrompt({ value: ' 频率偏差 ' })
+    await flushPromises()
+    expect(deleteRFMatching).toHaveBeenCalledTimes(1)
+    expect(deleteRFMatching).toHaveBeenCalledWith('rf_01', '频率偏差')
   })
 })

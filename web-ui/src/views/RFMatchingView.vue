@@ -42,7 +42,7 @@
       </el-table-column>
       <el-table-column v-if="!isViewer" :label="t('rfMatching.actions')" width="100">
         <template #default="{ row }">
-          <el-button size="small" type="danger" plain :disabled="row.is_void" @click="voidRecord(row)">{{ t('rfMatching.void') }}</el-button>
+          <el-button size="small" type="danger" plain :loading="voidingIds.includes(row.id)" :disabled="row.is_void || voidingIds.includes(row.id)" @click="voidRecord(row)">{{ t('rfMatching.void') }}</el-button>
         </template>
       </el-table-column>
       <template #empty>
@@ -59,7 +59,7 @@
             <el-tag v-if="row.is_void" type="info" size="small" effect="plain">{{ t('rfMatching.voided') }}</el-tag>
           </div>
           <div class="card-actions">
-            <el-button v-if="!isViewer" size="small" type="danger" plain :disabled="row.is_void" @click="voidRecord(row)">{{ t('rfMatching.void') }}</el-button>
+            <el-button v-if="!isViewer" size="small" type="danger" plain :loading="voidingIds.includes(row.id)" :disabled="row.is_void || voidingIds.includes(row.id)" @click="voidRecord(row)">{{ t('rfMatching.void') }}</el-button>
           </div>
         </div>
       </template>
@@ -168,6 +168,7 @@ const { t } = useI18n()
 const items = ref<RFMatchingRecord[]>([])
 const loading = ref(false)
 const submitting = ref(false)
+const voidingIds = ref<string[]>([])
 const error = ref('')
 const page = ref(1)
 const perPage = 20
@@ -257,6 +258,7 @@ function resetDraft() {
 }
 
 async function create() {
+  if (submitting.value) return
   if (!draft.device) {
     ElMessage.warning(t('rfMatching.selectDeviceWarning'))
     return
@@ -297,23 +299,29 @@ async function create() {
 }
 
 async function voidRecord(row: RFMatchingRecord) {
+  if (voidingIds.value.includes(row.id)) return
+  voidingIds.value.push(row.id)
   let reason = ''
   try {
-    const { value } = await ElMessageBox.prompt(t('rfMatching.voidReasonPrompt'), t('rfMatching.voidRecordTitle'), {
-      confirmButtonText: t('rfMatching.confirmVoid'),
-      cancelButtonText: t('common.cancel'),
-      inputPlaceholder: t('rfMatching.voidReasonPlaceholder')
-    })
-    reason = (value || '').trim()
-  } catch {
-    return
-  }
-  try {
-    await deleteRFMatching(row.id, reason)
-    ElMessage.success(t('rfMatching.voidedSuccess'))
-    await load()
-  } catch (err) {
-    showApiError(err, t('rfMatching.voidFailed'))
+    try {
+      const { value } = await ElMessageBox.prompt(t('rfMatching.voidReasonPrompt'), t('rfMatching.voidRecordTitle'), {
+        confirmButtonText: t('rfMatching.confirmVoid'),
+        cancelButtonText: t('common.cancel'),
+        inputPlaceholder: t('rfMatching.voidReasonPlaceholder')
+      })
+      reason = (value || '').trim()
+    } catch {
+      return
+    }
+    try {
+      await deleteRFMatching(row.id, reason)
+      ElMessage.success(t('rfMatching.voidedSuccess'))
+      await load()
+    } catch (err) {
+      showApiError(err, t('rfMatching.voidFailed'))
+    }
+  } finally {
+    voidingIds.value = voidingIds.value.filter((id) => id !== row.id)
   }
 }
 
