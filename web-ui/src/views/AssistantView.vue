@@ -1400,6 +1400,7 @@ async function loadShares() {
     const res = await listAssistantShares(sessionId)
     if (seq !== shareListSeq || activeId.value !== sessionId) return
     shares.value = res.items ?? []
+    shareNow.value = Date.now()
   } catch (err) {
     if (seq !== shareListSeq || activeId.value !== sessionId) return
     sharesLoadError.value = true
@@ -1481,14 +1482,14 @@ function stopShareClock() {
   }
 }
 
-// 分享弹窗保持打开时定期推进当前时间，过期后状态与「撤销」按钮无需等 focus 即可更新。
+// 分享弹窗保持打开时每秒推进当前时间，过期后状态与「撤销」按钮无需等 focus 即可更新。
 watch(shareDialog, (open) => {
   stopShareClock()
   if (open) {
     shareNow.value = Date.now()
     shareClock = window.setInterval(() => {
       shareNow.value = Date.now()
-    }, 30_000)
+    }, 1_000)
   }
 })
 
