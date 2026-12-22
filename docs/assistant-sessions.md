@@ -1359,6 +1359,16 @@
      旧资源 200 + `legacy chunk` + immutable，根 `/` 200 且 body 含当前嵌入 `index-`、Cache-Control
      no-cache（归档不覆盖当前 index）；生产 worktree gofmt 无输出，CI go-test success；无生产代码/
      静态改动，生产仍 `41eb0f6f`（index-CoX52hVU.js）。
+173. **助手页面 focus/visibility 刷新 500ms 去重（#666，生产 `4925a2a8`）**：`handleAssistantFocus`
+     记录组件级 `lastAssistantFocusAt`，浏览器切回标签页常同时触发 `window focus` 与
+     `visibilitychange`，500ms 内只刷新一轮 usage/stats/projects（及打开中的分享/管理员调用列表），
+     避免重复 GET 与竞态；`projectListSeq` 等仍兜底手工重试并发。新增 1 个 vitest（连续两次 focus
+     仅多 1 次 listProjects）；全量 `npx vitest run` 89 文件 / 626 用例、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0 通过；重建静态产物 index-DZRrrcsR.js（112 文件），部署前归档
+     旧 static，生产部署后在归档脚本已入 `.hermes/update.sh` 的流程下实测：首页
+     index-DZRrrcsR.js + no-cache、上一版 `index-CoX52hVU.js`/`InstrumentMeasureView-BHyU9DDC.js`
+     与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset
+     404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
