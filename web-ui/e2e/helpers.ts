@@ -14,6 +14,9 @@ export function unique(prefix: string): string {
 // 通过登录页登录（真实 UI 流程），登录成功会 router.push('/')。
 export async function login(page: Page, username: string, password: string): Promise<void> {
   await page.goto('/login')
+  // Vite 首次浏览器访问可能触发依赖预构建并整页 reload：等模块图/网络安静后再填表，避免刚填完就被
+  // 重载清空导致点击登录无响应（scripts/test-e2e.sh 另有一次性浏览器预热）。
+  await page.waitForLoadState('networkidle')
   await page.locator('input[autocomplete="username"]').fill(username)
   await page.locator('input[autocomplete="current-password"]').fill(password)
   await page.getByRole('button', { name: '登录' }).click()
