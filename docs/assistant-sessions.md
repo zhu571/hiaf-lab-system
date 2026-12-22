@@ -1135,8 +1135,14 @@
      index-D75MYvfJ.js。
 136. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `fa6b0c9c`（含 #604 刷新项目
      选项后已选项目不可用回退私有会话）上 `workflow_dispatch` run 50940172832
-     **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `d4484f30`（index-D75MYvfJ.js）。
+    **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `d4484f30`（index-D75MYvfJ.js）。
+137. **占位 run 元数据回归测试（#607，仅测试/文档）**：`service_db_test.go` 新增
+     `TestDBPlaceholderRunKeepsPlaceholderMetadata`（`NewService` 未注入 replier → StartRun 占位回答，
+     DB 与结果对象均保持 placeholder/assistant-placeholder-v1），补齐 #584 的另一分支；生产同款
+     PostgreSQL 临时 worktree：gofmt 无输出、定向 3 测试 PASS（3.587s）、整包
+     `go test ./assistant -count=1` PASS（31.089s）；无生产代码/静态改动，生产仍 `d4484f30`
+     （index-D75MYvfJ.js）。
 
 ## 5. 回复链路
 
