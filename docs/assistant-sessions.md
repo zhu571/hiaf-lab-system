@@ -1226,6 +1226,13 @@
      `npx vitest run` 89 文件 / 621 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
      静态产物重建 index-BFF_mPSr.js（112 文件），生产部署 `80356d0d` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BFF_mPSr.js。
+151. **分享过期时钟改为每秒 tick 且列表刷新时立即对齐当前时间（#631，生产 `481a68ca`）**：
+     `shareClock` 间隔 30s→1s，弹窗打开期间过期后约 1 秒内即变为「已过期」并隐藏撤销；
+     `loadShares` 成功写回列表后立即 `shareNow.value=Date.now()`，focus/创建/撤销刷新不回退旧时钟；
+     分享过期 fake-timers vitest 改为推进 20s（每秒 tick 跨过 10:00:20）验证；全量 `npx vitest run`
+     89 文件 / 621 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
+     index-Cw6MI9z8.js（112 文件），生产部署 `481a68ca` 后 `/health` 200、`lab-server` 与
+     `lab-py-agent-interpret` 均 healthy，首页引用 index-Cw6MI9z8.js。
 
 ## 5. 回复链路
 
