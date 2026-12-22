@@ -1391,6 +1391,10 @@
      `KEEP_DAYS=14` 运行后 current asset kept（110 files）、unreferenced old pruned；生产 pull 后
      `./deploy/scripts/archive-frontend-assets.sh` 输出 5087 archived files（已含 #666 新构建资产），
      `/health` 200、旧 chunk 200。无 Go/前端代码改动，部署版本仍 `4925a2a8`。
+178. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `321ddcbf`（含 #671 归档
+     回退路径穿越测试、#673 归档 mtime 保留期修复）上 `workflow_dispatch` run 51033867202
+     **success：Playwright 24 passed (1.6m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `4925a2a8`（index-DZRrrcsR.js）。
 
 ## 5. 回复链路
 
