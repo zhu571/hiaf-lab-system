@@ -258,3 +258,68 @@ curl -s http://127.0.0.1:8000/api/v1/scans?per_page=1 -H "Authorization: Bearer 
 
 回滚：`sudo umount /srv/gc-scans/gc-scans`、恢复 `gc-scan-pull.timer` 与 Windows 计划任务；
 `scan_ingest.py` 按 hash 去重，重复扫描不会重复入库。
+
+## 6. 前端历史哈希资源归档与旧标签页 404 处理
+
+### 6.1 机制
+
+- 每次前端构建后，Vite 会为大部分懒加载 chunk 生成新的内容哈希；如果新版本部署直接移除旧
+  `go-server/static/assets`，已打开的旧标签页点击路由时按旧哈希请求 chunk 会得到 404，表现为
+  “点击其它页面没有反应”。`index.html` 若无缓存控制还会被浏览器启发式缓存。
+- `server` 通过环境变量 `FRONTEND_ASSET_ARCHIVE_DIR`（`deploy/docker-compose.host-update.yml`
+  注入为 `${REPO_ROOT:-/opt/hiaf-lab-system}/.hermes/frontend-assets`，仓库根已只读挂载进容器）
+  启用历史 `/assets/` 回退：当前嵌入产物优先；仅当 `/assets/<带扩展名>` 当前缺失且归档中存在时由归档
+  返回（`Cache-Control: public, max-age=31536000, immutable`）。当前 `index.html` / SPA fallback
+  始终返回嵌入版本并带 `Cache-Control: no-cache, no-store, must-revalidate`；缺失资源 404 带
+  `Cache-Control: no-store`，避免 404 被缓存。
+- `deploy/scripts/archive-frontend-assets.sh` 把当前 `go-server/static/assets` 用 `cp -an` 追加到
+  `.hermes/frontend-assets/assets`：只新增不覆盖同名文件、权限 `a+rX`；`FRONTEND_ASSET_ARCHIVE_KEEP_DAYS`
+  默认 14 天（0 不清理）清理过期归档。`.hermes/update.sh` 已在 `git pull` 前调用该脚本；手工部署也
+  必须先执行它再替换 static。
+
+### 6.2 症状与快速诊断
+
+```bash
+# 旧标签页点击路由无响应时：查看是否大量旧哈希 /assets 404（排除 172.18 容器网段内部调用）
+docker logs lab-server --since 30m 2>&1 | grep '"status":404' | grep -v 'remote_ip":"172.18' | tail -20
+
+# 核对入口与缓存头
+curl -sS -D - -o /dev/null http://127.0.0.1:8000/ | grep -iE '^(HTTP/|cache-control)'
+curl -s http://127.0.0.1:8000/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js' | head -1
+curl -sS -o /dev/null -w 'missing=%{http_code}\n' http://127.0.0.1:8000/assets/not-exist-xyz.js
+
+# 核对容器已读取归档目录
+docker logs lab-server --since 60m 2>&1 | grep -E 'frontend legacy asset archive (enabled|unavailable)'
+ls /opt/hiaf-lab-system/.hermes/frontend-assets/assets | wc -l
+```
+
+预期：`/` 为 `no-cache, no-store, must-revalidate`；旧哈希 chunk 为 200；未知 asset 为
+`404 + Cache-Control: no-store`；日志含 `frontend legacy asset archive enabled`。
+
+### 6.3 恢复步骤（历史 chunk 被替换后）
+
+```bash
+cd /opt/hiaf-lab-system
+# 1) 如现场存在历史构建压缩包（如 /tmp/webui-dist-*.tar.gz），并入归档；已归档的直接跳过
+mkdir -p .hermes/frontend-assets/assets /tmp/hiaf-archive-recover
+for f in /tmp/webui-dist-*.tar.gz; do [ -f "$f" ] && tar -xzf "$f" -C /tmp/hiaf-archive-recover; done
+cp -an /tmp/hiaf-archive-recover/assets/. .hermes/frontend-assets/assets/
+rm -rf /tmp/hiaf-archive-recover
+
+# 2) 把当前 static 也归档（幂等）
+./deploy/scripts/archive-frontend-assets.sh
+
+# 3) 若 server 尚未读取归档：确认 compose 使用 host-update override（含 FRONTEND_ASSET_ARCHIVE_DIR）
+docker inspect lab-server --format '{{range .Config.Env}}{{println .}}{{end}}' | grep FRONTEND_ASSET_ARCHIVE_DIR
+# 缺失时按正常流程重建/重启 server（会先重建镜像，server 入口嵌入最新 static）
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.lab-app.yml \
+  -f deploy/docker-compose.host-update.yml up -d server
+sleep 25
+
+# 4) 验收：旧哈希 200、当前 index 200/no-cache、未知 asset 404/no-store
+curl -sS -o /dev/null -w 'old=%{http_code}\n' http://127.0.0.1:8000/assets/InstrumentMeasureView-pg26FwUD.js
+curl -sS -D - -o /dev/null http://127.0.0.1:8000/ | grep -i '^cache-control'
+```
+
+已打开的旧标签页无需刷新即可恢复懒加载；如浏览器此前已缓存旧资源的 404，让用户 `Ctrl+F5`
+强制刷新一次。归档仅追加/按保留期清理，不影响数据库与静态嵌入构建；回退风险低。
