@@ -1523,6 +1523,10 @@
      test:coverage` 退出码 0；静态产物重建 index-D1WtCmSi.js（113 文件），生产部署 `559195fa` 后首页
      index-D1WtCmSi.js + no-cache、上一版 index-BO9-U7oL.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
      均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+198. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `fa33663c`（含 #704 仪器
+     停止流程防重复点击/失败提示、新 index-D1WtCmSi.js）上 `workflow_dispatch`
+     run 51090264362 **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。
+     无生产代码/静态产物改动，生产仍 `559195fa`（index-D1WtCmSi.js）。
 
 ## 5. 回复链路
 
