@@ -1159,8 +1159,15 @@
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy。
 140. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `0b37710d`（含 #609 行内错误
      横幅 `role="alert"`、#611 取消路径日志与占位元数据修正）上 `workflow_dispatch` run 50948936930
-     **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
+    **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
+141. **占位取消 run 元数据与部分用量 DB 回归测试（#614，仅测试/文档）**：
+     `service_db_test.go` 新增 `TestDBCancelledPlaceholderRunKeepsPlaceholderMetadata`（未注入 replier
+     → 创建 placeholder run + user 消息 → `finishCancelledRun(partial="部分回答", TokenUsage{5,2})`；
+     断言 ErrCancelled、结果对象与 DB 行均 placeholder/assistant-placeholder-v1、status=cancelled、
+     tokens=5/2、assistant_usage 当日 input=5/output=2），锁定 #611 取消路径；生产同款 PostgreSQL
+     临时 worktree：gofmt 无输出、定向 2 测试 PASS（2.393s）、整包 `go test ./assistant -count=1`
+     PASS（32.268s）；无生产代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
