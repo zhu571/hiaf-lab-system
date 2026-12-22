@@ -52,6 +52,7 @@ vi.mock('chart.js', () => {
 import { listInstruments, getWhitelist, getStatus, executeCommand, parseResult } from '@/api/instruments'
 import { listProjects } from '@/api/projects'
 import { listRuns } from '@/api/runs'
+import { createTestData } from '@/api/testdata'
 import InstrumentAiChat from '@/components/business/InstrumentAiChat.vue'
 import FormDialog from '@/components/base/FormDialog.vue'
 
@@ -193,6 +194,48 @@ describe('InstrumentMeasureView 仪器列表', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('新项目批次')
     expect(wrapper.text()).not.toContain('旧项目批次')
+  })
+
+  it('保存测试数据请求在途时重复提交只创建一次', async () => {
+    vi.mocked(listInstruments).mockResolvedValue([])
+    vi.mocked(listProjects).mockReset().mockResolvedValue([
+      { id: 'proj_old', code: 'OLD', name: '旧项目', short_name: '', description: '', status: 'active', created_by: 'u', created_at: '', updated_at: '' } as never
+    ])
+    vi.mocked(listRuns).mockReset().mockResolvedValue({ items: [], total: 0, page: 1 })
+    let resolveCreate!: (value: unknown) => void
+    const pendingCreate = new Promise<unknown>((resolve) => {
+      resolveCreate = resolve
+    })
+    vi.mocked(createTestData).mockReset().mockReturnValueOnce(pendingCreate as never)
+    const wrapper = await mountView('maintainer')
+    wrapper.findComponent(InstrumentAiChat).vm.$emit('save', {
+      instrumentId: 'ins_01',
+      command: 'MEAS:VOLT?',
+      parsed: { type: 'single_value', value: 5, unit: 'V', raw: '5V' }
+    })
+    await flushPromises()
+    const saveDialog = wrapper.findComponent(FormDialog)
+    const selects = saveDialog.findAllComponents({ name: 'ElSelect' })
+    selects[0].vm.$emit('update:modelValue', 'proj_old')
+    selects[0].vm.$emit('change', 'proj_old')
+    selects[2].vm.$emit('update:modelValue', 'voltage')
+    await flushPromises()
+
+    saveDialog.vm.$emit('submit')
+    await Promise.resolve()
+    saveDialog.vm.$emit('submit')
+    await flushPromises()
+    expect(createTestData).toHaveBeenCalledTimes(1)
+    expect(createTestData).toHaveBeenCalledWith('proj_old', {
+      data_type: 'voltage',
+      measurement: 'MEAS:VOLT?',
+      value: 5,
+      measured_at: expect.any(String),
+      notes: 'instrument=ins_01 command=MEAS:VOLT?'
+    })
+    resolveCreate({ id: 'td_01' })
+    await flushPromises()
+    expect(saveDialog.props('modelValue')).toBe(false)
   })
 })
 

@@ -561,6 +561,7 @@ async function onSaveProjectChange(projectId: string) {
 }
 
 async function submitSave() {
+  if (saveLoading.value) return
   if (!saveForm.project_id) {
     ElMessage.warning(t('instrument.pleaseSelectProject'))
     return
