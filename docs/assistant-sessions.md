@@ -1734,6 +1734,15 @@
      `npx vitest run` **94 文件 / 662 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
      0；无生产代码/静态改动，生产仍 `3771b9ba`（index-DUGlDJ0D.js / 113 文件）。
      截至 2026-12-23 05:08 CST，定时队列仍无 02:00 CST 新 schedule run（历史延迟 3–6h），继续观察。
+220. **快速打开两条扫描详情忽略旧 getScan 响应（#747，生产 `65a7f624`）**：
+     `ProjectScansView.vue` 新增 `detailRequestSeq`；`openDetail` 入口递增，成功仅最新写
+     selected/editTitle/editDescription/editTags、catch 仅最新报错、finally 仅最新清 detailLoading，
+     避免快速点 A→B 详情时 A 的迟到响应覆盖 B 的详情。`projectScansView.test.ts` 新增第 4 用例
+     （A deferred / B 立即返回 `MACHINE_B`/`B 标题`，resolve A 后仍只显示 B）；全量
+     `npx vitest run` **94 文件 / 663 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-CTA1jzzS.js（113 文件），生产部署 `65a7f624` 后首页 index-CTA1jzzS.js +
+     no-cache、上一版 index-DUGlDJ0D.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
+     asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
