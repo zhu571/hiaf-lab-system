@@ -213,22 +213,50 @@ func main() {
 // real 404 instead of the SPA fallback — falling back to index.html there makes
 // the browser refuse text/html as JS/CSS and renders a blank page — and every
 // other non-file path falls back to index.html for client-side routing.
-func spaHandler(staticFS fs.FS) http.HandlerFunc {
+func spaHandler(staticFS fs.FS, legacyAssets ...fs.FS) http.HandlerFunc {
 	fileServer := http.FileServer(http.FS(staticFS))
+	var legacyFS fs.FS
+	if len(legacyAssets) > 0 {
+		legacyFS = legacyAssets[0]
+	}
+	var legacyServer http.Handler
+	if legacyFS != nil {
+		legacyServer = http.FileServer(http.FS(legacyFS))
+	}
+	const (
+		noCache     = "no-cache, no-store, must-revalidate"
+		immutable   = "public, max-age=31536000, immutable"
+		assetPrefix = "assets/"
+	)
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if name == "" || name == "." {
 			name = "index.html"
 		}
 		if _, err := fs.Stat(staticFS, name); err == nil {
+			if name == "index.html" {
+				w.Header().Set("Cache-Control", noCache)
+			} else if strings.HasPrefix(name, assetPrefix) {
+				w.Header().Set("Cache-Control", immutable)
+			}
 			fileServer.ServeHTTP(w, r)
 			return
 		}
 		if strings.Contains(path.Base(name), ".") {
+			// 旧页面仍可能按旧哈希请求懒加载 chunk：仅对 /assets/ 下当前产物缺失的文件回退
+			// 到宿主持久化历史归档；index/其它非哈希路径绝不回退旧版本。
+			if legacyServer != nil && strings.HasPrefix(name, assetPrefix) {
+				if _, err := fs.Stat(legacyFS, name); err == nil {
+					w.Header().Set("Cache-Control", immutable)
+					legacyServer.ServeHTTP(w, r)
+					return
+				}
+			}
 			http.NotFound(w, r)
 			return
 		}
 		// SPA fallback: rewrite to index.html
+		w.Header().Set("Cache-Control", noCache)
 		r.URL.Path = "/"
 		fileServer.ServeHTTP(w, r)
 	}
