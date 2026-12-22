@@ -4,9 +4,13 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/go-chi/chi/v5"
 )
 
 func TestSPAHandler(t *testing.T) {
@@ -86,5 +90,37 @@ func TestSPAHandlerLegacyAssetFallbackAndCacheHeaders(t *testing.T) {
 		if got := response.Header().Get("Cache-Control"); got != "no-store" {
 			t.Fatalf("%s Cache-Control = %q, want no-store", p, got)
 		}
+	}
+}
+
+func TestMountFrontendUsesLegacyArchiveEnv(t *testing.T) {
+	archiveDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(archiveDir, "assets"), 0o755); err != nil {
+		t.Fatalf("mkdir archive assets: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(archiveDir, "assets", "legacy-from-archive.js"), []byte("legacy chunk"), 0o644); err != nil {
+		t.Fatalf("write legacy asset: %v", err)
+	}
+	t.Setenv("FRONTEND_ASSET_ARCHIVE_DIR", archiveDir)
+
+	router := chi.NewRouter()
+	mountFrontend(router)
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/assets/legacy-from-archive.js", nil))
+	if response.Code != http.StatusOK || response.Body.String() != "legacy chunk" {
+		t.Fatalf("archive env asset got status=%d body=%q", response.Code, response.Body.String())
+	}
+	if got := response.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+		t.Fatalf("archive env asset Cache-Control = %q", got)
+	}
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "index-") {
+		t.Fatalf("root got status=%d body=%q", response.Code, response.Body.String())
+	}
+	if got := response.Header().Get("Cache-Control"); got != "no-cache, no-store, must-revalidate" {
+		t.Fatalf("root Cache-Control = %q", got)
 	}
 }
