@@ -3864,6 +3864,9 @@ describe('AssistantView', () => {
       await flushPromises()
       expect(wrapper.text()).toContain('已过期')
       expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(false)
+      expect(vi.getTimerCount()).toBeGreaterThan(0)
+      wrapper.unmount()
+      expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
     }
