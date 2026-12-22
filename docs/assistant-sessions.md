@@ -1476,6 +1476,17 @@
      预取会消耗一次性 mock，fixture 改非图片后通过）；`npx vue-tsc --noEmit` 通过、全量
      `npx vitest run` **92 文件 / 637 用例**、`npm run test:coverage` 退出码 0；无生产代码/静态改动，
      生产仍 `c7c8559a`（index-DPVfa-4o.js / 113 文件）。
+192. **附件缩略图在途请求卸载/刷新竞态与 object URL 泄漏修复（#696，生产 `1d95b7d3`）**：
+     `AttachmentList.vue` 与 `AttachmentView.vue` 的 `loadThumbs` 新增组件实例级 `thumbGeneration`：
+     入口递增并作废旧请求；`getAttachmentContent` 返回后若代号已变直接丢弃（不再 `URL.createObjectURL`
+     或写入 map）；全部完成后仅代号一致时发布 `thumbUrls`；`onBeforeUnmount` 先递增代号、revoke 并清空
+     `createdUrls`，避免卸载后在途缩略图泄漏及旧列表覆盖新列表。`attachmentList.test.ts` 新增第 4 用例
+     挂起缩略图请求 → 卸载 → resolve 后断言 `createObjectURL`/`revokeObjectURL` 均未被调用；定向
+     `attachmentList`+`attachmentView` 6 passed；全量 `npx vitest run` **92 文件 / 638 用例**、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建 index-q9l1DPGr.js（113 文件），
+     生产部署 `1d95b7d3` 后首页 index-q9l1DPGr.js + no-cache、上一版 index-DPVfa-4o.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
