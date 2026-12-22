@@ -1440,7 +1440,7 @@ py-agent 侧 `tools/assistant.py`：
   8 个并发 StartRun 仅 1 成功、7 个 ErrQuota、usage.runs=1）、用量查询异常 fail-closed
   （非法 user_id 时 checkDailyQuota 返回底层错误而非 ErrQuota）、上游失败前已回传 token 的 failed
   run 仍回填 run/usage、运行取消（CancelRun 权限/部分回答保存/SSE result 而非 error、取消时用已收到的中途 usage 快照回填
-  cancelled run 的 token、多个 usage 事件取最新快照）、自动摘要（阈值/无新消息不重复/
+  cancelled run 的 token 且 DB model/prompt_version 为 py-agent/assistant-chat-v1、多个 usage 事件取最新快照）、自动摘要（阈值/无新消息不重复/
   关闭不调用 LLM）、分享链接（token 只存哈希/公开快照/撤销/过期/非法 token、公开端点每 IP
   120 次/分钟限流 429 rate_limited + Retry-After:60 且 subject=`ip:<host>`、配置
   ASSISTANT_SHARE_RATE_LIMIT 默认 120/可调 0..10000/0=关闭、非法值启动失败）、
