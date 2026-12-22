@@ -26,7 +26,7 @@ vi.mock('@/api/projects', () => ({
   listProjects: vi.fn().mockResolvedValue([])
 }))
 
-import { createTodo, deferTodo, listTodos, doneTodo, getNotificationTopic } from '@/api/todos'
+import { createTodo, deferTodo, listTodos, doneTodo, getNotificationTopic, provisionTopic, redeemTopic } from '@/api/todos'
 import { todayInShanghai } from '@/utils/datetime'
 
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
@@ -174,5 +174,34 @@ describe('TodoView 列表', () => {
     await flushPromises()
     expect(deferTodo).toHaveBeenCalledWith('todo_defer')
     expect(deferButton().attributes('disabled')).toBeUndefined()
+  })
+
+  it('生成订阅凭据与兑换请求在途时忽略重复点击', async () => {
+    vi.mocked(listTodos).mockReset().mockResolvedValue([])
+    let resolveProvision!: (value: { provision_token: string }) => void
+    let resolveRedeem!: (value: { username: string; password: string }) => void
+    const pendingProvision = new Promise<{ provision_token: string }>((resolve) => {
+      resolveProvision = resolve
+    })
+    const pendingRedeem = new Promise<{ username: string; password: string }>((resolve) => {
+      resolveRedeem = resolve
+    })
+    vi.mocked(provisionTopic).mockReset().mockReturnValueOnce(pendingProvision as never)
+    vi.mocked(redeemTopic).mockReset().mockReturnValueOnce(pendingRedeem as never)
+    const wrapper = await mountView('member')
+    const provisionButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '生成订阅凭据')!
+    await provisionButton().trigger('click')
+    await provisionButton().trigger('click')
+    expect(provisionTopic).toHaveBeenCalledTimes(1)
+    resolveProvision({ provision_token: 'tok_01' })
+    await flushPromises()
+    const redeemButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '兑换')!
+    await redeemButton().trigger('click')
+    await redeemButton().trigger('click')
+    expect(redeemTopic).toHaveBeenCalledTimes(1)
+    expect(redeemTopic).toHaveBeenCalledWith('tok_01')
+    resolveRedeem({ username: 'u_ntfy', password: 'p_ntfy' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('u_ntfy')
   })
 })
