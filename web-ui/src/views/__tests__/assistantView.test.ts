@@ -3836,6 +3836,39 @@ describe('AssistantView', () => {
     expect(wrapper.text()).not.toContain('加载项目列表失败')
   })
 
+  it('分享弹窗保持打开跨过过期时间后自动显示已过期并隐藏撤销按钮', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-22T10:00:00+08:00'))
+      vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+      vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+      vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+      vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+      vi.mocked(getAssistantUsage).mockResolvedValue({
+        date: '2026-12-22',
+        runs: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        tool_calls: 0,
+        run_limit: 100
+      })
+      vi.mocked(listAssistantShares).mockResolvedValue({
+        items: [{ ...makeShare('sh_expiring', 'sess_01'), expires_at: '2026-12-22T10:00:20+08:00' }]
+      })
+      const wrapper = await mountView()
+      await wrapper.findAll('button').find((b) => b.text().trim() === '分享')!.trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).toContain('有效')
+      expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(true)
+      vi.advanceTimersByTime(30_000)
+      await flushPromises()
+      expect(wrapper.text()).toContain('已过期')
+      expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('窗口重新获得焦点时若分享弹窗打开则刷新分享列表（更新过期状态）', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })

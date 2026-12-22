@@ -520,7 +520,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -638,6 +638,8 @@ const creatingShareSessionId = ref('')
 const revokingShareId = ref('')
 const shareDays = ref(7)
 const createdShareUrl = ref('')
+const shareNow = ref(Date.now())
+let shareClock: ReturnType<typeof setInterval> | undefined
 const attachments = ref<AssistantAttachment[]>([])
 const uploadingAttachment = ref(false)
 const uploadingAttachmentSessionId = ref('')
@@ -1375,6 +1377,7 @@ async function openAdminSession(sessionId: string) {
 async function openShareDialog() {
   createdShareUrl.value = ''
   shareDays.value = 7
+  shareNow.value = Date.now()
   // 清空上一个会话的分享列表，失败时也不会残留可误操作的旧链接
   shares.value = []
   shareDialog.value = true
@@ -1462,14 +1465,32 @@ async function revokeShare(share: AssistantShare) {
 }
 
 function shareIsActive(share: AssistantShare) {
-  return !share.revoked_at && new Date(share.expires_at).getTime() > Date.now()
+  return !share.revoked_at && new Date(share.expires_at).getTime() > shareNow.value
 }
 
 function shareStatusLabel(share: AssistantShare) {
   if (share.revoked_at) return t('assistant.shareStatusRevoked')
-  if (new Date(share.expires_at).getTime() <= Date.now()) return t('assistant.shareStatusExpired')
+  if (new Date(share.expires_at).getTime() <= shareNow.value) return t('assistant.shareStatusExpired')
   return t('assistant.shareStatusActive')
 }
+
+function stopShareClock() {
+  if (shareClock !== undefined) {
+    window.clearInterval(shareClock)
+    shareClock = undefined
+  }
+}
+
+// 分享弹窗保持打开时定期推进当前时间，过期后状态与「撤销」按钮无需等 focus 即可更新。
+watch(shareDialog, (open) => {
+  stopShareClock()
+  if (open) {
+    shareNow.value = Date.now()
+    shareClock = window.setInterval(() => {
+      shareNow.value = Date.now()
+    }, 30_000)
+  }
+})
 
 async function archiveActive() {
   const sessionId = activeId.value
@@ -1620,6 +1641,7 @@ function handleVisibilityChange() {
 }
 
 onBeforeUnmount(() => {
+  stopShareClock()
   window.removeEventListener('focus', handleAssistantFocus)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
