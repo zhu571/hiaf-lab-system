@@ -1180,6 +1180,11 @@
      `npx vitest run src/views/__tests__/assistantView.test.ts` 86 passed（约 2.9s，此前约 3.8–4.0s）、
      全量 `npx vitest run` 89 文件 / 620 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
      无生产代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
+144. **真实 replier 取消 run 的 DB 元数据断言（#619，仅测试/文档）**：扩展既有 `TestDBCancelRun`
+     查询 `assistant_runs.model/prompt_version`，断言真实 blockingReplier 被取消后落库为
+     `py-agent/assistant-chat-v1`（与 #614 占位取消断言互补）；生产同款 PostgreSQL 临时 worktree：
+     gofmt 无输出、定向 2 测试 PASS（2.404s）、整包 `go test ./assistant -count=1` PASS（32.387s）；
+     无生产代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
