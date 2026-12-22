@@ -1123,8 +1123,16 @@
      `b3ce3af`（index-rCqz5t1l.js）。
 134. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `1ca5b85`（含 #600 窗口
      focus 刷新项目选项）上 `workflow_dispatch` run 50935602012
-     **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `b3ce3af`（index-rCqz5t1l.js）。
+    **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `b3ce3af`（index-rCqz5t1l.js）。
+135. **刷新项目选项后发现已选项目不可用时回退私有会话（#604，生产 `d4484f30`）**：`loadProjects`
+     成功写回最新 active 列表后，若 `newProject` 非空且不在列表中（其它标签页归档/移除）则重置为
+     空串，避免用不可用 project_id 创建；`projectsLoadError` 失败分支不改选择。新增 1 个 vitest
+     （`ElSelect` emit `update:modelValue='p_old'` → 断言 props.modelValue；focus 刷新返回空列表 →
+     断言回退 `''`）；全量 `npx vitest run` 89 文件 / 620 用例、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 通过；静态产物重建 index-D75MYvfJ.js（112 文件），生产部署 `d4484f30`
+     后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用
+     index-D75MYvfJ.js。
 
 ## 5. 回复链路
 
