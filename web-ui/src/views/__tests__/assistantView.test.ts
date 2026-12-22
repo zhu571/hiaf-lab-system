@@ -3985,6 +3985,29 @@ describe('AssistantView', () => {
     expect(listProjects).toHaveBeenCalledTimes(2)
   })
 
+  it('focus 与 visibilitychange 紧邻触发时 500ms 内只刷新一次，避免重复请求', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listProjects).mockReset()
+    vi.mocked(listProjects).mockResolvedValue([])
+    const wrapper = await mountView()
+    const before = vi.mocked(listProjects).mock.calls.length
+    window.dispatchEvent(new Event('focus'))
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(vi.mocked(listProjects).mock.calls.length - before).toBe(1)
+  })
+
   it('刷新项目选项后发现已选项目不再可用时清空选择回退私有会话', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })

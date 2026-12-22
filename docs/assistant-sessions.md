@@ -1475,6 +1475,9 @@ py-agent 侧 `tools/assistant.py`：
   归档的项目选项；分享弹窗打开时还会重新 `loadShares()`，让已过期状态与撤销按钮按当前时间更新；
   管理员「跨用户工具调用」弹窗打开时还会重新 `loadAdminCalls()`，同步其它管理员处理后的待审批/
   已处理状态。
+  `handleAssistantFocus` 记录 `lastAssistantFocusAt`：浏览器切回标签页常在毫秒内同时触发
+  `window focus` 与 `visibilitychange`，500ms 内的重复通知只刷新一轮 usage/stats/projects（及打开
+  中的弹窗列表），避免重复请求；超过 500ms 后的下一次 focus 正常刷新。
   分享弹窗保持打开期间另有 1 秒间隔的 `shareClock` 推进 `shareNow`，`shareIsActive`/
   `shareStatusLabel` 均按 `shareNow` 判断，跨过 `expires_at` 后无需 focus 即可自动变为「已过期」
   并隐藏「撤销」；`loadShares` 成功写回列表时也立即对齐当前时间；弹窗关闭或组件卸载时
@@ -1728,6 +1731,7 @@ py-agent 侧 `tools/assistant.py`：
   管理员调用记录弹窗打开时窗口重新获得焦点会再次按当前筛选加载调用列表、
   窗口重新获得焦点时重新调用 `listProjects` 刷新项目选项（测试 afterEach 统一 unmount 挂载的
   wrapper 清理 window focus 监听器，故可精确断言挂载 1 次 + focus 后共 2 次）、
+  focus 紧邻重复触发时 500ms 内只刷新一次项目列表（避免 focus+visibilitychange 双请求）、
   管理员只读查看会话详情失败保留弹窗显示错误与重试，重试成功后渲染详情内容、
   配额重校验期间切换会话后旧会话的待发内容不会继续发送、
   输入搜索词但未回车时加载更多仍使用上次已应用的搜索条件（q 为空、offset 50 正常追加第 51 条）、
