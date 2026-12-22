@@ -18,7 +18,7 @@
           </el-button>
         </div>
       </div>
-      <div v-if="projectsLoadError" class="assistant-inline-error assistant-projects-error">
+      <div v-if="projectsLoadError" role="alert" class="assistant-inline-error assistant-projects-error">
         <span>{{ t('assistant.projectsLoadFailed') }}</span>
         <el-button link type="primary" size="small" @click="loadProjects">{{ t('common.retry') }}</el-button>
       </div>
@@ -40,7 +40,7 @@
           {{ t('assistant.usageTokens', { input: usage.input_tokens, output: usage.output_tokens }) }}
         </span>
       </div>
-      <div v-if="usageLoadError" class="assistant-inline-error">
+      <div v-if="usageLoadError" role="alert" class="assistant-inline-error">
         <span>{{ t('assistant.usageLoadFailed') }}</span>
         <el-button link type="primary" size="small" @click="loadUsage">{{ t('common.retry') }}</el-button>
       </div>
@@ -62,7 +62,7 @@
           <span>{{ t('assistant.statsTokens') }} {{ stats.input_tokens }}/{{ stats.output_tokens }}</span>
         </div>
       </div>
-      <div v-if="isAdmin && statsLoadError" class="assistant-inline-error">
+      <div v-if="isAdmin && statsLoadError" role="alert" class="assistant-inline-error">
         <span>{{ t('assistant.statsLoadFailed') }}</span>
         <el-button link type="primary" size="small" @click="loadStats">{{ t('common.retry') }}</el-button>
       </div>
@@ -78,7 +78,7 @@
       </el-empty>
       <el-empty v-else-if="!sessions.length" :description="t('assistant.emptySessions')" />
       <template v-else>
-        <div v-if="sessionsLoadError" class="assistant-inline-error assistant-sessions-error">
+        <div v-if="sessionsLoadError" role="alert" class="assistant-inline-error assistant-sessions-error">
           <span>{{ t('assistant.loadFailed') }}</span>
           <el-button link type="primary" size="small" @click="loadSessions">{{ t('common.retry') }}</el-button>
         </div>
@@ -175,7 +175,7 @@
         <p v-if="activeSession.summary" class="assistant-summary">
           {{ t('assistant.summaryLabel') }}：{{ activeSession.summary }}
         </p>
-        <div v-if="toolCallsLoadError" class="assistant-inline-error">
+        <div v-if="toolCallsLoadError" role="alert" class="assistant-inline-error">
           <span>{{ t('assistant.toolCallsLoadFailed') }}</span>
           <el-button link type="primary" size="small" @click="loadToolCalls">{{ t('common.retry') }}</el-button>
         </div>
@@ -215,7 +215,7 @@
         </el-empty>
         <el-empty v-else-if="!messages.length" :description="t('assistant.emptyMessages')" />
         <template v-else>
-          <div v-if="messagesLoadError" class="assistant-inline-error assistant-messages-error">
+          <div v-if="messagesLoadError" role="alert" class="assistant-inline-error assistant-messages-error">
             <span>{{ t('assistant.messagesFailed') }}</span>
             <el-button link type="primary" size="small" @click="loadMessages">{{ t('common.retry') }}</el-button>
           </div>
@@ -285,7 +285,7 @@
             >
               {{ att.filename }}
             </el-tag>
-            <span v-if="attachmentsLoadError" class="assistant-inline-error">
+            <span v-if="attachmentsLoadError" role="alert" class="assistant-inline-error">
               {{ t('assistant.attachmentLoadFailed') }}
               <el-button link type="primary" size="small" @click="loadAttachments">{{ t('common.retry') }}</el-button>
             </span>
@@ -437,7 +437,7 @@
         <el-button size="small" @click="loadShares">{{ t('common.retry') }}</el-button>
       </el-empty>
       <template v-else>
-        <div v-if="sharesLoadError" class="assistant-inline-error">
+        <div v-if="sharesLoadError" role="alert" class="assistant-inline-error">
           <span>{{ t('assistant.shareLoadFailed') }}</span>
           <el-button link type="primary" size="small" @click="loadShares">{{ t('common.retry') }}</el-button>
         </div>

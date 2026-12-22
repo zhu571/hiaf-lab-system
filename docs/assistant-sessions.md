@@ -1325,6 +1325,8 @@ py-agent 侧 `tools/assistant.py`：
 附件上传/删除未落定时 `composerAttachmentsBusy` 禁用发送按钮，`sendMessage` 同样拦截（Ctrl+Enter
   提示 `assistant.attachmentBusy`），上传完成后才可发送，避免本轮 run 看不到新附件或仍引用待删除附件。
   `loadAttachments` 失败时保留旧附件并在附件行内显示「加载附件失败」与「重试」按钮，不再静默清空。
+  所有 `.assistant-inline-error` 行内错误横幅（项目/用量/统计/会话/工具/消息/附件/分享）带
+  `role="alert"`，出现时供屏幕阅读器即时播报。
 - 提问走 `/runs/stream`，逐字渲染助手回复；生成中可点「停止」调用取消接口，服务端结果回来保留部分回答；
 `stopGeneration` 捕获发起时 `runId`，若取消接口等待期间 run 已自然完成/被替换（`currentRunId`
 已变化）则不再对已成功的本轮误报 `stopFailed`；服务端 `CancelRun` 对已不在运行的 run 返回
@@ -1460,7 +1462,8 @@ py-agent 侧 `tools/assistant.py`：
   停止接口返回 400（run 已结束但 result 尚未到达）时不提示失败，随后 result 正常收尾渲染回答、
   输入区提示不再显示「AI 运行时尚未接入」旧文案而显示模型生成/人工审批提示、
   消息首屏加载失败显示错误态与重试按钮，重试成功后渲染消息且不残留空态、
-  已有消息时重载失败保留旧消息并在滚动容器外显示行内错误与重试（不在 `.assistant-messages` 内），
+  已有消息时重载失败保留旧消息并在滚动容器外显示行内错误（`role="alert"`）与重试（不在
+  `.assistant-messages` 内），
   重试成功后错误消失并渲染恢复后的消息、
   会话列表首屏加载失败显示错误态与重试按钮，重试成功后显示会话且不残留空态、
   会话列表刷新失败保留旧列表并显示行内错误与重试、同时隐藏旧「加载更多会话」，重试成功后错误消失
