@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTestI18n } from '@/test-utils/setup'
 import type { ScanItem } from '@/api/scans'
 
@@ -18,7 +19,7 @@ vi.mock('@/api/scans', () => ({
 }))
 
 import ProjectScansView from '@/views/ProjectScansView.vue'
-import { listScans, uploadScan } from '@/api/scans'
+import { getScan, listScans, uploadScan, voidScan } from '@/api/scans'
 
 function makeScan(id: string, filename: string, overrides: Partial<ScanItem> = {}): ScanItem {
   return {
@@ -143,5 +144,29 @@ describe('ProjectScansView filter loading', () => {
     await flushPromises()
     expect(listScans).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('上传扫描.csv')
+  })
+
+  it('作废扫描取消确认不发请求不报错；API 失败显示作废失败提示', async () => {
+    const scan = makeScan('scan_void', '待作废.csv')
+    vi.mocked(listScans).mockReset().mockResolvedValue({ items: [scan], total: 1, page: 1, per_page: 20 })
+    vi.mocked(getScan).mockReset().mockResolvedValue(scan)
+    vi.mocked(voidScan).mockReset().mockRejectedValueOnce(new Error('void api down'))
+    vi.mocked(ElMessage.error).mockClear()
+    const wrapper = await mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '详情')!.trigger('click')
+    await flushPromises()
+    const voidButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '作废')!
+    vi.mocked(ElMessageBox.prompt).mockRejectedValueOnce('cancel').mockResolvedValueOnce({ value: '数据异常' } as never)
+    await voidButton().trigger('click')
+    await flushPromises()
+    expect(voidScan).not.toHaveBeenCalled()
+    expect(ElMessage.error).not.toHaveBeenCalled()
+
+    await voidButton().trigger('click')
+    await flushPromises()
+    expect(voidScan).toHaveBeenCalledWith('scan_void', '数据异常')
+    expect(ElMessage.error).toHaveBeenCalledWith('作废扫描失败')
+    expect(voidButton().attributes('disabled')).toBeUndefined()
   })
 })
