@@ -1353,6 +1353,12 @@
      资源 404 `Cache-Control: no-store`、归档保留期脚本）上 `workflow_dispatch` run 51015950022
      **success：Playwright 24 passed (1.7m)**；普通 push/pull_request CI 均 success。无生产代码/
      静态产物改动，生产仍 `41eb0f6f`（index-CoX52hVU.js）。
+172. **`FRONTEND_ASSET_ARCHIVE_DIR` 装配回归测试（#664，仅测试/文档）**：`main_test.go` 新增
+     `TestMountFrontendUsesLegacyArchiveEnv`：`t.TempDir()` 写入 `assets/legacy-from-archive.js`，
+     `t.Setenv("FRONTEND_ASSET_ARCHIVE_DIR", dir)` 后调用真实 `mountFrontend(chi.NewRouter())`；断言
+     旧资源 200 + `legacy chunk` + immutable，根 `/` 200 且 body 含当前嵌入 `index-`、Cache-Control
+     no-cache（归档不覆盖当前 index）；生产 worktree gofmt 无输出，CI go-test success；无生产代码/
+     静态改动，生产仍 `41eb0f6f`（index-CoX52hVU.js）。
 
 ## 5. 回复链路
 
