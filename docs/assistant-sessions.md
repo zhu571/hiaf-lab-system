@@ -1491,6 +1491,14 @@
      缩略图在途请求卸载泄漏修复、新 index-q9l1DPGr.js）上 `workflow_dispatch`
      run 51073862947 **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。
      无生产代码/静态产物改动，生产仍 `1d95b7d3`（index-q9l1DPGr.js）。
+194. **缩略图刷新竞态与 AttachmentView 卸载泄漏回归测试（#699，仅测试/文档）**：
+     `attachmentList.test.ts` 新增第 5 用例：旧图 `att_old` 缩略图请求挂起时 props 切到新列表 →
+     新图 `att_new` 立即返回 `blob:new-thumb`，随后 resolve 旧 blob 断言 `createObjectURL` 只调用
+     一次（仅新图）、`.att-thumb img` src 仍 `blob:new-thumb`、卸载只 revoke 一次新 URL；
+     `attachmentView.test.ts` 新增第 3 用例：页面图片缩略图请求挂起时 `unmount()` 再 resolve，
+     断言 `createObjectURL`/`revokeObjectURL` 均未调用。定向 2 文件 / 8 passed；全量
+     `npx vitest run` **92 文件 / 640 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；
+     无生产代码/静态改动，生产仍 `1d95b7d3`（index-q9l1DPGr.js / 113 文件）。
 
 ## 5. 回复链路
 
