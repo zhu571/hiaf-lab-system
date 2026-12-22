@@ -1792,6 +1792,18 @@
      部署一致；cron 延迟约 4h50m，仍在历史 3–6h 区间），06:52:45 CST 完成 **success**，
      Playwright E2E **24 passed (1.5m)，无 flaky/failed**；job 中 go-test/frontend-test/python-check
      等 CI 全部通过，仅 Restore go cache 因无 go.sum 警告。无生产代码/静态改动。
+227. **气压控制 PV 写入串行化，A5Max/清除联锁确认前占用 busy（#760，生产 `0ec0b14f`）**：
+     `GasControlView.vue` `write` 入口增加 `if (writeBusy.value) return`，并支持可选 confirm
+     回调在 busy 占用后先弹确认（拒绝/取消静默 return、finally 释放），避免极快重复点击并发
+     启动/停止/阀门/参数等真实 PV 写入；`setA5Max` / `clearA5` 改走该 confirm，确认挂起即 busy、
+     按钮 loading/disabled，确认后仅写一次。`gasControlView.test.ts` 新增第 3 用例（deferred
+     gasCellStart 连点两次只调用 1 次；最后一个数值输入 emit 50 + deferred confirm，首次点修改
+     A5Max 后按钮 disabled、再点 confirm 仍 1 次且 gasCellA5Max 未调用，resolve 后仅调用 1 次
+     `gasCellA5Max(50)`）；全量 `npx vitest run` **94 文件 / 670 用例**、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0；静态产物重建 index-Bi_AQ3ln.js（113 文件），生产部署
+     `0ec0b14f` 后首页 index-Bi_AQ3ln.js + no-cache、上一版 index-BHoKecuO.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
