@@ -1787,6 +1787,11 @@
      0；静态产物重建 index-BHoKecuO.js（113 文件），生产部署 `bdb0141a` 后首页 index-BHoKecuO.js +
      no-cache、上一版 index-DZjx-zDX.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
      asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+226. **2026-12-23 定时夜间 E2E 自然运行通过（仅验证/文档）**：GitHub 定时队列于
+     06:49:38 CST 创建 schedule run `51190614400`（head `bdb0141a`，与生产附件绑定/删除防重入
+     部署一致；cron 延迟约 4h50m，仍在历史 3–6h 区间），06:52:45 CST 完成 **success**，
+     Playwright E2E **24 passed (1.5m)，无 flaky/failed**；job 中 go-test/frontend-test/python-check
+     等 CI 全部通过，仅 Restore go cache 因无 go.sum 警告。无生产代码/静态改动。
 
 ## 5. 回复链路
 
