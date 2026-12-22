@@ -1334,6 +1334,13 @@
      run 51008551454 **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。
      另复核生产近 50 分钟非容器网段 404 为 0、近 20 分钟无旧 chunk 404；无生产代码/静态产物改动，
      生产仍 `32aefc8d`（index-CoX52hVU.js）。
+169. **归档脚本增加保留期并标记可执行（#659，部署脚本/文档）**：
+     `deploy/scripts/archive-frontend-assets.sh` 增加 `FRONTEND_ASSET_ARCHIVE_KEEP_DAYS`（默认 14 天，
+     0 表示永不清理），复制后按 `-mtime +N` 清理过期历史哈希文件，避免长期部署累积占满磁盘；Git
+     mode 设为 100755；AGENTS §7 同步。生产临时目录验证 `bash -n` 通过、30 天前 `old-chunk.js` 在
+     `KEEP_DAYS=14` 时被删而当前 `fresh-chunk.js` 保留、`KEEP_DAYS=0` 时 old 保留；生产 pull 后
+     `./deploy/scripts/archive-frontend-assets.sh` 输出 5031 archived files、`update.sh` 语法 OK、
+     `/health` 200、旧 chunk 仍 200。无 Go/前端代码改动，部署版本仍 `32aefc8d`。
 
 ## 5. 回复链路
 
