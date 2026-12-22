@@ -1514,6 +1514,15 @@
      AI 对话扫频流程自动轮询 + 响应式代理写入修复、新 index-BO9-U7oL.js）上 `workflow_dispatch`
      run 51084120976 **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。
      无生产代码/静态产物改动，生产仍 `6afd4bcb`（index-BO9-U7oL.js）。
+197. **仪器停止流程防重复点击与失败提示（#704，生产 `559195fa`）**：`InstrumentAiChat.vue` 停止按钮
+     绑定 `stopping` loading/disabled；`stopInstrumentFlow` 已有 `stopping` 直接返回，开始时清旧
+     `aiError`，成功继续轮询，失败显示 `err.message` 或新增 i18n `instrument.stopFlowFailed`
+     （zh 停止流程失败 / en Failed to stop flow），finally 恢复可重试。新增 2 个 vitest（挂起时重复点击
+     只发一次 stopFlow、成功后按钮恢复且继续 getFlow；reject 非 Error 显示回退文案且不额外轮询），
+     共 4 用例；全量 `npx vitest run` **93 文件 / 644 用例**、`npx vue-tsc --noEmit`、`npm run
+     test:coverage` 退出码 0；静态产物重建 index-D1WtCmSi.js（113 文件），生产部署 `559195fa` 后首页
+     index-D1WtCmSi.js + no-cache、上一版 index-BO9-U7oL.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
+     均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
