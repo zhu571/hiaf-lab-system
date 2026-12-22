@@ -1016,6 +1016,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 func (s *Service) checkDailyQuota(ctx context.Context, userID string) error {
 	usage, err := s.repo.TodayUsage(ctx, userID)
 	if err != nil {
+		slog.Warn("assistant daily quota usage lookup failed; rejecting run", "user_id", userID, "error", err)
 		return err
 	}
 	if usage.Runs >= s.runLimitFor(userRoleFromContext(ctx)) {
