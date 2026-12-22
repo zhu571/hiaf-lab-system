@@ -1597,6 +1597,17 @@
      候选命令确认前占用 running 防并发执行、新 index-BVMcQUJL.js）上 `workflow_dispatch`
      run 51119933736 **success：Playwright 24 passed (1.9m)，无 flaky**；普通 push/pull_request CI
      均 success。无生产代码/静态产物改动，生产仍 `95dce541`（index-BVMcQUJL.js）。
+206. **保存到测试数据弹窗项目切换 run 列表竞态（#720，生产 `f1546747`）**：
+     `InstrumentMeasureView.vue` 的 `onSaveProjectChange` 原无请求序号，快速从项目 A 切到 B 时 A 的
+     `listRuns` 迟到响应会覆盖 B 的批次选项，导致把 A 的 `run_id` 随 B 项目提交（或旧失败误报）。
+     新增实例级 `saveRunsRequestSeq`，入口递增，成功/失败仅在 seq 仍为最新时更新 `saveRuns` 或提示；
+     旧响应丢弃。`instrumentMeasureView.test.ts` 新增第 5 用例（打开真实 `InstrumentAiChat` emit
+     save → `FormDialog` modelValue=true 且 3 个 ElSelect，项目先选 A 再选 B，deferred listRuns 先
+     resolve 新项目「新项目批次」再 resolve 旧「旧项目批次」，断言仍只显示新项目批次）；全量
+     `npx vitest run` **93 文件 / 649 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-Cs-O_rTN.js（113 文件），生产部署 `f1546747` 后首页 index-Cs-O_rTN.js +
+     no-cache、上一版 index-BVMcQUJL.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
+     immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
