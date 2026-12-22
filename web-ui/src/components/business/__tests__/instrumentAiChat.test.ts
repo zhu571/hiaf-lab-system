@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import InstrumentAiChat from '@/components/business/InstrumentAiChat.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import type { FlowSession, InstrumentSummary } from '@/api/instruments'
@@ -14,7 +15,14 @@ vi.mock('@/api/instruments', () => ({
   stopFlow: vi.fn()
 }))
 
-import { createFlow, createLease, getFlow, stopFlow } from '@/api/instruments'
+import {
+  createFlow,
+  createLease,
+  executeCommandWithMeta,
+  getFlow,
+  interpretCommand,
+  stopFlow
+} from '@/api/instruments'
 
 function makeFlow(overrides: Partial<FlowSession> = {}): FlowSession {
   return {
@@ -309,5 +317,52 @@ describe('InstrumentAiChat flow polling', () => {
     await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()
     expect(getFlow).not.toHaveBeenCalled()
+  })
+
+  it('黄色候选命令确认弹窗挂起时忽略重复点击，确认后只执行一次', async () => {
+    vi.mocked(interpretCommand).mockResolvedValue({
+      data: {
+        status: 'ok',
+        command: 'CONF:VOLT 10',
+        risk: 'yellow',
+        params: { volt: 10 },
+        explanation: '设置电压',
+        validation: { ok: true }
+      },
+      requestId: 'req_ai'
+    } as never)
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(executeCommandWithMeta).mockReset().mockResolvedValue({
+      data: { response: 'OK' },
+      requestId: 'req_exec'
+    } as never)
+    const wrapper = mountBasicChat()
+    ;(wrapper.vm as unknown as { openAiFor: (ins: InstrumentSummary) => void }).openAiFor({
+      id: 'hioki_im3536',
+      name: 'HIOKI IM3536'
+    } as InstrumentSummary)
+    await nextTick()
+    await wrapper.find('textarea').setValue('设置电压 10V')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '发送')!.trigger('click')
+    await flushPromises()
+    const executeButton = wrapper.findAll('button').find((b) => b.text().trim() === '执行')!
+    await executeButton.trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(executeCommandWithMeta).not.toHaveBeenCalled()
+    await executeButton.trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(executeCommandWithMeta).not.toHaveBeenCalled()
+
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(executeCommandWithMeta).toHaveBeenCalledTimes(1)
+    expect(executeCommandWithMeta).toHaveBeenCalledWith('hioki_im3536', 'CONF:VOLT 10', { volt: 10 })
+    expect(wrapper.text()).toContain('OK')
+    expect(wrapper.text()).toContain('req_exec')
+    wrapper.unmount()
   })
 })
