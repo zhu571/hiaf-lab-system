@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
+import { ElMessageBox } from 'element-plus'
 import AdminUsersView from '@/views/AdminUsersView.vue'
+import FormDialog from '@/components/base/FormDialog.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/auth'
@@ -23,7 +26,7 @@ vi.mock('@/api/auth', () => ({
   logout: vi.fn()
 }))
 
-import { listInvitationCodes, listUsers, updateUser } from '@/api/auth'
+import { createInvitationCode, listInvitationCodes, listUsers, revokeInvitationCode, updateUser } from '@/api/auth'
 
 function makeUser(overrides: Partial<UserInfo> = {}): UserInfo {
   return {
@@ -148,5 +151,68 @@ describe('AdminUsersView 用户列表', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('USED01')
     expect(wrapper.text()).not.toContain('ACTIVE_OLD')
+  })
+
+  it('生成邀请码请求在途时重复提交只创建一次', async () => {
+    vi.mocked(listUsers).mockResolvedValue([])
+    vi.mocked(listInvitationCodes).mockReset().mockResolvedValue({ items: [] } as never)
+    let resolveCreate!: (value: unknown) => void
+    const pendingCreate = new Promise<unknown>((resolve) => {
+      resolveCreate = resolve
+    })
+    vi.mocked(createInvitationCode).mockReset().mockReturnValueOnce(pendingCreate as never)
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '生成邀请码')!.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent(FormDialog)
+    dialog.vm.$emit('submit')
+    await Promise.resolve()
+    dialog.vm.$emit('submit')
+    await flushPromises()
+    expect(createInvitationCode).toHaveBeenCalledTimes(1)
+    expect(createInvitationCode).toHaveBeenCalledWith({})
+    resolveCreate({ data: { invitation: { id: 'inv_new' }, code: 'ONE-TIME-CODE' }, requestId: 'req-gen' })
+    await flushPromises()
+    expect(listInvitationCodes).toHaveBeenCalledTimes(2)
+  })
+
+  it('撤销邀请码确认/请求在途时忽略重复点击，只撤销一次', async () => {
+    vi.mocked(listUsers).mockResolvedValue([])
+    const activeInvitation = {
+      id: 'inv_01',
+      code_prefix: 'ACT001',
+      status: 'active' as const,
+      created_by: 'admin_self',
+      used_by: null,
+      expires_at: '2026-12-30T00:00:00+08:00',
+      used_at: null,
+      revoked_at: null,
+      created_at: '2026-12-23T00:00:00+08:00'
+    }
+    vi.mocked(listInvitationCodes)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [activeInvitation] } as never)
+      .mockResolvedValueOnce({ items: [] } as never)
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(revokeInvitationCode).mockReset().mockResolvedValueOnce({ data: activeInvitation, requestId: 'req-revoke' } as never)
+    const wrapper = await mountView()
+    const revokeButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '撤销')!
+    await revokeButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(revokeButton().attributes('disabled')).toBeDefined()
+    await revokeButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(revokeInvitationCode).not.toHaveBeenCalled()
+
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(revokeInvitationCode).toHaveBeenCalledTimes(1)
+    expect(revokeInvitationCode).toHaveBeenCalledWith('inv_01')
+    expect(wrapper.text()).not.toContain('ACT001')
   })
 })
