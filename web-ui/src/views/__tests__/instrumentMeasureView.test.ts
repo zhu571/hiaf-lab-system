@@ -296,6 +296,38 @@ describe('InstrumentMeasureView 仪器列表', () => {
     expect(executeCommand).toHaveBeenCalledWith('ins_01', 'SET_VOLTAGE', {})
     expect(runButton().attributes('disabled')).toBeUndefined()
   })
+
+  it('快速切换到另一台仪器后，旧仪器的 getStatus 迟到响应不覆盖新仪器状态', async () => {
+    vi.mocked(listInstruments).mockResolvedValue([
+      makeInstrument({ id: 'ins_a', name: '仪器 A' }),
+      makeInstrument({ id: 'ins_b', name: '仪器 B' })
+    ])
+    let resolveOld!: (value: never) => void
+    const oldStatus = new Promise<never>((resolve) => {
+      resolveOld = resolve
+    })
+    vi.mocked(getStatus)
+      .mockReset()
+      .mockReturnValueOnce(oldStatus)
+      .mockResolvedValueOnce({
+        instrument_id: 'ins_b',
+        state: 'error',
+        rate_limited: true
+      } as never)
+    const wrapper = await mountView('maintainer')
+    await wrapper.findAll('button').filter((b) => b.text().trim() === '详情')[0].trigger('click')
+    expect(getStatus).toHaveBeenNthCalledWith(1, 'ins_a')
+    await wrapper.findAll('button').filter((b) => b.text().trim() === '详情')[0].trigger('click')
+    await flushPromises()
+    expect(getStatus).toHaveBeenNthCalledWith(2, 'ins_b')
+    const detail = () => wrapper.find('.ins-detail')
+    expect(detail().text()).toContain('是')
+
+    resolveOld({ instrument_id: 'ins_a', state: 'running', rate_limited: false } as never)
+    await flushPromises()
+    expect(wrapper.find('.ins-detail').text()).toContain('是')
+    expect(wrapper.find('.ins-detail').text()).not.toContain('否')
+  })
 })
 
 describe('InstrumentMeasureView 权限与白名单', () => {
