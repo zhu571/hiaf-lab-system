@@ -1260,6 +1260,9 @@
      `saveRunTokens` 在模型回复后落库失败也保留已消耗 token、#637 助手测试）上 `workflow_dispatch`
      run 50981417631 **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。
      无生产代码/静态产物改动，生产仍 `813beaec`（index-Cw6MI9z8.js）。
+157. **assistant Go 包 `go vet` 静态检查（仅验证/文档）**：在 main `0a8f5d4f` 的临时 worktree 执行
+     `go vet ./assistant`，退出码 0、无告警（覆盖 #611/#623/#627/#635 等 Go 改动后的静态检查）；
+     无代码/静态改动，生产仍 `813beaec`（index-Cw6MI9z8.js）。
 
 ## 5. 回复链路
 
