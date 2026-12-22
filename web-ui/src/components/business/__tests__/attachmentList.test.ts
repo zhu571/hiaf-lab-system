@@ -9,8 +9,12 @@ vi.mock('@/api/attachments', () => ({
   listAttachments: vi.fn(),
   getAttachmentContent: vi.fn()
 }))
+vi.mock('@/utils/downloadBlob', () => ({
+  downloadBlob: vi.fn()
+}))
 
-import { listAttachments } from '@/api/attachments'
+import { listAttachments, getAttachmentContent } from '@/api/attachments'
+import { downloadBlob } from '@/utils/downloadBlob'
 
 describe('AttachmentList', () => {
   it('按 entity_type/entity_id 查询并渲染附件行', async () => {
@@ -21,7 +25,7 @@ describe('AttachmentList', () => {
           original_name: '真空照片.png',
           sha256: 'x',
           description: '',
-          mime_type: 'text/plain',
+          mime_type: 'image/png',
           file_size: 2048,
           created_at: '2026-08-14T09:00:00+08:00',
           updated_at: '2026-08-14T09:00:00+08:00'
@@ -49,6 +53,38 @@ describe('AttachmentList', () => {
     })
     await flushPromises()
     expect(wrapper.text()).toContain('暂无附件')
+  })
+
+  it('点击下载先取附件内容，再统一交给 downloadBlob（保留原名）', async () => {
+    vi.mocked(listAttachments).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'att_01',
+          original_name: '真空数据.txt',
+          sha256: 'x',
+          description: '',
+          mime_type: 'text/plain',
+          file_size: 2048,
+          created_at: '2026-08-14T09:00:00+08:00',
+          updated_at: '2026-08-14T09:00:00+08:00'
+        }
+      ],
+      total: 1,
+      page: 1
+    })
+    const blob = new Blob(['attachment-bytes'], { type: 'text/plain' })
+    vi.mocked(getAttachmentContent).mockReset().mockResolvedValueOnce(blob)
+    vi.mocked(downloadBlob).mockClear()
+    const wrapper = mount(AttachmentList, {
+      props: { entityType: 'daily_report', entityId: 'report_01' },
+      global: { plugins: [createTestI18n()], stubs: { teleport: true } }
+    })
+    await flushPromises()
+    const downloadButton = wrapper.findAll('button').find((b) => b.text().trim() === '下载')!
+    await downloadButton.trigger('click')
+    await flushPromises()
+    expect(getAttachmentContent).toHaveBeenCalledWith('att_01')
+    expect(downloadBlob).toHaveBeenCalledWith(blob, '真空数据.txt')
   })
 })
 
