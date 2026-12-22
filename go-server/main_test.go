@@ -81,7 +81,12 @@ func TestSPAHandlerLegacyAssetFallbackAndCacheHeaders(t *testing.T) {
 	}
 
 	// 只允许 /assets/ 前缀回退旧归档；旧 favicon 或缺失资源仍 404。
-	for _, p := range []string{"/favicon-old.ico", "/assets/missing.js"} {
+	for _, p := range []string{
+		"/favicon-old.ico",
+		"/assets/missing.js",
+		"/assets/../favicon-old.ico",
+		"/assets/%2e%2e/favicon-old.ico",
+	} {
 		response = httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, p, nil))
 		if response.Code != http.StatusNotFound {
