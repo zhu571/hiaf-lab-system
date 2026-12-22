@@ -1699,6 +1699,11 @@
      `97245510` 后首页 index-B-9Vioi7.js + no-cache、上一版 index-DyhAGsOO.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+216. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `3712b845`（含管理后台
+     邀请码筛选切换刷新/旧响应丢弃、生成撤销防重入修复与新 index-B-9Vioi7.js）上
+     `workflow_dispatch` run 51158589508 **success：Playwright 24 passed (1.5m)，无 flaky**；
+     普通 push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `97245510`
+     （index-B-9Vioi7.js）。截至 04:18 CST 仍在等待 2026-12-23 02:00 CST 的定时夜间 run。
 
 ## 5. 回复链路
 
