@@ -1204,8 +1204,12 @@
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy。
 147. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `4e64ce1c`（含 #621 py-agent
      与 #623 Go 的纯空白流式回答拒绝）上 `workflow_dispatch` run 50963541627
-     **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `9e5c1041`（index-uUwkj4YG.js）。
+    **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `9e5c1041`（index-uUwkj4YG.js）。
+148. **最新 main assistant Go 包 race detector 回归（仅验证/文档）**：在 main `1c485890`（含 #623
+     Go `ReplyStream` 纯空白回答拒绝及 #621 py-agent 对齐）临时 worktree + 生产同款 PostgreSQL 上
+     `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
+     33.647s**，无数据竞争；无代码/静态改动，生产仍 `9e5c1041`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
