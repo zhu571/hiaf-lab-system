@@ -104,7 +104,7 @@
 
   <section class="admin-section">
     <div class="section-heading"><h2>{{ t('adminUsers.invitationCodes.title') }}</h2><el-button type="primary" @click="invitationDialog = true">{{ t('adminUsers.invitationCodes.generate') }}</el-button></div>
-    <div class="invitation-filters"><el-select v-model="invitationStatus" clearable><el-option value="active" :label="t('adminUsers.invitationCodes.statusActive')" /><el-option value="used" :label="t('adminUsers.invitationCodes.statusUsed')" /><el-option value="expired" :label="t('adminUsers.invitationCodes.statusExpired')" /><el-option value="revoked" :label="t('adminUsers.invitationCodes.statusRevoked')" /></el-select><el-button @click="loadInvitations">{{ t('adminUsers.refresh') }}</el-button></div>
+    <div class="invitation-filters"><el-select v-model="invitationStatus" class="invitation-status-select" clearable @change="loadInvitations"><el-option value="active" :label="t('adminUsers.invitationCodes.statusActive')" /><el-option value="used" :label="t('adminUsers.invitationCodes.statusUsed')" /><el-option value="expired" :label="t('adminUsers.invitationCodes.statusExpired')" /><el-option value="revoked" :label="t('adminUsers.invitationCodes.statusRevoked')" /></el-select><el-button :loading="invitationLoading" @click="loadInvitations">{{ t('adminUsers.refresh') }}</el-button></div>
     <StateBlock v-if="invitationError" :error="{ message: invitationError }" @retry="loadInvitations" />
     <el-empty v-else-if="!invitations.length && !invitationLoading" :description="t('adminUsers.invitationCodes.empty')" />
     <ResponsiveTable v-else :rows="invitations" :loading="invitationLoading"><el-table-column :label="t('adminUsers.invitationCodes.codePrefix')" prop="code_prefix" /><el-table-column :label="t('adminUsers.invitationCodes.status')"><template #default="{row}"><StatusBadge domain="invitationCode" :value="row.status" /></template></el-table-column><el-table-column :label="t('adminUsers.invitationCodes.expiresAt')"><template #default="{row}">{{ formatDate(row.expires_at) }}</template></el-table-column><el-table-column :label="t('adminUsers.invitationCodes.usedBy')" prop="used_by" /><el-table-column width="100"><template #default="{row}"><el-button v-if="row.status === 'active'" size="small" type="danger" @click="revokeInvitation(row)">{{ t('adminUsers.invitationCodes.revoke') }}</el-button></template></el-table-column></ResponsiveTable>
@@ -215,10 +215,25 @@ const editDisplayName = ref('')
 const editDisabled = ref(false)
 const draft = reactive({ username: '', display_name: '', role: 'member', password: '', join: false, project_id: '', project_role: 'member' })
 const invitations = ref<InvitationCode[]>([]); const invitationStatus = ref(''); const invitationLoading = ref(false); const invitationError = ref(''); const invitationDialog = ref(false); const invitationSaving = ref(false); const invitationExpiry = ref(''); const invitationResultDialog = ref(false); const invitationCode = ref(''); const invitationRequestId = ref('')
+let invitationRequestSeq = 0
 
 onMounted(() => { load(); loadInvitations() })
 
-async function loadInvitations() { invitationLoading.value=true; invitationError.value=''; try { invitations.value=(await listInvitationCodes(invitationStatus.value ? {status: invitationStatus.value} : {})).items } catch(err) { invitationError.value=err instanceof Error?err.message:t('adminUsers.invitationCodes.loadFailed') } finally { invitationLoading.value=false } }
+async function loadInvitations() {
+  const seq = ++invitationRequestSeq
+  invitationLoading.value = true
+  invitationError.value = ''
+  try {
+    const data = await listInvitationCodes(invitationStatus.value ? { status: invitationStatus.value } : {})
+    if (seq !== invitationRequestSeq) return
+    invitations.value = data.items
+  } catch (err) {
+    if (seq !== invitationRequestSeq) return
+    invitationError.value = err instanceof Error ? err.message : t('adminUsers.invitationCodes.loadFailed')
+  } finally {
+    if (seq === invitationRequestSeq) invitationLoading.value = false
+  }
+}
 async function generateInvitation() { invitationSaving.value=true; try { const result=await createInvitationCode(invitationExpiry.value ? {expires_at:new Date(invitationExpiry.value).toISOString()} : {}); invitationCode.value=result.data.code; invitationRequestId.value=result.requestId; invitationDialog.value=false; invitationResultDialog.value=true; invitationExpiry.value=''; await loadInvitations() } catch(err) { showApiError(err,t('adminUsers.invitationCodes.generateFailed')) } finally { invitationSaving.value=false } }
 async function copyInvitation() {
   try {
