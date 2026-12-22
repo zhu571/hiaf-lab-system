@@ -1510,6 +1510,10 @@
      index-BO9-U7oL.js（113 文件），生产部署 `6afd4bcb` 后首页 index-BO9-U7oL.js + no-cache、上一版
      index-q9l1DPGr.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset
      404 + no-store；`/health` 200、两容器 healthy。
+196. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `aa9383f1`（含 #701 仪器
+     AI 对话扫频流程自动轮询 + 响应式代理写入修复、新 index-BO9-U7oL.js）上 `workflow_dispatch`
+     run 51084120976 **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。
+     无生产代码/静态产物改动，生产仍 `6afd4bcb`（index-BO9-U7oL.js）。
 
 ## 5. 回复链路
 
