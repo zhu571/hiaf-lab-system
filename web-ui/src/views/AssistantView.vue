@@ -1654,6 +1654,8 @@ async function init() {
 }
 
 async function startQuotedSession(quote: AssistantQuote) {
+  if (creating.value) return
+  creating.value = true
   try {
     const session = await createAssistantSession(`引用：${quote.title}`)
     activeId.value = session.id
@@ -1670,6 +1672,8 @@ async function startQuotedSession(quote: AssistantQuote) {
     draft.value = quote.text
   } catch (err) {
     showApiError(err, t('assistant.createFailed'))
+  } finally {
+    creating.value = false
   }
 }
 </script>
