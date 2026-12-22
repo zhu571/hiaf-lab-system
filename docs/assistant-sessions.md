@@ -1671,6 +1671,13 @@
      index-EaCtazSG.js（113 文件），生产部署 `397f7893` 后首页 index-EaCtazSG.js + no-cache、上一版
      index-BFgbWxHC.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知
      asset 404 + no-store；`/health` 200、两容器 healthy。
+213. **手动黄色命令取消确认后可重试回归测试（#734，仅测试/文档）**：
+     `instrumentMeasureView.test.ts` 新增第 11 用例：黄色 `SET_VOLTAGE`、`ElMessageBox.confirm`
+     首次 reject cancel、第二次 resolve；首次点执行后 confirm 1 次、executeCommand 未调用、按钮无
+     disabled、无报错；再次点执行 confirm 2 次、executeCommand 仅一次且参数正确，锁定 #728 取消
+     分支 finally 释放 `cmdRunning` 后可重试。定向 11 passed；全量 `npx vitest run` **93 文件 /
+     656 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；无生产代码/静态改动，
+     生产仍 `397f7893`（index-EaCtazSG.js / 113 文件）。
 
 ## 5. 回复链路
 
