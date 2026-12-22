@@ -1551,6 +1551,16 @@
      no-cache、上一版 index-AYx1TdMl.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
      immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy；合并后再次 dispatch
      run 51099649385 **success：Playwright 24 passed (1.4m)，无 flaky**。
+201. **引用草稿自动新建会话期间同样禁止发送（#711，生产 `b7c3157d`）**：`startQuotedSession`
+     入口复用 `creating`（已有创建直接 return、开始 true、finally false），使日志/Issue「问 AI」
+     自动建会话请求在途时发送按钮 disabled、`sendMessage` 守卫覆盖点击/Ctrl+Enter，避免草稿被发到
+     旧会话或误报无会话，创建完成后才激活引用会话并预填引用文本。`assistantView.test.ts` 新增第 93
+     用例（旧会话 + `assistant_quote` + deferred create，挂起期间 header 仍旧会话、按钮禁用、点击/
+     Ctrl+Enter 均不调用 stream；resolve 后 header/textarea 预填正确、按钮恢复）；全量
+     `npx vitest run` **93 文件 / 647 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-CISEjF-L.js（113 文件），生产部署 `b7c3157d` 后首页 index-CISEjF-L.js +
+     no-cache、上一版 index-CEc2B2fV.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
+     immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
