@@ -258,6 +258,7 @@ const error = ref('')
 const expandedId = ref('')
 const detailStatus = ref<InstrumentStatus | null>(null)
 const detailLoading = ref(false)
+let detailStatusSeq = 0
 // 白名单「执行」后的滚动目标（替代 document.querySelector('.ins-card')，S5；R5 网格收口 CardGrid 后取组件根元素）
 const cardGridRef = ref<InstanceType<typeof CardGrid>>()
 
@@ -343,19 +344,25 @@ async function loadWhitelist() {
 async function toggleExpand(ins: InstrumentSummary) {
   if (expandedId.value === ins.id) {
     expandedId.value = ''
+    detailStatusSeq += 1
+    detailLoading.value = false
     return
   }
+  const seq = ++detailStatusSeq
   expandedId.value = ins.id
   cmdName.value = ''
   resetParams()
   detailLoading.value = true
   detailStatus.value = null
   try {
-    detailStatus.value = await getStatus(ins.id)
+    const status = await getStatus(ins.id)
+    if (seq !== detailStatusSeq) return
+    detailStatus.value = status
   } catch (err) {
+    if (seq !== detailStatusSeq) return
     showApiError(err, t('instrument.statusLoadFailed'))
   } finally {
-    detailLoading.value = false
+    if (seq === detailStatusSeq) detailLoading.value = false
   }
 }
 
