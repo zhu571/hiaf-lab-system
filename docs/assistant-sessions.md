@@ -1349,6 +1349,10 @@
      实测 `/health` 200、首页 `no-cache, no-store, must-revalidate`、未知 asset
      `404 + Cache-Control: no-store`、旧哈希 chunk 200、当前 index asset
      `200 + public, max-age=31536000, immutable`，两容器 healthy；无前端源码/静态产物改动。
+171. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `3efd2c21`（含 #661 缺失哈希
+     资源 404 `Cache-Control: no-store`、归档保留期脚本）上 `workflow_dispatch` run 51015950022
+     **success：Playwright 24 passed (1.7m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `41eb0f6f`（index-CoX52hVU.js）。
 
 ## 5. 回复链路
 
