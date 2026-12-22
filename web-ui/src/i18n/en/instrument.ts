@@ -40,6 +40,7 @@ export default {
     flowCreated: 'Sweep flow created; another maintainer/admin must approve it via API (POST /api/v1/instruments/{id}/flows/{flow_id}/approve).',
     flowStatus: 'Flow status',
     stopFlow: 'Stop flow',
+    stopFlowFailed: 'Failed to stop flow',
     send: 'Send',
     saveDialogTitle: 'Save to Test Data',
     project: 'Project',

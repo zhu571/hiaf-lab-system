@@ -55,7 +55,13 @@
               <p class="request-id">flow_id: {{ message.flow.id }}</p>
               <div class="candidate-actions">
                 <!-- API-only 试点（M1）：审批走后端 API/命令行，创建者面板不放自审批按钮（后端强校验审批人分离，自审批必 403）。 -->
-                <el-button v-if="['queued', 'running'].includes(message.flow.status)" size="small" @click="stopInstrumentFlow(message)">{{ t('instrument.stopFlow') }}</el-button>
+                <el-button
+                  v-if="['queued', 'running'].includes(message.flow.status)"
+                  size="small"
+                  :loading="message.stopping"
+                  :disabled="message.stopping"
+                  @click="stopInstrumentFlow(message)"
+                >{{ t('instrument.stopFlow') }}</el-button>
               </div>
               <ol v-if="message.flow.steps?.length" class="flow-steps">
                 <li v-for="step in message.flow.steps" :key="step.step_no">#{{ step.step_no }} {{ step.command }} — {{ step.status }}<span v-if="step.error_code"> ({{ step.error_code }})</span></li>
@@ -142,6 +148,7 @@ type ChatMessage = {
   candidate?: NLCommandCandidate
   requestId?: string
   running?: boolean
+  stopping?: boolean
   done?: boolean
   exec?: ExecRecord
   flow?: FlowSession
@@ -223,9 +230,17 @@ function startFlowPolling(message: ChatMessage) {
 }
 
 async function stopInstrumentFlow(message: ChatMessage) {
-  if (!message.flow) return
-  await stopFlow(message.flow.instrument_id, message.flow.id)
-  startFlowPolling(message)
+  if (!message.flow || message.stopping) return
+  message.stopping = true
+  aiError.value = ''
+  try {
+    await stopFlow(message.flow.instrument_id, message.flow.id)
+    startFlowPolling(message)
+  } catch (err) {
+    aiError.value = err instanceof Error ? err.message : t('instrument.stopFlowFailed')
+  } finally {
+    message.stopping = false
+  }
 }
 
 function flowPolyline(points: { x: number; y: number }[]) {

@@ -14,7 +14,7 @@ vi.mock('@/api/instruments', () => ({
   stopFlow: vi.fn()
 }))
 
-import { createFlow, createLease, getFlow } from '@/api/instruments'
+import { createFlow, createLease, getFlow, stopFlow } from '@/api/instruments'
 
 function makeFlow(overrides: Partial<FlowSession> = {}): FlowSession {
   return {
@@ -151,5 +151,111 @@ describe('InstrumentAiChat flow polling', () => {
     wrapper.unmount()
     await vi.advanceTimersByTimeAsync(5000)
     expect(getFlow).toHaveBeenCalledTimes(1)
+  })
+
+  it('停止流程期间按钮禁用并忽略重复点击，成功后继续轮询运行状态', async () => {
+    vi.mocked(createLease).mockResolvedValue({ data: { id: 'lease_03' } } as never)
+    vi.mocked(createFlow).mockResolvedValue({ data: makeFlow({ id: 'flow_03' }), requestId: 'req_flow_3' } as never)
+    vi.mocked(getFlow).mockResolvedValue(makeFlow({ id: 'flow_03', status: 'running', point_count: 1 }))
+    let resolveStop!: (value: { data: { status: string } }) => void
+    const pendingStop = new Promise<{ data: { status: string } }>((resolve) => {
+      resolveStop = resolve
+    })
+    vi.mocked(stopFlow).mockReset().mockReturnValueOnce(pendingStop as never)
+    const wrapper = mount(InstrumentAiChat, {
+      props: {
+        instruments: [{ id: 'hioki_im3536', name: 'HIOKI IM3536' } as InstrumentSummary],
+        canOperate: true,
+        isViewer: false,
+        parseExecution: vi.fn()
+      },
+      global: {
+        plugins: [createTestI18n()],
+        stubs: {
+          teleport: true,
+          ElOption: true,
+          ElSelect: {
+            name: 'ElSelect',
+            props: ['modelValue'],
+            emits: ['update:modelValue', 'change'],
+            template: '<div class="el-select-stub"><slot /></div>'
+          }
+        }
+      }
+    })
+    ;(wrapper.vm as unknown as { openAiFor: (ins: InstrumentSummary) => void }).openAiFor({
+      id: 'hioki_im3536',
+      name: 'HIOKI IM3536'
+    } as InstrumentSummary)
+    await nextTick()
+    await wrapper.find('textarea').setValue('sweep')
+    vi.useFakeTimers()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '发送')!.trigger('click')
+    await flushPromises()
+    const stopButton = wrapper.findAll('button').find((b) => b.text().trim() === '停止流程')!
+    await stopButton.trigger('click')
+    expect(stopFlow).toHaveBeenCalledWith('hioki_im3536', 'flow_03')
+    await nextTick()
+    expect(stopButton.attributes('disabled')).toBeDefined()
+    await stopButton.trigger('click')
+    expect(stopFlow).toHaveBeenCalledTimes(1)
+
+    resolveStop({ data: { status: 'stopping' } })
+    await flushPromises()
+    await nextTick()
+    expect(stopButton.attributes('disabled')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushPromises()
+    expect(getFlow).toHaveBeenCalledWith('hioki_im3536', 'flow_03')
+    expect(wrapper.text()).toContain('running')
+    wrapper.unmount()
+  })
+
+  it('停止流程失败显示错误并恢复可重试状态，不触发新的轮询', async () => {
+    vi.mocked(createLease).mockResolvedValue({ data: { id: 'lease_04' } } as never)
+    vi.mocked(createFlow).mockResolvedValue({ data: makeFlow({ id: 'flow_04' }), requestId: 'req_flow_4' } as never)
+    vi.mocked(stopFlow).mockReset().mockRejectedValueOnce('stop endpoint down')
+    const wrapper = mount(InstrumentAiChat, {
+      props: {
+        instruments: [{ id: 'hioki_im3536', name: 'HIOKI IM3536' } as InstrumentSummary],
+        canOperate: true,
+        isViewer: false,
+        parseExecution: vi.fn()
+      },
+      global: {
+        plugins: [createTestI18n()],
+        stubs: {
+          teleport: true,
+          ElOption: true,
+          ElSelect: {
+            name: 'ElSelect',
+            props: ['modelValue'],
+            emits: ['update:modelValue', 'change'],
+            template: '<div class="el-select-stub"><slot /></div>'
+          }
+        }
+      }
+    })
+    try {
+      ;(wrapper.vm as unknown as { openAiFor: (ins: InstrumentSummary) => void }).openAiFor({
+        id: 'hioki_im3536',
+        name: 'HIOKI IM3536'
+      } as InstrumentSummary)
+      await nextTick()
+      await wrapper.find('textarea').setValue('sweep')
+      vi.useFakeTimers()
+      await wrapper.findAll('button').find((b) => b.text().trim() === '发送')!.trigger('click')
+      await flushPromises()
+      const stopButton = wrapper.findAll('button').find((b) => b.text().trim() === '停止流程')!
+      await stopButton.trigger('click')
+      await flushPromises()
+      await nextTick()
+      expect(stopFlow).toHaveBeenCalledWith('hioki_im3536', 'flow_04')
+      expect(wrapper.text()).toContain('停止流程失败')
+      expect(stopButton.attributes('disabled')).toBeUndefined()
+      expect(getFlow).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+    }
   })
 })
