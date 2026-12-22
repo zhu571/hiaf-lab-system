@@ -1688,6 +1688,17 @@
      退出码 0；静态产物重建 index-DyhAGsOO.js（113 文件），生产部署 `bfe0cfe7` 后首页
      index-DyhAGsOO.js + no-cache、上一版 index-EaCtazSG.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
      均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+215. **管理后台邀请码生成/撤销防重复提交（#738，生产 `97245510`）**：`AdminUsersView.vue`
+     `generateInvitation` 入口增加 `invitationSaving` 守卫；新增 `revokingInvitationIds`，撤销按钮绑定
+     loading/disabled，`revokeInvitation` 同 id 占用即返回、确认/API/刷新全程占用并在 finally 解锁
+     （取消确认不报错也解锁）。`adminUsersView.test.ts` 新增 2 用例（共 5）：生成弹窗连续两次 emit
+     submit + deferred createInvitationCode 仅创建一次并在 resolve 后刷新；active 邀请码撤销时
+     deferred confirm + 重复点击仅一次 confirm、解析后只调用一次 `revokeInvitationCode('inv_01')`
+     且刷新列表移除 `ACT001`。全量 `npx vitest run` **93 文件 / 659 用例**、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0；静态产物重建 index-B-9Vioi7.js（113 文件），生产部署
+     `97245510` 后首页 index-B-9Vioi7.js + no-cache、上一版 index-DyhAGsOO.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
