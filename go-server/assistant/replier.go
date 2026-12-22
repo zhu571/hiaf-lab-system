@@ -216,7 +216,7 @@ func (r *httpReplier) ReplyStream(ctx context.Context, messages []Message, onDel
 	if err := scanner.Err(); err != nil {
 		return "", fmt.Errorf("read assistant stream: %w", err)
 	}
-	if out.Len() == 0 {
+	if strings.TrimSpace(out.String()) == "" {
 		return "", fmt.Errorf("empty assistant reply")
 	}
 	return out.String(), nil

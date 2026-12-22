@@ -1244,6 +1244,9 @@ py-agent 侧 `tools/assistant.py`：
   在收到 chunk 时把它写回 `usage` 字典，`serve.py` 在每个 `delta` 后若发现 usage 变化就提前下发
   `event: usage`（最终变化快照只发一次）；Go 的 SSE 解析对多个 usage 事件取最新快照，
   因此取消时 `finishCancelledRun` 能回填已消耗 token（不再必然为 0）；
+- Go `httpReplier.ReplyStream` 流正常结束后用 `strings.TrimSpace(out.String()) == ""` 判空回复
+  （与非流式 `Reply` 的 `TrimSpace(answer)==""` 口径一致），纯空白 delta 流返回
+  `empty assistant reply` 错误，防止旧版/第三方 provider 的空白输出被当作成功回答落库；
 - 取消路径的部分回答保存、`FinishRun(cancelled)`、`UpdateRunTokens`、`AddUsageTokens` 失败均逐项
   `slog.Warn`（不再静默忽略）；返回结果里的 model/prompt_version 按是否注入真实 replier 保持
   `py-agent`/`assistant-chat-v1` 或 `placeholder`/`assistant-placeholder-v1`，占位路径不误报；
@@ -1446,7 +1449,7 @@ py-agent 侧 `tools/assistant.py`：
 ## 8. 测试
 
 - `go test ./assistant`：服务校验、DB 生命周期、Handler 错误映射、SSE 解析（含 error 事件前的
-  usage 保留在 sink 且 delta 保留）、
+  usage 保留在 sink 且 delta 保留、纯空白 delta 流按 empty assistant reply 拒绝）、
   只读/写工具登记与审批状态流转、摘要折叠规则、健康度汇总、token 回填（usage sink →
   assistant_runs/assistant_usage → stats）、run model/prompt_version 落库（真实 replier → py-agent/
   assistant-chat-v1，失败 run 同样准确；未注入 replier 的占位 run 保持 placeholder/
