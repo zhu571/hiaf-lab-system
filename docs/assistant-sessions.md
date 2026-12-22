@@ -1715,6 +1715,17 @@
      index-sRzOZoIN.js（113 文件），生产部署 `822a3ce3` 后首页 index-sRzOZoIN.js + no-cache、上一版
      index-B-9Vioi7.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+218. **扫描详情保存/上传/作废防重复提交，并显式提示作废失败（#743，生产 `3771b9ba`）**：
+     `ProjectScansView.vue`：`saveDetail` 增加 `saving` 守卫；`submitUpload` 增加 `uploading`
+     守卫；新增 `voiding` ref（作废按钮 loading/disabled），`voidSelected` 入口占用、prompt 取消
+     单独返回、`voidScan`/后续 API 失败不再被 `catch { /* cancelled */ }` 静默吞掉而显示
+     `scan.voidFailed`（zh 作废扫描失败 / en Failed to void scan，keys 双向通过），finally 解锁。
+     `projectScansView.test.ts` 新增第 2 用例（上传对话框注入 upload.txt、deferred uploadScan、
+     连点两次仅上传 1 次、resolve 后刷新出现「上传扫描.csv」）；全量 `npx vitest run` **94 文件 /
+     661 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-DUGlDJ0D.js（113 文件），生产部署 `3771b9ba` 后首页 index-DUGlDJ0D.js + no-cache、上一版
+     index-sRzOZoIN.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
