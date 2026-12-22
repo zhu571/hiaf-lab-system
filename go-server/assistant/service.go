@@ -1032,16 +1032,30 @@ func (s *Service) finishCancelledRun(ctx context.Context, sessionID string, run 
 		meta, _ := json.Marshal(map[string]any{"cancelled": true})
 		if assistantMsg, err := s.repo.AddAssistantMessage(ctx, sessionID, run.ID, text, meta); err == nil && assistantMsg != nil {
 			msgs = append(msgs, *assistantMsg)
+		} else if err != nil {
+			slog.Warn("assistant save cancelled partial failed", "run_id", run.ID, "error", err)
 		}
 	}
-	_ = s.repo.FinishRun(ctx, run.ID, "cancelled", "cancelled by user")
+	if err := s.repo.FinishRun(ctx, run.ID, "cancelled", "cancelled by user"); err != nil {
+		slog.Warn("assistant finish cancelled run failed", "run_id", run.ID, "error", err)
+	}
 	if tokenUsage.InputTokens > 0 || tokenUsage.OutputTokens > 0 {
-		_ = s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens)
-		_ = s.repo.AddUsageTokens(ctx, run.UserID, tokenUsage.InputTokens, tokenUsage.OutputTokens)
+		if err := s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+			slog.Warn("assistant update cancelled run tokens failed", "run_id", run.ID, "error", err)
+		}
+		if err := s.repo.AddUsageTokens(ctx, run.UserID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+			slog.Warn("assistant add cancelled run usage tokens failed", "user_id", run.UserID, "error", err)
+		}
 	}
 	run.Status = "cancelled"
-	run.Model = "py-agent"
-	run.PromptVersion = "assistant-chat-v1"
+	if s.replier != nil {
+		run.Model = "py-agent"
+		run.PromptVersion = "assistant-chat-v1"
+	} else {
+		// 占位回复路径被取消时保持与创建时落库一致的元数据（不误报 py-agent）。
+		run.Model = "placeholder"
+		run.PromptVersion = "assistant-placeholder-v1"
+	}
 	run.InputTokens = int(tokenUsage.InputTokens)
 	run.OutputTokens = int(tokenUsage.OutputTokens)
 	finished := time.Now()
