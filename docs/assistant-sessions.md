@@ -1439,6 +1439,14 @@
      静态产物改动，生产仍 `6ecf8668`（index-psXFdgXP.js）。
 186. **sessionStorage getter 抛 SecurityError 回归测试（#686，仅测试/文档）**：
      `chunkError.test.ts` 新增第 6 个用例：`vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new Error('SecurityError: storage is blocked') })`，调用 `recoverFromChunkLoadError` 断言返回 `'navigated'` 且 `navigate('/todos')` 被调用，finally 恢复 spy；本地定向 6 passed、`npx vue-tsc --noEmit` 通过、全量 `npx vitest run` 90 文件 / 632 用例、`npm run test:coverage` 退出码 0；无生产代码/静态改动，生产仍 `6ecf8668`（index-psXFdgXP.js）。
+187. **Markdown 导出 object URL 延迟 1 秒释放（#688，生产 `1c80bd54`）**：`exportActive` 在临时
+     `<a download>` 点击后由 `setTimeout(0)` 改为 `setTimeout(1_000)` 再 `URL.revokeObjectURL`，避免
+     Safari/移动端等异步启动下载时 blob URL 已被提前释放；临时 `<a>` 仍 click 后立即移除。导出
+     fake-timers vitest 更新为推进 999ms 尚未释放、到 1000ms 才以 `blob:assistant-export` 释放；
+     全量 `npx vitest run` 90 文件 / 632 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0
+     通过；静态产物重建 index-DwGDwZ7e.js（112 文件），生产部署 `1c80bd54` 后首页
+     index-DwGDwZ7e.js + no-cache、上一版 index-psXFdgXP.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
+     均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
