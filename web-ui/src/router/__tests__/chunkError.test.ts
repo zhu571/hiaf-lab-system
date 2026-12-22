@@ -97,4 +97,22 @@ describe('route lazy chunk load recovery', () => {
     ).toBe('navigated')
     expect(navigate).toHaveBeenCalledWith('/todos')
   })
+
+  it('默认 sessionStorage getter 抛 SecurityError 时仍尝试导航一次', () => {
+    const getter = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new Error('SecurityError: storage is blocked')
+    })
+    try {
+      const navigate = vi.fn()
+      expect(
+        recoverFromChunkLoadError(new Error('Failed to fetch dynamically imported module'), '/todos', {
+          now: 456,
+          navigate
+        })
+      ).toBe('navigated')
+      expect(navigate).toHaveBeenCalledWith('/todos')
+    } finally {
+      getter.mockRestore()
+    }
+  })
 })
