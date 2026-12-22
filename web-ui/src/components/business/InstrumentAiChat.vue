@@ -186,6 +186,8 @@ async function sendAI() {
       const response = await createFlow(ins.id, input, lease.data.id)
       const message: ChatMessage = { role: 'assistant', content: t('instrument.flowCreated'), flow: response.data, requestId: response.requestId }
       aiMessages.value.push(message)
+      // 创建后立即开始轮询 queued/running 流程，审批通过后的步骤/状态/曲线自动刷新到当前卡片
+      startFlowPolling(message)
       return
     }
     const response = await interpretCommand(ins.id, input, history)
@@ -205,10 +207,12 @@ async function sendAI() {
 function startFlowPolling(message: ChatMessage) {
   const flow = message.flow
   if (!flow || pollers.has(flow.id)) return
+  // 新建消息 push 的是原始对象；必须经 aiMessages 响应式数组取回代理再写 flow，UI 才会随轮询刷新
+  const target = aiMessages.value.find((item) => item.flow?.id === flow.id) ?? message
   const timer = window.setInterval(async () => {
     try {
       const latest = await getFlow(flow.instrument_id, flow.id)
-      message.flow = latest
+      target.flow = latest
       if (!['queued', 'running'].includes(latest.status)) {
         window.clearInterval(timer)
         pollers.delete(flow.id)
@@ -231,7 +235,10 @@ function flowPolyline(points: { x: number; y: number }[]) {
   return points.map((p, i) => `${20 + (xs[i] - minX) / (maxX - minX || 1) * 360},${140 - (p.y - minY) / (maxY - minY || 1) * 120}`).join(' ')
 }
 
-onBeforeUnmount(() => pollers.forEach((timer) => window.clearInterval(timer)))
+onBeforeUnmount(() => {
+  pollers.forEach((timer) => window.clearInterval(timer))
+  pollers.clear()
+})
 
 async function runAICandidate(message: ChatMessage) {
   const ins = aiInstrument.value
