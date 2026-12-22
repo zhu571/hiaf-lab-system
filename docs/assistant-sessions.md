@@ -1661,6 +1661,16 @@
      0；静态产物重建 index-BFgbWxHC.js（113 文件），生产部署 `d369e820` 后首页 index-BFgbWxHC.js +
      no-cache、上一版 index-DKIZ5cA9.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
      asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+212. **刷新仪器列表/白名单忽略旧请求迟到响应（#732，生产 `397f7893`）**：
+     `InstrumentMeasureView.vue` 新增 `instrumentsRequestSeq` / `whitelistRequestSeq`；
+     `loadInstruments` / `loadWhitelist` 入口递增，成功仅最新写入、错误仅最新提示、finally 仅最新清
+     loading，避免连续刷新时旧 `listInstruments`/`getWhitelist` 响应覆盖新数据或旧 loading 误结束。
+     `instrumentMeasureView.test.ts` 新增第 10 用例（首次 listInstruments deferred、点刷新第二次立即
+     返回「新仪器」，resolve 旧「旧仪器」后仍只显示新仪器）；全量 `npx vitest run` **93 文件 / 655
+     用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-EaCtazSG.js（113 文件），生产部署 `397f7893` 后首页 index-EaCtazSG.js + no-cache、上一版
+     index-BFgbWxHC.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知
+     asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
