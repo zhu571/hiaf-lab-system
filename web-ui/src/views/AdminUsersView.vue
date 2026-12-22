@@ -107,7 +107,7 @@
     <div class="invitation-filters"><el-select v-model="invitationStatus" class="invitation-status-select" clearable @change="loadInvitations"><el-option value="active" :label="t('adminUsers.invitationCodes.statusActive')" /><el-option value="used" :label="t('adminUsers.invitationCodes.statusUsed')" /><el-option value="expired" :label="t('adminUsers.invitationCodes.statusExpired')" /><el-option value="revoked" :label="t('adminUsers.invitationCodes.statusRevoked')" /></el-select><el-button :loading="invitationLoading" @click="loadInvitations">{{ t('adminUsers.refresh') }}</el-button></div>
     <StateBlock v-if="invitationError" :error="{ message: invitationError }" @retry="loadInvitations" />
     <el-empty v-else-if="!invitations.length && !invitationLoading" :description="t('adminUsers.invitationCodes.empty')" />
-    <ResponsiveTable v-else :rows="invitations" :loading="invitationLoading"><el-table-column :label="t('adminUsers.invitationCodes.codePrefix')" prop="code_prefix" /><el-table-column :label="t('adminUsers.invitationCodes.status')"><template #default="{row}"><StatusBadge domain="invitationCode" :value="row.status" /></template></el-table-column><el-table-column :label="t('adminUsers.invitationCodes.expiresAt')"><template #default="{row}">{{ formatDate(row.expires_at) }}</template></el-table-column><el-table-column :label="t('adminUsers.invitationCodes.usedBy')" prop="used_by" /><el-table-column width="100"><template #default="{row}"><el-button v-if="row.status === 'active'" size="small" type="danger" @click="revokeInvitation(row)">{{ t('adminUsers.invitationCodes.revoke') }}</el-button></template></el-table-column></ResponsiveTable>
+    <ResponsiveTable v-else :rows="invitations" :loading="invitationLoading"><el-table-column :label="t('adminUsers.invitationCodes.codePrefix')" prop="code_prefix" /><el-table-column :label="t('adminUsers.invitationCodes.status')"><template #default="{row}"><StatusBadge domain="invitationCode" :value="row.status" /></template></el-table-column><el-table-column :label="t('adminUsers.invitationCodes.expiresAt')"><template #default="{row}">{{ formatDate(row.expires_at) }}</template></el-table-column><el-table-column :label="t('adminUsers.invitationCodes.usedBy')" prop="used_by" /><el-table-column width="100"><template #default="{row}"><el-button v-if="row.status === 'active'" size="small" type="danger" :loading="revokingInvitationIds.includes(row.id)" :disabled="revokingInvitationIds.includes(row.id)" @click="revokeInvitation(row)">{{ t('adminUsers.invitationCodes.revoke') }}</el-button></template></el-table-column></ResponsiveTable>
   </section>
   <FormDialog v-model="invitationDialog" :title="t('adminUsers.invitationCodes.generateTitle')" :loading="invitationSaving" @submit="generateInvitation"><el-form-item :label="t('adminUsers.invitationCodes.expiresAt')"><el-input v-model="invitationExpiry" type="datetime-local" /><small class="muted">{{ t('adminUsers.invitationCodes.defaultExpiryHint') }}</small></el-form-item></FormDialog>
   <el-dialog v-model="invitationResultDialog" :title="t('adminUsers.invitationCodes.generateTitle')" width="480"><el-input v-model="invitationCode" readonly /><p class="muted">{{ t('adminUsers.invitationCodes.oneTimeWarning') }}</p><p>{{ t('adminUsers.invitationCodes.generateSuccess', { requestId: invitationRequestId }) }}</p><template #footer><el-button type="primary" @click="copyInvitation">{{ t('adminUsers.invitationCodes.copy') }}</el-button><el-button @click="closeInvitationResult">{{ t('common.confirm') }}</el-button></template></el-dialog>
@@ -216,6 +216,7 @@ const editDisabled = ref(false)
 const draft = reactive({ username: '', display_name: '', role: 'member', password: '', join: false, project_id: '', project_role: 'member' })
 const invitations = ref<InvitationCode[]>([]); const invitationStatus = ref(''); const invitationLoading = ref(false); const invitationError = ref(''); const invitationDialog = ref(false); const invitationSaving = ref(false); const invitationExpiry = ref(''); const invitationResultDialog = ref(false); const invitationCode = ref(''); const invitationRequestId = ref('')
 let invitationRequestSeq = 0
+const revokingInvitationIds = ref<string[]>([])
 
 onMounted(() => { load(); loadInvitations() })
 
@@ -234,7 +235,23 @@ async function loadInvitations() {
     if (seq === invitationRequestSeq) invitationLoading.value = false
   }
 }
-async function generateInvitation() { invitationSaving.value=true; try { const result=await createInvitationCode(invitationExpiry.value ? {expires_at:new Date(invitationExpiry.value).toISOString()} : {}); invitationCode.value=result.data.code; invitationRequestId.value=result.requestId; invitationDialog.value=false; invitationResultDialog.value=true; invitationExpiry.value=''; await loadInvitations() } catch(err) { showApiError(err,t('adminUsers.invitationCodes.generateFailed')) } finally { invitationSaving.value=false } }
+async function generateInvitation() {
+  if (invitationSaving.value) return
+  invitationSaving.value = true
+  try {
+    const result = await createInvitationCode(invitationExpiry.value ? { expires_at: new Date(invitationExpiry.value).toISOString() } : {})
+    invitationCode.value = result.data.code
+    invitationRequestId.value = result.requestId
+    invitationDialog.value = false
+    invitationResultDialog.value = true
+    invitationExpiry.value = ''
+    await loadInvitations()
+  } catch (err) {
+    showApiError(err, t('adminUsers.invitationCodes.generateFailed'))
+  } finally {
+    invitationSaving.value = false
+  }
+}
 async function copyInvitation() {
   try {
     await copyTextToClipboard(invitationCode.value)
@@ -244,7 +261,20 @@ async function copyInvitation() {
   }
 }
 async function closeInvitationResult() { invitationResultDialog.value=false; invitationCode.value='' }
-async function revokeInvitation(row: InvitationCode) { try { await ElMessageBox.confirm(t('adminUsers.invitationCodes.revokeConfirm',{prefix:row.code_prefix}),t('adminUsers.invitationCodes.revoke')); const result=await revokeInvitationCode(row.id);ElMessage.success(t('adminUsers.invitationCodes.revokeSuccess',{requestId:result.requestId}));await loadInvitations() } catch(err) { if(err==='cancel')return;showApiError(err,t('adminUsers.invitationCodes.revokeFailed')) } }
+async function revokeInvitation(row: InvitationCode) {
+  if (revokingInvitationIds.value.includes(row.id)) return
+  revokingInvitationIds.value.push(row.id)
+  try {
+    await ElMessageBox.confirm(t('adminUsers.invitationCodes.revokeConfirm', { prefix: row.code_prefix }), t('adminUsers.invitationCodes.revoke'))
+    const result = await revokeInvitationCode(row.id)
+    ElMessage.success(t('adminUsers.invitationCodes.revokeSuccess', { requestId: result.requestId }))
+    await loadInvitations()
+  } catch (err) {
+    if (err !== 'cancel') showApiError(err, t('adminUsers.invitationCodes.revokeFailed'))
+  } finally {
+    revokingInvitationIds.value = revokingInvitationIds.value.filter((id) => id !== row.id)
+  }
+}
 
 const filteredUsers = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
