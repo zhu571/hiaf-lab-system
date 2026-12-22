@@ -1233,6 +1233,10 @@
      89 文件 / 621 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；静态产物重建
      index-Cw6MI9z8.js（112 文件），生产部署 `481a68ca` 后 `/health` 200、`lab-server` 与
      `lab-py-agent-interpret` 均 healthy，首页引用 index-Cw6MI9z8.js。
+152. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `35d11a68`（含 #627 配额查询
+     Warn 日志、#629/#631 分享过期实时时钟）上 `workflow_dispatch` run 50973544141
+     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `481a68ca`（index-Cw6MI9z8.js）。
 
 ## 5. 回复链路
 
