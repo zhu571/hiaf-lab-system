@@ -1527,6 +1527,15 @@
      停止流程防重复点击/失败提示、新 index-D1WtCmSi.js）上 `workflow_dispatch`
      run 51090264362 **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。
      无生产代码/静态产物改动，生产仍 `559195fa`（index-D1WtCmSi.js）。
+199. **停止请求在途时组件卸载不再启动新轮询（#707，生产 `8c44b1db`）**：`InstrumentAiChat.vue`
+     新增实例级 `chatAlive`，`onBeforeUnmount` 先置 false 再清 interval/`pollers.clear()`；
+     `startFlowPolling` 入口 `!chatAlive` 直接返回，修复 await `stopFlow` 成功后对已卸载组件重新
+     `setInterval` 导致的永久轮询泄漏。`instrumentAiChat.test.ts` 新增第 5 用例（stop 请求挂起时
+     unmount → resolve 成功 → 推进 3s 断言 `getFlow` 从未调用）；全量 `npx vitest run`
+     **93 文件 / 645 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-AYx1TdMl.js（113 文件），生产部署 `8c44b1db` 后首页 index-AYx1TdMl.js + no-cache、上一版
+     index-D1WtCmSi.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset
+     404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
