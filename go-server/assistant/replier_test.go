@@ -185,3 +185,19 @@ func TestHTTPReplierReplyStreamKeepsUsageBeforeErrorEvent(t *testing.T) {
 		t.Fatalf("usage = %d/%d, want 9/3 preserved before error event", sink.InputTokens, sink.OutputTokens)
 	}
 }
+
+func TestHTTPReplierReplyStreamRejectsWhitespaceOnlyAnswer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"delta\":\"   \"}\n\n")
+		fmt.Fprint(w, "data: {\"delta\":\"\\n\\t\"}\n\n")
+		fmt.Fprint(w, "event: done\ndata: {}\n\n")
+	}))
+	defer srv.Close()
+
+	r := &httpReplier{client: srv.Client(), url: srv.URL}
+	answer, err := r.ReplyStream(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil)
+	if err == nil || err.Error() != "empty assistant reply" {
+		t.Fatalf("answer = %q, err = %v, want empty assistant reply", answer, err)
+	}
+}
