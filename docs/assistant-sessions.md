@@ -1638,6 +1638,18 @@
      （113 文件），生产部署 `945a9c57` 后首页 index-BWgR5qwd.js + no-cache、上一版 index-i9Y-nR_J.js
      与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
      no-store；`/health` 200、两容器 healthy。
+210. **手动仪器命令确认前占用 cmdRunning 防重复执行（#728，生产 `47ffa632`）**：
+     `InstrumentMeasureView.vue` `runCommand` 原入口不检查 `cmdRunning` 且黄色确认后才设 running，
+     快速双击可弹多个确认并重复 `executeCommand`（真实仪器命令重复下发）。现入口 `!def ||
+     cmdRunning.value` 直接返回，任何 await（含确认弹窗）前即占用 running=true，黄色确认放入
+     try（取消 return 由 finally 释放且不报错），确认后仍 clearCmdResult→executeCommand→成功提示→
+     parseExecution/图表。`instrumentMeasureView.test.ts` 新增第 8 用例（黄色 SET_VOLTAGE deferred
+     confirm：首次点击后 confirm 1 次/executeCommand 0 次、按钮 disabled；再点仍 1/0；resolve 后
+     executeCommand 仅一次参数 `('ins_01','SET_VOLTAGE',{})`、按钮恢复）；全量 `npx vitest run`
+     **93 文件 / 653 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-DKIZ5cA9.js（113 文件），生产部署 `47ffa632` 后首页 index-DKIZ5cA9.js + no-cache、上一版
+     index-BWgR5qwd.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
