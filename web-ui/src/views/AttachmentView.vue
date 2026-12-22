@@ -108,6 +108,7 @@ import StateBlock from '@/components/base/StateBlock.vue'
 import CardGrid from '@/components/base/CardGrid.vue'
 import FormDialog from '@/components/base/FormDialog.vue'
 import { formatDateTime } from '@/utils/datetime'
+import { downloadBlob } from '@/utils/downloadBlob'
 
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -199,12 +200,7 @@ async function onUpload(options: UploadRequestOptions) {
 async function download(att: Attachment) {
   try {
     const blob = await getAttachmentContent(att.id)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = att.original_name
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, att.original_name)
   } catch (err) {
     showApiError(err, t('attachment.downloadFailed'))
   }

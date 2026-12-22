@@ -1,4 +1,5 @@
 import { api, newIdempotencyKey, request } from './client'
+import { downloadBlob } from '@/utils/downloadBlob'
 
 export type ScanItem = {
   id: string
@@ -77,10 +78,5 @@ export async function downloadScanFile(id: string, kind: 'txt' | 'png', filename
     responseType: 'blob',
     headers: { 'Idempotency-Key': newIdempotencyKey() },
   })
-  const url = URL.createObjectURL(response.data as Blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(response.data as Blob, filename)
 }
