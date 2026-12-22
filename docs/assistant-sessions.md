@@ -1618,6 +1618,16 @@
      `46073bfc` 后首页 index-i9Y-nR_J.js + no-cache、上一版 index-Cs-O_rTN.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+208. **黄色候选取消确认后释放 running 可重试回归测试（#724，仅测试/文档）**：
+     `instrumentAiChat.test.ts` 新增第 7 用例：黄色 `CONF:VOLT 10` 候选、`ElMessageBox.confirm`
+     首次 reject `Error('cancel')`、第二次 resolve；发送后点执行取消 → flush 后 confirm 1 次、
+     executeCommandWithMeta 未调用、按钮无 disabled、不显示「命令执行失败」；再次点击 → confirm 2 次、
+     executeCommandWithMeta 仅 1 次并显示 `req_exec_retry`，锁定 #717 取消分支 finally 释放 running
+     后可重试。定向 7 passed；全量 `npx vitest run` **93 文件 / 651 用例**、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0；无生产代码/静态改动，生产仍 `46073bfc`
+     （index-i9Y-nR_J.js / 113 文件）。
+     截至 2026-12-23 02:08 CST，GitHub 定时队列尚未创建 02:00 CST 的新 schedule run（仍见
+     50932310334，历史 GitHub cron 延迟 3–6h），继续下一轮观察。
 
 ## 5. 回复链路
 
