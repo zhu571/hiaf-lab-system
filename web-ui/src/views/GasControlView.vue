@@ -241,9 +241,21 @@ function appendChartPoint() {
   chart.update('none')
 }
 
-async function write(action: () => Promise<PVWriteResult | PVWriteResult[]>, success: string) {
+async function write(
+  action: () => Promise<PVWriteResult | PVWriteResult[]>,
+  success: string,
+  confirm?: () => Promise<unknown>
+) {
+  if (writeBusy.value) return
   writeBusy.value = true
   try {
+    if (confirm) {
+      try {
+        await confirm()
+      } catch {
+        return
+      }
+    }
     const result = await action()
     const warnings = (Array.isArray(result) ? result : [result]).map((item) => item.warning).filter(Boolean)
     warnings.length ? ElMessage.warning(warnings.join('; ')) : ElMessage.success(success)
@@ -269,18 +281,21 @@ function setValve() {
 }
 
 async function setA5Max() {
+  if (writeBusy.value) return
   if (form.a5Max === undefined) return ElMessage.warning(t('gasControl.a5MaxRequired'))
-  try {
-    await ElMessageBox.confirm(t('gasControl.a5MaxConfirm'), t('gasControl.a5MaxConfirmTitle'), { type: 'warning' })
-  } catch { return }
-  return write(() => gasCellA5Max(form.a5Max!), t('gasControl.a5MaxWritten'))
+  return write(
+    () => gasCellA5Max(form.a5Max!),
+    t('gasControl.a5MaxWritten'),
+    () => ElMessageBox.confirm(t('gasControl.a5MaxConfirm'), t('gasControl.a5MaxConfirmTitle'), { type: 'warning' })
+  )
 }
 
-async function clearA5() {
-  try {
-    await ElMessageBox.confirm(t('gasControl.clearA5Confirm'), t('gasControl.clearA5'), { type: 'error' })
-  } catch { return }
-  return write(gasCellA5Clear, t('gasControl.a5Cleared'))
+function clearA5() {
+  return write(
+    gasCellA5Clear,
+    t('gasControl.a5Cleared'),
+    () => ElMessageBox.confirm(t('gasControl.clearA5Confirm'), t('gasControl.clearA5'), { type: 'error' })
+  )
 }
 </script>
 

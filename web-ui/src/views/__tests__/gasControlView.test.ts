@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import GasControlView from '@/views/GasControlView.vue'
 import { createTestI18n } from '@/test-utils/setup'
@@ -36,7 +38,14 @@ vi.mock('chart.js', () => {
   return { Chart: ChartMock }
 })
 
-import { gasCellStatus } from '@/api/instruments'
+import { gasCellA5Max, gasCellStart, gasCellStatus } from '@/api/instruments'
+
+const ElInputNumberStub = {
+  name: 'ElInputNumber',
+  props: ['modelValue'],
+  emits: ['update:modelValue', 'change'],
+  template: '<input class="el-input-number-stub" :value="modelValue" />'
+}
 
 class EventSourceStub {
   static instances: EventSourceStub[] = []
@@ -71,7 +80,7 @@ describe('GasControlView 挂载冒烟', () => {
       language: 'zh'
     }
     const wrapper = mount(GasControlView, {
-      global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElInputNumber: true } }
+      global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElInputNumber: ElInputNumberStub } }
     })
     await flushPromises()
     expect(wrapper.text()).toContain('气压控制')
@@ -97,12 +106,70 @@ describe('GasControlView 挂载冒烟', () => {
       language: 'zh'
     }
     const wrapper = mount(GasControlView, {
-      global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElInputNumber: true } }
+      global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElInputNumber: ElInputNumberStub } }
     })
     await flushPromises()
     const alert = wrapper.find('[role="alert"]')
     expect(alert.exists()).toBe(true)
     expect(alert.text()).toContain('数据加载失败')
+    wrapper.unmount()
+  })
+
+  it('启动与修改 A5Max 在途/确认期间忽略重复点击，各只写入一次', async () => {
+    vi.stubGlobal('EventSource', EventSourceStub)
+    vi.mocked(gasCellStatus).mockReset().mockResolvedValue({
+      data: { 'GasCell:Piezo:Running': { q: 'good', v: 0 } }
+    })
+    let resolveStart!: (value: unknown) => void
+    const pendingStart = new Promise<unknown>((resolve) => {
+      resolveStart = resolve
+    })
+    vi.mocked(gasCellStart).mockReset().mockReturnValueOnce(pendingStart as never)
+    vi.mocked(gasCellA5Max).mockReset().mockResolvedValue({ q: 'good', v: 50 } as never)
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore(pinia).user = {
+      id: 'user_01',
+      username: 'admin',
+      display_name: 'Admin',
+      role: 'admin',
+      must_change_password: false,
+      created_at: '2026-01-01T00:00:00+08:00',
+      disabled: false,
+      language: 'zh'
+    }
+    const wrapper = mount(GasControlView, {
+      global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElInputNumber: ElInputNumberStub } }
+    })
+    await flushPromises()
+
+    const startButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '启动')!
+    await startButton().trigger('click')
+    await startButton().trigger('click')
+    expect(gasCellStart).toHaveBeenCalledTimes(1)
+    resolveStart({ q: 'good', v: 1 })
+    await flushPromises()
+
+    const numberInputs = wrapper.findAllComponents({ name: 'ElInputNumber' })
+    numberInputs[numberInputs.length - 1].vm.$emit('update:modelValue', 50)
+    await nextTick()
+    const setMaxButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '修改 A5Max')!
+    await setMaxButton().trigger('click')
+    await nextTick()
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(setMaxButton().attributes('disabled')).toBeDefined()
+    await setMaxButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(gasCellA5Max).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(gasCellA5Max).toHaveBeenCalledTimes(1)
+    expect(gasCellA5Max).toHaveBeenCalledWith(50)
     wrapper.unmount()
   })
 })
