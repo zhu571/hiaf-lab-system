@@ -323,7 +323,7 @@ python worker.py
 |------|------|
 | `scripts/test-all.sh` | 本地一键全量测试（迁移 up/down → Go race+覆盖率 → py unittest → 前端 vitest → 构建产物与 static 一致性），任一步失败即退出 |
 | `scripts/check-doc-stats.sh` | 校验 AGENTS 的视图/迁移数字与实际目录一致（AR-18，Go CI job 调用） |
-| `deploy/scripts/archive-frontend-assets.sh` | 部署前把当前 `go-server/static/assets` 追加归档到 `.hermes/frontend-assets/assets`，供 Go server `FRONTEND_ASSET_ARCHIVE_DIR` 回退旧哈希懒加载 chunk（旧标签页缓存兼容；缺失不覆盖） |
+| `deploy/scripts/archive-frontend-assets.sh` | 部署前把当前 `go-server/static/assets` 追加归档到 `.hermes/frontend-assets/assets`，供 Go server `FRONTEND_ASSET_ARCHIVE_DIR` 回退旧哈希懒加载 chunk（旧标签页缓存兼容；缺失不覆盖；`FRONTEND_ASSET_ARCHIVE_KEEP_DAYS` 默认保留 14 天、0 不清理） |
 | `scripts/test-e2e.sh` | 本地一键 Playwright E2E 冒烟（起 postgres → 迁移 → Go server → vite dev → playwright，trap 自动清理） |
 | `deploy/scripts/backup.sh` | 全量备份：PostgreSQL `pg_dump -Fc` + InfluxDB + 附件 volume + `images/` + sha256 清单，本地保留 + 可选 rclone 异地（AR-06） |
 | `deploy/scripts/restore-check.sh` | 恢复演练：DB 恢复到临时库校验表数/迁移版本/关键行，并校验附件 tar 与 Influx manifest |
