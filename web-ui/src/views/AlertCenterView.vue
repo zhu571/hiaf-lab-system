@@ -39,7 +39,7 @@
             <el-table-column prop="last_seen" :label="t('alert.lastSeen')" width="170" show-overflow-tooltip />
             <el-table-column v-if="canResolve" :label="t('alert.actions')" width="110" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" size="small" :loading="resolvingId === row.id" @click="onResolve(row)">
+                <el-button link type="primary" size="small" :loading="resolvingId === row.id" :disabled="resolvingId === row.id" @click="onResolve(row)">
                   {{ t('alert.resolve') }}
                 </el-button>
               </template>
@@ -56,7 +56,7 @@
                   <span>{{ row.first_seen }}</span>
                   <span>{{ row.last_seen }}</span>
                 </div>
-                <el-button v-if="canResolve" link type="primary" size="small" :loading="resolvingId === row.id" @click="onResolve(row)">
+                <el-button v-if="canResolve" link type="primary" size="small" :loading="resolvingId === row.id" :disabled="resolvingId === row.id" @click="onResolve(row)">
                   {{ t('alert.resolve') }}
                 </el-button>
               </div>
@@ -195,17 +195,18 @@ function sourceLabel(source: string) {
 }
 
 async function onResolve(row: AlertRecord) {
-  try {
-    await ElMessageBox.confirm(t('alert.confirmResolve', { title: row.title }), t('alert.resolveTitle'), {
-      type: 'warning',
-      confirmButtonText: t('alert.resolve'),
-      cancelButtonText: t('common.cancel')
-    })
-  } catch {
-    return // 用户取消
-  }
+  if (resolvingId.value === row.id) return
   resolvingId.value = row.id
   try {
+    try {
+      await ElMessageBox.confirm(t('alert.confirmResolve', { title: row.title }), t('alert.resolveTitle'), {
+        type: 'warning',
+        confirmButtonText: t('alert.resolve'),
+        cancelButtonText: t('common.cancel')
+      })
+    } catch {
+      return // 用户取消
+    }
     await resolveAlert({ id: row.id })
     ElMessage.success(t('alert.resolvedOk'))
     await run()
