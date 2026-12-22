@@ -1241,7 +1241,8 @@ py-agent 侧 `tools/assistant.py`：
 - `reply_stream` 在 `finally` 中调用底层流的 `close()`（若可调用）、`acc.close()` 并最终回填
   `usage`，确保达到 8000 字上限提前 `break` 或上游流抛异常时也关闭底层生成器/连接并结算已累计
   token；底层 `close()` 自身抛错会被吞掉且仍执行 `acc.close()`/`usage` 回填，不破坏已产出内容也不
-  覆盖原始上游异常；流正常结束仍校验 `total==0` 抛 `ValueError("empty assistant reply")`；
+  覆盖原始上游异常；流正常结束仍校验 `total==0` 或全程仅空白字符（`has_visible_text=false`）抛
+  `ValueError("empty assistant reply")`（与 reply() 的 strip 后非空口径一致），usage 仍先结算；
 - `serve.py` 的 `assistant_reply_stream` 在异常分支也会比较最终 `usage` 与 `last_usage`，若有变化先
   下发最新 `event: usage` 再下发 `event: error`（不发送 `event: done`），避免上游中途失败时丢失
   `reply_stream` finally 刚结算的用量快照。
@@ -1468,6 +1469,7 @@ py-agent 侧 `tools/assistant.py`：
   SSE 端点上游中途失败时先下发最终 usage 再下发 error（无 done）、
   流式输出达到 8000 字上限或上游流异常时关闭底层流并保留已产出文本/usage、
   底层 `close()` 抛错不破坏正常流/usage 且保留原始上游异常。
+  纯空白分块（`"   "`/`"\n\t"`）流被当作空回复拒绝并关闭底层流、usage 归零。
 - 前端：assistant API SSE 解析（含 `run` 事件）、取消/分享/附件接口契约、AssistantView 页面测试
   （待审批面板、admin 健康度面板、停止生成、引用草稿消费、分享弹窗创建/撤销、附件列表/上传/删除、
   多选上传跳过非法文件、剩余额度不足只传前面文件、

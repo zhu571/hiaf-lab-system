@@ -488,6 +488,24 @@ class AssistantStreamCloseTest(unittest.TestCase):
         self.assertEqual(len("".join(chunks)), 8000)
         self.assertTrue(stream.closed)
 
+    def test_whitespace_only_stream_is_rejected_as_empty(self):
+        from tools.assistant import AssistantReplier
+
+        stream = self.TrackedStream(["   ", "\n\t"])
+
+        class FakeAgent:
+            def run(self, *args, **kwargs):
+                return stream
+
+        replier = AssistantReplier.__new__(AssistantReplier)
+        replier.agent = FakeAgent()
+        usage = {}
+        with self.assertRaises(ValueError) as ctx:
+            list(replier.reply_stream([{"role": "user", "content": "hi"}], usage=usage))
+        self.assertEqual(str(ctx.exception), "empty assistant reply")
+        self.assertTrue(stream.closed)
+        self.assertEqual(usage, {"input_tokens": 0, "output_tokens": 0})
+
     def test_closes_tracked_stream_and_keeps_usage_on_error(self):
         from tools.assistant import AssistantReplier
 
