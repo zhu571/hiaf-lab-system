@@ -276,6 +276,8 @@ curl -s http://127.0.0.1:8000/api/v1/scans?per_page=1 -H "Authorization: Bearer 
   （`Failed to fetch dynamically imported module` / `Importing a module script failed` /
   `Loading chunk ... failed` / `Unable to preload CSS`），自动整页导航到目标路由一次以重新拉取最新
   `index.html` 与当前 chunk；同一目标 10 秒内重复失败不再自动刷新，避免断网或产物损坏时刷新循环。
+  隐私模式/受限 iframe 下 `window.sessionStorage` getter 或读写抛 `SecurityError` 时不会中断流程，
+  仍尝试一次整页恢复导航。
 - `deploy/scripts/archive-frontend-assets.sh` 把当前 `go-server/static/assets` 用 `cp -an` 追加到
   `.hermes/frontend-assets/assets`：只新增不覆盖同名文件、权限 `a+rX`；`FRONTEND_ASSET_ARCHIVE_KEEP_DAYS`
   默认 14 天（0 不清理）清理过期归档。复制后会对当前构建仍引用的每个 asset 名 `touch` 归档副本，

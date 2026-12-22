@@ -85,4 +85,16 @@ describe('route lazy chunk load recovery', () => {
     ).toBe('navigated')
     expect(navigate).toHaveBeenCalledWith('/')
   })
+
+  it('storage 为 null 时跳过防抖记录仍导航一次', () => {
+    const navigate = vi.fn()
+    expect(
+      recoverFromChunkLoadError(new Error('Failed to fetch dynamically imported module'), '/todos', {
+        now: 123,
+        storage: null,
+        navigate
+      })
+    ).toBe('navigated')
+    expect(navigate).toHaveBeenCalledWith('/todos')
+  })
 })

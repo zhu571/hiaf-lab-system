@@ -19,24 +19,36 @@ export function recoverFromChunkLoadError(
   target: string,
   options: {
     now?: number
-    storage?: ReloadStorage
+    storage?: ReloadStorage | null
     navigate?: (target: string) => void
   } = {}
 ): 'navigated' | 'suppressed' | 'ignored' {
   if (!isChunkLoadError(error)) return 'ignored'
   const now = options.now ?? Date.now()
-  const storage = options.storage ?? window.sessionStorage
+  // 某些隐私模式/受限 iframe 下访问 window.sessionStorage getter 本身就会抛 SecurityError，必须包在 try 内。
+  const storage =
+    options.storage !== undefined
+      ? options.storage
+      : (() => {
+          try {
+            return window.sessionStorage
+          } catch {
+            return null
+          }
+        })()
   const navigate = options.navigate ?? ((path: string) => window.location.assign(path))
   const safeTarget = target || '/'
   const key = `lab:route-chunk-reload:${safeTarget}`
-  try {
-    const last = Number(storage.getItem(key) || 0)
-    if (Number.isFinite(last) && last > 0 && now - last < CHUNK_RELOAD_GUARD_MS) {
-      return 'suppressed'
+  if (storage) {
+    try {
+      const last = Number(storage.getItem(key) || 0)
+      if (Number.isFinite(last) && last > 0 && now - last < CHUNK_RELOAD_GUARD_MS) {
+        return 'suppressed'
+      }
+      storage.setItem(key, String(now))
+    } catch {
+      // sessionStorage 不可用（隐私模式等）时无法记住恢复次数：仍执行一次导航，避免旧 chunk 卡死页面。
     }
-    storage.setItem(key, String(now))
-  } catch {
-    // sessionStorage 不可用（隐私模式等）时无法记住恢复次数：仍执行一次导航，避免旧 chunk 卡死页面。
   }
   navigate(safeTarget)
   return 'navigated'
