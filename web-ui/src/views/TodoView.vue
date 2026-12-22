@@ -335,6 +335,7 @@ async function loadTopic() {
 }
 
 async function onProvision() {
+  if (provisioning.value) return
   provisioning.value = true
   subscribeError.value = ''
   try {
@@ -351,6 +352,7 @@ async function onProvision() {
 }
 
 async function onRedeem() {
+  if (redeeming.value) return
   redeeming.value = true
   subscribeError.value = ''
   try {
