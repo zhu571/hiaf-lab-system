@@ -402,21 +402,22 @@ function numOrUndef(v: unknown) {
 
 async function runCommand(ins: InstrumentSummary) {
   const def = cmdDef.value
-  if (!def) return
-  if (def.risk === 'yellow') {
-    try {
-      await ElMessageBox.confirm(t('instrument.confirmWrite', { name: def.name }), t('instrument.writeConfirm'), {
-        confirmButtonText: t('instrument.execute'),
-        cancelButtonText: t('common.cancel'),
-        type: 'warning'
-      })
-    } catch {
-      return
-    }
-  }
+  if (!def || cmdRunning.value) return
+  // 黄色命令确认弹窗在途也占用，避免快速重复点击弹出多个确认框并重复下发仪器命令
   cmdRunning.value = true
-  clearCmdResult()
   try {
+    if (def.risk === 'yellow') {
+      try {
+        await ElMessageBox.confirm(t('instrument.confirmWrite', { name: def.name }), t('instrument.writeConfirm'), {
+          confirmButtonText: t('instrument.execute'),
+          cancelButtonText: t('common.cancel'),
+          type: 'warning'
+        })
+      } catch {
+        return
+      }
+    }
+    clearCmdResult()
     cmdResult.value = await executeCommand(ins.id, def.name, { ...cmdParams })
     cmdResultInsId.value = ins.id
     ElMessage.success(t('instrument.executeSuccess', { name: def.name }))
