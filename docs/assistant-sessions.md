@@ -1572,6 +1572,16 @@
      **93 文件 / 647 用例**、`npm run test:coverage` 退出码 0；生产临时 worktree `bash -n
      scripts/test-e2e.sh` 通过；无生产代码/静态产物改动，生产仍 `b7c3157d`（index-CISEjF-L.js）。
      合并后重新 dispatch run 51109269865 **success：Playwright 24 passed (1.9m)，无 flaky**。
+203. **E2E flaky 也上传 Playwright artifacts（#715，仅 CI/测试脚本/文档）**：此前 upload step
+     `if: always() && failure()`，重试后最终 success 的 flaky（如 #709/#713 两次）虽产生首次失败 trace
+     但不会上传；改为 E2E 步骤 `id: e2e`、步骤名 `Upload Playwright artifacts (failures and flakes)`、
+     条件 `always() && steps.e2e.outcome != 'skipped'`，失败/flaky 最终成功均尝试上传
+     `web-ui/playwright-report/` 与 `web-ui/test-results/`（无文件忽略），push/PR 未执行 E2E 不产生
+     空上传。`scripts/test-e2e.sh` 同步过时注释（全量迁移 `migrations/*.up.sql`、19 spec 24 用例，
+     逻辑不变）。本地 PyYAML `yaml.safe_load` 通过；PR #715 CI 全部 success；无生产代码/静态改动，
+     生产仍 `b7c3157d`（index-CISEjF-L.js）。合并后 dispatch run 51113157820 **24 passed (1.6m)
+     无 flaky**，上传步骤实际执行且 clean run 显示 No files ... No artifacts uploaded（符合预期），
+     以后 flaky 的首次失败 trace 可被保留。
 
 ## 5. 回复链路
 
