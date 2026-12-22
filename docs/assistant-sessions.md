@@ -1241,6 +1241,15 @@
      配额查询 Warn 日志及 #629/#631 前端分享过期时钟）临时 worktree + 生产同款 PostgreSQL 上
      `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
      33.675s**，无数据竞争；无代码/静态改动，生产仍 `481a68ca`（index-Cw6MI9z8.js）。
+154. **模型回复后落库失败也保留已消耗 token（#635，生产 `813beaec`）**：抽出
+     `saveRunTokens(ctx, runID, userID, phase, tokenUsage)`（token 为 0 跳过；分别
+     `UpdateRunTokens`/`AddUsageTokens`，失败各自 warn）；上游失败、`AddAssistantMessage` 失败、
+     `FinishRun(done)` 失败及正常成功四条路径统一调用，修复模型已返回但助手消息/状态落库失败时
+     token 未回填与当日 usage 漏记；生产同款 PostgreSQL 临时 worktree：gofmt 无输出、定向
+     `TestDBFailedRunPersistsReportedTokenUsage`/`TestDBServiceSessionLifecycle`/`TestDBCancelRun`
+     PASS（3.612s）、整包 `go test ./assistant -count=1` PASS（32.382s）；无前端改动，静态仍
+     index-Cw6MI9z8.js（112 文件）；生产部署 `813beaec` 后 `/health` 200、`lab-server` 与
+     `lab-py-agent-interpret` 均 healthy。
 
 ## 5. 回复链路
 
