@@ -1304,6 +1304,18 @@
      GasControlView/ProjectScansView 错误态 `role="alert"` 与 GasControl 错误态测试）上
      `workflow_dispatch` run 50998317425 **success：Playwright 24 passed (1.9m)**；普通 push/
      pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `beb69c0f`（index-CoX52hVU.js）。
+165. **修复旧标签页点击路由无响应：历史哈希 chunk 归档回退 + index 禁缓存（#652，生产 `32aefc8d`）**：
+     用户反馈点击其它页面无反应；生产日志显示旧页面按旧哈希请求 `/assets/InstrumentMeasureView-pg26FwUD.js`、
+     `DashboardPanel-DTQWC_c3.js` 等懒加载 chunk 全部 404（旧哈希属于此前 `webui-dist-role-alert` 构建，
+     已被后续多次部署的 static 替换删除），且 `GET /` 无 Cache-Control 使浏览器沿用旧 index。
+     修复：`mountFrontend` 读取 `FRONTEND_ASSET_ARCHIVE_DIR`（host-update compose 指向仓库根只读挂载的
+     `.hermes/frontend-assets`）；`spaHandler` 当前嵌入产物优先，仅 `/assets/` 下当前缺失的旧哈希文件
+     回退历史归档并返回 immutable 缓存头；index.html/SPA fallback 返回
+     `no-cache, no-store, must-revalidate`，旧 index 永不回退，缺失非归档资源仍 404。新增/扩展 Go SPA
+     单测（`TestSPAHandler` 缓存头 + `TestSPAHandlerLegacyAssetFallbackAndCacheHeaders`）。现场已把
+     90 个历史构建 tarball 与当前 static 的 assets 合并到宿主机归档（5031 文件）；部署后实测旧 5 个
+     404 chunk 全部 200、当前 index 200 + no-cache、当前 asset immutable、未知 asset 404、
+     `lab-server` 日志 `frontend legacy asset archive enabled`；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
