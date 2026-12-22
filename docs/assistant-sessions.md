@@ -1433,6 +1433,10 @@
      静态产物重建 index-psXFdgXP.js（112 文件），生产部署 `6ecf8668` 后首页 index-psXFdgXP.js +
      no-cache、上一版 index-ZAROiIp_.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
      immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+185. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `69ecc79c`（含 #683 chunk 恢复
+     storage getter 异常隔离、新 index-psXFdgXP.js）上 `workflow_dispatch` run 51051118473
+     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `6ecf8668`（index-psXFdgXP.js）。
 
 ## 5. 回复链路
 
