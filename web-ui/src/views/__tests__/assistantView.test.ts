@@ -3883,6 +3883,32 @@ describe('AssistantView', () => {
     ).toBe(true)
   })
 
+  it('窗口重新获得焦点时刷新项目选项，让其它标签页新建的项目可见', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listProjects).mockReset()
+    vi.mocked(listProjects).mockResolvedValue([
+      { id: 'p_focus', name: '其它标签页新建的项目', short_name: '新项目' } as never
+    ])
+    const wrapper = await mountView()
+    await flushPromises()
+    const before = vi.mocked(listProjects).mock.calls.length
+    expect(before).toBeGreaterThanOrEqual(1)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(vi.mocked(listProjects).mock.calls.length).toBeGreaterThan(before)
+  })
+
   it('管理员只读查看会话详情加载失败时保留弹窗显示错误与重试，重试成功后渲染详情', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
