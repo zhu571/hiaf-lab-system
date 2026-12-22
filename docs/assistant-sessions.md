@@ -1114,6 +1114,13 @@
      全量 `npx vitest run` 89 文件 / 619 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
      静态产物重建 index-rCqz5t1l.js（112 文件），生产部署 `b3ce3af` 后 `/health` 200、`lab-server`
      与 `lab-py-agent-interpret` 均 healthy，首页引用 index-rCqz5t1l.js。
+133. **2026-12-22 夜间定时 E2E 实际触发并成功（#464 时区修复自然验证）**：GitHub schedule 延迟
+     约 6 小时后实际创建 run **50932310334**（created_at 2026-12-22T00:10:12Z = 08:10 CST，
+     updated_at 00:13:50Z），event=schedule、head_sha `5b0ef87`（main，含 #464
+     `todayInShanghai()` 通知时区修复及 #598 等近期改动）；结论 **success，Playwright 24 passed
+     (1.8m)**；此前 12-20 等旧 run 失败于旧提交 `c4f23f5`。同日 02:00 CST（18:00 UTC）cron 的
+     本次投递虽延迟 6h10m，但夜间 schedule 专用路径已自然转绿；无生产代码/静态改动，生产仍
+     `b3ce3af`（index-rCqz5t1l.js）。
 
 ## 5. 回复链路
 
