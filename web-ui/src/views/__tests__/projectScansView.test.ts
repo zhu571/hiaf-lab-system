@@ -169,4 +169,31 @@ describe('ProjectScansView filter loading', () => {
     expect(ElMessage.error).toHaveBeenCalledWith('作废扫描失败')
     expect(voidButton().attributes('disabled')).toBeUndefined()
   })
+
+  it('快速打开两条扫描详情时，旧 getScan 迟到响应不覆盖新选中扫描', async () => {
+    const scanA = makeScan('scan_a', 'A.csv', { machine: 'MACHINE_A', title: 'A 标题' })
+    const scanB = makeScan('scan_b', 'B.csv', { machine: 'MACHINE_B', title: 'B 标题' })
+    vi.mocked(listScans).mockReset().mockResolvedValue({ items: [scanA, scanB], total: 2, page: 1, per_page: 20 })
+    let resolveA!: (value: ScanItem) => void
+    const pendingA = new Promise<ScanItem>((resolve) => {
+      resolveA = resolve
+    })
+    vi.mocked(getScan).mockReset().mockReturnValueOnce(pendingA).mockResolvedValueOnce(scanB)
+    const wrapper = await mountView()
+    await flushPromises()
+    const details = wrapper.findAll('button').filter((b) => b.text().trim() === '详情')
+    await details[0].trigger('click')
+    await details[1].trigger('click')
+    await flushPromises()
+    expect(getScan).toHaveBeenNthCalledWith(1, 'scan_a')
+    expect(getScan).toHaveBeenNthCalledWith(2, 'scan_b')
+    expect(wrapper.text()).toContain('MACHINE_B')
+    expect((wrapper.find('.detail input').element as HTMLInputElement).value).toBe('B 标题')
+
+    resolveA(scanA)
+    await flushPromises()
+    expect(wrapper.text()).toContain('MACHINE_B')
+    expect(wrapper.text()).not.toContain('MACHINE_A')
+    expect((wrapper.find('.detail input').element as HTMLInputElement).value).toBe('B 标题')
+  })
 })

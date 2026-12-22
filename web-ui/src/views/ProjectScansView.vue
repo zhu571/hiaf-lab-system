@@ -178,6 +178,7 @@ const dateRange = ref<[string, string] | null>(null)
 
 const detailOpen = ref(false)
 const detailLoading = ref(false)
+let detailRequestSeq = 0
 const selected = ref<ScanItem | null>(null)
 const editTitle = ref('')
 const editDescription = ref('')
@@ -229,17 +230,21 @@ function onSizeChange(size: number) {
 }
 
 async function openDetail(row: ScanItem) {
+  const seq = ++detailRequestSeq
   detailOpen.value = true
   detailLoading.value = true
   try {
-    selected.value = await getScan(row.id)
-    editTitle.value = selected.value.title
-    editDescription.value = selected.value.description
-    editTags.value = [...selected.value.tags]
+    const detail = await getScan(row.id)
+    if (seq !== detailRequestSeq) return
+    selected.value = detail
+    editTitle.value = detail.title
+    editDescription.value = detail.description
+    editTags.value = [...detail.tags]
   } catch {
+    if (seq !== detailRequestSeq) return
     ElMessage.error(t('scan.loadFailed'))
   } finally {
-    detailLoading.value = false
+    if (seq === detailRequestSeq) detailLoading.value = false
   }
 }
 
