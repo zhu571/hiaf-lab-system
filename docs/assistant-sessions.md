@@ -1202,6 +1202,10 @@
      `TestHTTPReplierReplyStream*` 6 测试 PASS、整包 `go test ./assistant -count=1` PASS（32.432s）；
      无前端改动，静态仍 index-uUwkj4YG.js（112 文件）；生产部署 `9e5c1041` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy。
+147. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `4e64ce1c`（含 #621 py-agent
+     与 #623 Go 的纯空白流式回答拒绝）上 `workflow_dispatch` run 50963541627
+     **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `9e5c1041`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
