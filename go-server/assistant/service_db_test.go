@@ -122,6 +122,49 @@ func TestDBPlaceholderRunKeepsPlaceholderMetadata(t *testing.T) {
 	}
 }
 
+func TestDBCancelledPlaceholderRunKeepsPlaceholderMetadata(t *testing.T) {
+	db := openAssistantTestDB(t)
+	repo := NewRepository(db)
+	svc := NewService(repo) // 未注入 replier
+	ctx := context.Background()
+	sess, err := svc.Create(ctx, dbTestUserID, CreateSessionRequest{Title: "取消占位元数据"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	userMsg, err := svc.AddMessage(ctx, dbTestUserID, sess.ID, "请生成回答")
+	if err != nil {
+		t.Fatalf("AddMessage: %v", err)
+	}
+	run := &Run{SessionID: sess.ID, UserID: dbTestUserID, Model: "placeholder", PromptVersion: "assistant-placeholder-v1"}
+	if err := repo.CreateRun(ctx, run); err != nil {
+		t.Fatalf("CreateRun: %v", err)
+	}
+	res, err := svc.finishCancelledRun(ctx, sess.ID, run, userMsg, "部分回答", TokenUsage{InputTokens: 5, OutputTokens: 2})
+	if !errors.Is(err, ErrCancelled) {
+		t.Fatalf("finishCancelledRun err = %v, want ErrCancelled", err)
+	}
+	if res.Run.Model != "placeholder" || res.Run.PromptVersion != "assistant-placeholder-v1" {
+		t.Fatalf("result metadata = %s/%s, want placeholder/assistant-placeholder-v1", res.Run.Model, res.Run.PromptVersion)
+	}
+	var status, model, promptVersion string
+	var inputTokens, outputTokens int
+	if err := db.QueryRow(`SELECT status, model, prompt_version, input_tokens, output_tokens FROM assistant_runs WHERE id = $1`, run.ID).
+		Scan(&status, &model, &promptVersion, &inputTokens, &outputTokens); err != nil {
+		t.Fatalf("query cancelled run: %v", err)
+	}
+	if status != "cancelled" || model != "placeholder" || promptVersion != "assistant-placeholder-v1" || inputTokens != 5 || outputTokens != 2 {
+		t.Fatalf("run = %s/%s/%s/%d/%d, want cancelled/placeholder/assistant-placeholder-v1/5/2",
+			status, model, promptVersion, inputTokens, outputTokens)
+	}
+	usage, err := repo.TodayUsage(ctx, dbTestUserID)
+	if err != nil {
+		t.Fatalf("TodayUsage: %v", err)
+	}
+	if usage.InputTokens != 5 || usage.OutputTokens != 2 {
+		t.Fatalf("usage = %+v, want input=5 output=2", usage)
+	}
+}
+
 func TestDBServiceSessionLifecycle(t *testing.T) {
 	db := openAssistantTestDB(t)
 	svc := NewService(NewRepository(db))
