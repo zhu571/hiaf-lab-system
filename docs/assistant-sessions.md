@@ -1814,6 +1814,17 @@
      `9ba6bc0f` 后首页 index-CJv1qx7h.js + no-cache、上一版 index-Bi_AQ3ln.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+229. **试验批次流转/删除防重复提交（#764，生产 `bea483d5`）**：`RunDetailView.vue`
+     `doTransition` 入口检查 `transitioning` 并在确认弹窗之前占用，取消静默释放，确认后只执行
+     一次 `transitionRun`；`saveEdit` 入口 `saving` 守卫；新增 `deleting`（删除按钮
+     loading/disabled），`remove` 占用后确认/删除/跳转，取消与 finally 释放。`runDetailView.test.ts`
+     新增 2 用例（共 8）：中止 deferred confirm 连点只弹一次、按钮 disabled，resolve 后
+     `transitionRun('run_01','abort')` 仅 1 次；删除 deferred confirm 连点只弹一次，resolve 后
+     `deleteRun('run_01')` 仅 1 次。全量 `npx vitest run` **94 文件 / 674 用例**、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建 index-BldiBpjO.js
+     （113 文件），生产部署 `bea483d5` 后首页 index-BldiBpjO.js + no-cache、上一版 index-CJv1qx7h.js
+     与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
+     no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
