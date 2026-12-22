@@ -1412,6 +1412,14 @@
      统一复位重构、新 index-WJW8qDX3.js）上 `workflow_dispatch` run 51040602911
      **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
      静态产物改动，生产仍 `70f14c35`（index-WJW8qDX3.js）。
+182. **懒加载路由 chunk 失败自动整页恢复一次（#680，生产 `b27392f0`）**：新增
+     `src/router/chunkError.ts`（识别动态 import/CSS 预加载失败；首次失败记录 sessionStorage 时间戳并
+     整页导航到目标路由重新拉取最新 index+chunk；同目标 10 秒内重复失败不再刷新避免循环；storage
+     不可用仍尝试一次；普通业务错误忽略），`router.onError` 接入。`chunkError.test.ts` 4 用例；
+     全量 `npx vitest run` 90 文件 / 630 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0
+     通过；静态产物重建 index-ZAROiIp_.js（112 文件），生产部署 `b27392f0` 后首页
+     index-ZAROiIp_.js + no-cache、上一版 index-WJW8qDX3.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
+     均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
