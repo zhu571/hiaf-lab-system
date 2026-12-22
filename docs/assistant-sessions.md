@@ -1628,6 +1628,16 @@
      （index-i9Y-nR_J.js / 113 文件）。
      截至 2026-12-23 02:08 CST，GitHub 定时队列尚未创建 02:00 CST 的新 schedule run（仍见
      50932310334，历史 GitHub cron 延迟 3–6h），继续下一轮观察。
+209. **紧急停机确认/请求在途防重复点击（#726，生产 `945a9c57`）**：`InstrumentMeasureView.vue`
+     新增 `emergencyStoppingIds`，紧急停机按钮绑定 `:loading`/`:disabled`；`onEmergencyStop` 对同
+     仪器 id 已占用直接 return，确认弹窗/`emergencyStop` API 全程占用、finally 解锁（取消确认也
+     解锁且不报错），避免快速双击弹多个确认框并并发下发多条紧急停机。`instrumentMeasureView.test.ts`
+     新增第 7 用例（confirm deferred、首次点击 disabled、再次点击不重复 confirm、resolve 后仅一次
+     `emergencyStop('ins_01')`、刷新完成后按钮恢复）；全量 `npx vitest run` **93 文件 / 652 用例**、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建 index-BWgR5qwd.js
+     （113 文件），生产部署 `945a9c57` 后首页 index-BWgR5qwd.js + no-cache、上一版 index-i9Y-nR_J.js
+     与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
+     no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
