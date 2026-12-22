@@ -30,7 +30,7 @@
         <div v-for="item in todos ?? []" :key="item.id" class="todo-row" :class="{ done: item.status === 'done' }">
           <el-checkbox
             :model-value="item.status === 'done'"
-            :disabled="item.status === 'cancelled' || !canComplete(item)"
+            :disabled="item.status === 'cancelled' || !canComplete(item) || busyTodoIds.includes(item.id)"
             @change="onToggleDone(item)"
           />
           <span class="todo-priority" :class="item.priority">{{ priorityLabel(item.priority) }}</span>
@@ -39,9 +39,9 @@
           <el-tag v-if="item.status === 'cancelled'" size="small" type="info">{{ t('todos.cancelledTag') }}</el-tag>
           <span class="todo-source">{{ sourceLabel(item) }}</span>
           <span class="todo-actions">
-            <el-button v-if="canDefer(item)" size="small" @click="onDefer(item)">{{ t('todos.defer') }}</el-button>
-            <el-button v-if="canEdit(item)" size="small" @click="openEdit(item)">{{ t('todos.edit') }}</el-button>
-            <el-button v-if="canEdit(item)" size="small" type="danger" plain @click="onDelete(item)">{{ t('todos.delete') }}</el-button>
+            <el-button v-if="canDefer(item)" size="small" :loading="busyTodoIds.includes(item.id)" :disabled="busyTodoIds.includes(item.id)" @click="onDefer(item)">{{ t('todos.defer') }}</el-button>
+            <el-button v-if="canEdit(item)" size="small" :disabled="busyTodoIds.includes(item.id)" @click="openEdit(item)">{{ t('todos.edit') }}</el-button>
+            <el-button v-if="canEdit(item)" size="small" type="danger" plain :loading="busyTodoIds.includes(item.id)" :disabled="busyTodoIds.includes(item.id)" @click="onDelete(item)">{{ t('todos.delete') }}</el-button>
           </span>
         </div>
       </div>
@@ -152,6 +152,7 @@ const projects = ref<Project[]>([])
 const createDialog = ref(false)
 const editDialog = ref(false)
 const saving = ref(false)
+const busyTodoIds = ref<string[]>([])
 const createForm = reactive({ title: '', priority: 'medium' as Todo['priority'], project_id: undefined as string | undefined })
 const editForm = reactive({ id: '', title: '', priority: 'medium' as Todo['priority'], project_id: undefined as string | undefined, updated_at: '' })
 let editingTodo: Todo | null = null
@@ -210,6 +211,8 @@ function sourceLabel(item: Todo) {
 }
 
 async function onToggleDone(item: Todo) {
+  if (busyTodoIds.value.includes(item.id)) return
+  busyTodoIds.value.push(item.id)
   try {
     await doneTodo(item.id)
     ElMessage.success(t('todos.doneSaved'))
@@ -217,20 +220,28 @@ async function onToggleDone(item: Todo) {
   } catch (err) {
     showApiError(err, t('todos.doneFailed'))
     load()
+  } finally {
+    busyTodoIds.value = busyTodoIds.value.filter((id) => id !== item.id)
   }
 }
 
 async function onDefer(item: Todo) {
+  if (busyTodoIds.value.includes(item.id)) return
+  busyTodoIds.value.push(item.id)
   try {
     await deferTodo(item.id)
     ElMessage.success(t('todos.deferred'))
     load()
   } catch (err) {
     showApiError(err, t('todos.deferFailed'))
+  } finally {
+    busyTodoIds.value = busyTodoIds.value.filter((id) => id !== item.id)
   }
 }
 
 async function onDelete(item: Todo) {
+  if (busyTodoIds.value.includes(item.id)) return
+  busyTodoIds.value.push(item.id)
   try {
     await ElMessageBox.confirm(t('todos.confirmDelete'), t('todos.deleteTitle'), { type: 'warning' })
     await deleteTodo(item.id)
@@ -239,6 +250,8 @@ async function onDelete(item: Todo) {
   } catch (err) {
     if (err === 'cancel' || err === 'close') return
     showApiError(err, t('todos.deleteFailed'))
+  } finally {
+    busyTodoIds.value = busyTodoIds.value.filter((id) => id !== item.id)
   }
 }
 
