@@ -80,6 +80,31 @@ describe('GasControlView 挂载冒烟', () => {
     expect(EventSourceStub.instances.length).toBe(1)
     wrapper.unmount()
   })
+
+  it('数据加载失败时错误态以 role=alert 暴露给读屏器', async () => {
+    vi.stubGlobal('EventSource', EventSourceStub)
+    vi.mocked(gasCellStatus).mockRejectedValue(new Error('设备离线'))
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAuthStore(pinia).user = {
+      id: 'user_01',
+      username: 'member',
+      display_name: 'Member',
+      role: 'member',
+      must_change_password: false,
+      created_at: '2026-01-01T00:00:00+08:00',
+      disabled: false,
+      language: 'zh'
+    }
+    const wrapper = mount(GasControlView, {
+      global: { plugins: [createTestI18n(), pinia], stubs: { teleport: true, ElInputNumber: true } }
+    })
+    await flushPromises()
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain('数据加载失败')
+    wrapper.unmount()
+  })
 })
 
 beforeEach(() => {

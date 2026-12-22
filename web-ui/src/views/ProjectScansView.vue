@@ -73,7 +73,7 @@
           @size-change="onSizeChange"
         />
       </div>
-      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="error" role="alert" class="error">{{ error }}</p>
     </section>
 
     <el-drawer v-model="detailOpen" :title="selected?.filename || t('scan.detail')" size="680px">
