@@ -1424,6 +1424,15 @@
      路由 chunk 失败整页恢复一次、新 index-ZAROiIp_.js）上 `workflow_dispatch`
      run 51046030835 **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。
      无生产代码/静态产物改动，生产仍 `b27392f0`（index-ZAROiIp_.js）。
+184. **chunk 恢复守卫读取 sessionStorage getter 的异常隔离（#683，生产 `6ecf8668`）**：
+     `recoverFromChunkLoadError` 原在 try 外访问 `window.sessionStorage`，隐私模式/受限 iframe 下 getter
+     抛 `SecurityError` 会中断恢复；改为未显式传入时在 try/catch 中读取（失败为 null），仅非空时在
+     try 内读写守卫时间戳，storage 选项允许显式 null，任何情况下仍执行一次整页导航。新增 1 个 vitest
+     （`storage:null` 跳过防抖记录仍导航 `/todos`），共 5 个 chunkError 用例；全量 `npx vitest run`
+     90 文件 / 631 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；runbook §6.1 同步；
+     静态产物重建 index-psXFdgXP.js（112 文件），生产部署 `6ecf8668` 后首页 index-psXFdgXP.js +
+     no-cache、上一版 index-ZAROiIp_.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
+     immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
