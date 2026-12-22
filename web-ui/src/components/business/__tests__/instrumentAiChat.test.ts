@@ -365,4 +365,49 @@ describe('InstrumentAiChat flow polling', () => {
     expect(wrapper.text()).toContain('req_exec')
     wrapper.unmount()
   })
+
+  it('黄色候选命令取消确认后释放 running 且不报错，可再次点击确认执行', async () => {
+    vi.mocked(interpretCommand).mockResolvedValue({
+      data: {
+        status: 'ok',
+        command: 'CONF:VOLT 10',
+        risk: 'yellow',
+        params: { volt: 10 },
+        explanation: '设置电压',
+        validation: { ok: true }
+      },
+      requestId: 'req_ai_cancel'
+    } as never)
+    vi.mocked(ElMessageBox.confirm)
+      .mockReset()
+      .mockRejectedValueOnce(new Error('cancel'))
+      .mockResolvedValueOnce('confirm' as never)
+    vi.mocked(executeCommandWithMeta).mockReset().mockResolvedValue({
+      data: { response: 'OK' },
+      requestId: 'req_exec_retry'
+    } as never)
+    const wrapper = mountBasicChat()
+    ;(wrapper.vm as unknown as { openAiFor: (ins: InstrumentSummary) => void }).openAiFor({
+      id: 'hioki_im3536',
+      name: 'HIOKI IM3536'
+    } as InstrumentSummary)
+    await nextTick()
+    await wrapper.find('textarea').setValue('设置电压 10V')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '发送')!.trigger('click')
+    await flushPromises()
+    const executeButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '执行')!
+    await executeButton().trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(executeCommandWithMeta).not.toHaveBeenCalled()
+    expect(executeButton().attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).not.toContain('命令执行失败')
+
+    await executeButton().trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(2)
+    expect(executeCommandWithMeta).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('req_exec_retry')
+    wrapper.unmount()
+  })
 })
