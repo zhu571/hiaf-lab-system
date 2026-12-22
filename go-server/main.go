@@ -226,6 +226,7 @@ func spaHandler(staticFS fs.FS, legacyAssets ...fs.FS) http.HandlerFunc {
 	const (
 		noCache     = "no-cache, no-store, must-revalidate"
 		immutable   = "public, max-age=31536000, immutable"
+		noStore     = "no-store"
 		assetPrefix = "assets/"
 	)
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -252,6 +253,8 @@ func spaHandler(staticFS fs.FS, legacyAssets ...fs.FS) http.HandlerFunc {
 					return
 				}
 			}
+			// 缺失的哈希资源不得被浏览器缓存，避免归档恢复后旧标签页仍命中缓存 404。
+			w.Header().Set("Cache-Control", noStore)
 			http.NotFound(w, r)
 			return
 		}
