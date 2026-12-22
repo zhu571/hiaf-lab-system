@@ -1293,6 +1293,13 @@
      `assistantView.test.ts` 89 passed、`npx vue-tsc --noEmit` 通过、`npm run test:coverage` 连续
      3 次均 89 文件 / 623 用例通过（退出码 0）；无生产代码/静态改动，生产仍 `025d10e2`
      （index-BtmLMmbh.js）。
+163. **页面级错误态 `role="alert"` 可访问性收尾（#649，生产 `beb69c0f`）**：`GasControlView` 数据
+     加载失败 state-panel 与 `ProjectScansView` 扫描列表错误 `<p>` 增加 `role="alert"`（助手 8 处
+     #609 后剩余两处）；`gasControlView.test.ts` 新增 1 用例（`gasCellStatus` reject → `[role=alert]`
+     存在且含「数据加载失败」并 unmount）；`AGENTS.md` §6 可访问性约定同步。全量 `npx vitest run`
+     89 文件 / 624 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0 通过；静态产物
+     重建 index-CoX52hVU.js（112 文件），生产部署 `beb69c0f` 后 `/health` 200、`lab-server` 与
+     `lab-py-agent-interpret` 均 healthy，首页引用 index-CoX52hVU.js。
 
 ## 5. 回复链路
 
