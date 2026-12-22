@@ -42,6 +42,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Document } from '@element-plus/icons-vue'
 import { getAttachmentContent, listAttachments, type Attachment } from '@/api/attachments'
+import { downloadBlob } from '@/utils/downloadBlob'
 import { showApiError } from '@/composables/useNotify'
 import { useAsyncData } from '@/composables/useAsyncData'
 import StateBlock from '@/components/base/StateBlock.vue'
@@ -99,12 +100,7 @@ async function loadThumbs(list: Attachment[]) {
 async function download(att: Attachment) {
   try {
     const blob = await getAttachmentContent(att.id)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = att.original_name
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, att.original_name)
   } catch (err) {
     showApiError(err, t('attachment.downloadFailed'))
   }

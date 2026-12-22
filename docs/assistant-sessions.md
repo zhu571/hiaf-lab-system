@@ -1634,8 +1634,10 @@ py-agent 侧 `tools/assistant.py`：
   与对应 `*Current` computed 让只有发起会话的按钮显示 loading，其它会话的同类按钮在操作期间禁用；
   `creating`/`summarizing`/`exporting`/`renaming`/`archiving`/`restoring` 入口均有 busy guard 防重复请求。
   `exportActive` 将下载用 `<a download>` 临时挂到 `document.body` 后 `click()`，`finally` 移除节点并
-`setTimeout(1_000)` 再 `URL.revokeObjectURL`，避免部分浏览器（尤其 Safari/移动端）下载尚未开始就
-释放 object URL。
+  经统一 `utils/downloadBlob.ts` 把临时 `<a download>` 挂载到 document 后 click、立即移除节点，并用
+  `setTimeout(1_000)` 再 `URL.revokeObjectURL`，避免部分浏览器（尤其 Safari/移动端）忽略游离节点
+  或下载尚未开始就释放 object URL；GC 扫描文件下载（`api/scans.ts`）与附件列表/页面下载
+  （`AttachmentList.vue` / `AttachmentView.vue`）同一 helper，不再 click 后同步 revoke。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
 只读展示标题、摘要与对话（每条消息角色旁显示 `formatDateTime(created_at)` 发送时间），不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，
@@ -1790,8 +1792,10 @@ py-agent 侧 `tools/assistant.py`：
   SSE 在 result/error 前提前关闭时清理占位并重拉持久化消息、刷新用量与标题、
   SSE parser 收到 done 即返回不等待连接关闭（API 测试：永不 close 的流仍返回且 onResult 已回调）、
   onResult 之后连接再抛错不误报失败也不重拉覆盖已合并的最终回答、
-导出会话：临时下载链接点击时已挂载且 href 为 object URL，点击后 DOM 节点移除、URL 延后释放
-（fake timers 推进 999ms 尚未释放、到 1000ms 才 revoke）、
+  导出会话：临时下载链接点击时已挂载且 href 为 object URL，点击后 DOM 节点移除、URL 延后释放
+  （fake timers 推进 999ms 尚未释放、到 1000ms 才 revoke）、
+  `downloadBlob` 通用下载：扫描/附件/助手导出共用，断言 click 时临时链接已挂载、随后移除、999ms
+  未 revoke / 1000ms revoke，以及 click 抛错时仍清理节点并延后释放 URL 后向上抛出、
   停止接口失败但 run 已先自然完成时不误报停止失败、
   停止接口返回 400（run 已结束但 result 尚未到达）时不提示失败，随后 result 正常收尾渲染回答、
   输入区提示不再显示「AI 运行时尚未接入」旧文案而显示模型生成/人工审批提示、

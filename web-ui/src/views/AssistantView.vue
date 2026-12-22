@@ -562,6 +562,7 @@ import { useAuthStore } from '@/stores/auth'
 import { consumeAssistantQuote, type AssistantQuote } from '@/utils/assistantQuote'
 import { copyTextToClipboard } from '@/utils/clipboard'
 import { formatDateTime } from '@/utils/datetime'
+import { downloadBlob } from '@/utils/downloadBlob'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -1542,19 +1543,7 @@ async function exportActive() {
   try {
     const markdown = await exportAssistantSession(target.id)
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `assistant-${target.id}.md`
-    link.style.display = 'none'
-    document.body.appendChild(link)
-    try {
-      link.click()
-    } finally {
-      link.remove()
-      // 部分浏览器（尤其 Safari/移动端）在 click 返回后异步启动下载，延迟释放 object URL 避免下载被取消
-      window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
-    }
+    downloadBlob(blob, `assistant-${target.id}.md`)
   } catch (err) {
     showApiError(err, t('assistant.exportFailed'))
   } finally {
