@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import TodoView from '@/views/TodoView.vue'
+import FormDialog from '@/components/base/FormDialog.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import { useAuthStore } from '@/stores/auth'
 import type { Todo } from '@/api/todos'
@@ -24,7 +25,7 @@ vi.mock('@/api/projects', () => ({
   listProjects: vi.fn().mockResolvedValue([])
 }))
 
-import { listTodos, doneTodo, getNotificationTopic } from '@/api/todos'
+import { createTodo, listTodos, doneTodo, getNotificationTopic } from '@/api/todos'
 import { todayInShanghai } from '@/utils/datetime'
 
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
@@ -129,5 +130,27 @@ describe('TodoView 列表', () => {
     await flushPromises()
     expect(execCommand).toHaveBeenCalledWith('copy')
     expect(document.querySelectorAll('body > textarea')).toHaveLength(0)
+  })
+
+  it('创建待办请求在途时重复提交只创建一次', async () => {
+    vi.mocked(listTodos).mockReset().mockResolvedValue([])
+    let resolveCreate!: (value: Todo) => void
+    const pendingCreate = new Promise<Todo>((resolve) => {
+      resolveCreate = resolve
+    })
+    vi.mocked(createTodo).mockReset().mockReturnValueOnce(pendingCreate as never)
+    const wrapper = await mountView('member')
+    await wrapper.findAll('button').find((b) => b.text().trim() === '添加待办')!.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent(FormDialog)
+    await dialog.find('input').setValue('校准真空计')
+    dialog.vm.$emit('submit')
+    await Promise.resolve()
+    dialog.vm.$emit('submit')
+    await flushPromises()
+    expect(createTodo).toHaveBeenCalledTimes(1)
+    expect(createTodo).toHaveBeenCalledWith({ title: '校准真空计', priority: 'medium', project_id: undefined })
+    resolveCreate(makeTodo({ id: 'todo_created', title: '校准真空计' }))
+    await flushPromises()
   })
 })
