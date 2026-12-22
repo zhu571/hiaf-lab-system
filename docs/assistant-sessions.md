@@ -1678,6 +1678,16 @@
      分支 finally 释放 `cmdRunning` 后可重试。定向 11 passed；全量 `npx vitest run` **93 文件 /
      656 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；无生产代码/静态改动，
      生产仍 `397f7893`（index-EaCtazSG.js / 113 文件）。
+214. **管理后台邀请码状态筛选切换即刷新并忽略旧响应（#736，生产 `bfe0cfe7`）**：
+     `AdminUsersView.vue` 邀请码状态 select 原未绑 `@change`，切换筛选不重新请求；现加
+     `class="invitation-status-select"` 与 `@change="loadInvitations"`、刷新按钮 loading；
+     `loadInvitations` 展开并新增 `invitationRequestSeq`，成功/错误/loading 均只最新请求生效，生成/
+     撤销后的刷新同样受保护。`adminUsersView.test.ts` ElSelect stub 补 emits + ElOption stub，新增
+     第 3 用例（active deferred → used 立即显示 USED01；resolve 旧 ACTIVE_OLD 后仍只有 USED01）；
+     全量 `npx vitest run` **93 文件 / 657 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage`
+     退出码 0；静态产物重建 index-DyhAGsOO.js（113 文件），生产部署 `bfe0cfe7` 后首页
+     index-DyhAGsOO.js + no-cache、上一版 index-EaCtazSG.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
+     均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
