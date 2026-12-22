@@ -1451,6 +1451,17 @@
      导出 object URL 延迟 1 秒释放、新 index-DwGDwZ7e.js）上 `workflow_dispatch`
      run 51059120523 **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。
      无生产代码/静态产物改动，生产仍 `1c80bd54`（index-DwGDwZ7e.js）。
+189. **统一 Blob 下载 helper 修复扫描/附件同步 revoke 与游离 anchor（#691，生产 `c7c8559a`）**：
+     新增 `src/utils/downloadBlob.ts`（挂载隐藏 `<a download>` → click → finally 移除节点并
+     `setTimeout(1_000)` 后 `URL.revokeObjectURL`；click 抛错同样清理后向上抛）；`AssistantView`
+     Markdown 导出、`api/scans.ts` 扫描文件下载、`AttachmentList.vue`/`AttachmentView.vue` 附件下载
+     全部复用，修复三处此前游离 anchor 且同步 revoke 的 Safari/Firefox 下载失败风险。新增
+     `downloadBlob.test.ts` 2 用例（挂载/999ms 不释放/1000ms 释放；click 抛错清理并延后释放）；
+     全量 `npx vitest run` **91 文件 / 634 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage`
+     退出码 0；静态产物重建 index-DPVfa-4o.js（**113 文件**，新增共享 chunk），生产部署 `c7c8559a`
+     后首页 index-DPVfa-4o.js + no-cache、上一版 index-DwGDwZ7e.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
