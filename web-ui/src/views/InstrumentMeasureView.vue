@@ -254,6 +254,8 @@ const loading = ref(false)
 const whitelistLoading = ref(false)
 const whitelistOpen = ref(false)
 const error = ref('')
+let instrumentsRequestSeq = 0
+let whitelistRequestSeq = 0
 
 const expandedId = ref('')
 const detailStatus = ref<InstrumentStatus | null>(null)
@@ -318,26 +320,34 @@ function loadAll() {
 }
 
 async function loadInstruments() {
+  const seq = ++instrumentsRequestSeq
   loading.value = true
   error.value = ''
   try {
-    instruments.value = await listInstruments()
+    const data = await listInstruments()
+    if (seq !== instrumentsRequestSeq) return
+    instruments.value = data
   } catch (err) {
+    if (seq !== instrumentsRequestSeq) return
     error.value = err instanceof Error ? err.message : t('instrument.loadFailed')
     showApiError(err, t('instrument.loadFailed'))
   } finally {
-    loading.value = false
+    if (seq === instrumentsRequestSeq) loading.value = false
   }
 }
 
 async function loadWhitelist() {
+  const seq = ++whitelistRequestSeq
   whitelistLoading.value = true
   try {
-    whitelist.value = await getWhitelist()
+    const data = await getWhitelist()
+    if (seq !== whitelistRequestSeq) return
+    whitelist.value = data
   } catch (err) {
+    if (seq !== whitelistRequestSeq) return
     showApiError(err, t('instrument.whitelistLoadFailed'))
   } finally {
-    whitelistLoading.value = false
+    if (seq === whitelistRequestSeq) whitelistLoading.value = false
   }
 }
 

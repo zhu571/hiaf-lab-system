@@ -328,6 +328,28 @@ describe('InstrumentMeasureView 仪器列表', () => {
     expect(wrapper.find('.ins-detail').text()).toContain('是')
     expect(wrapper.find('.ins-detail').text()).not.toContain('否')
   })
+
+  it('刷新仪器列表时旧 listInstruments 响应迟到不覆盖新列表', async () => {
+    let resolveOld!: (value: never) => void
+    const oldList = new Promise<never>((resolve) => {
+      resolveOld = resolve
+    })
+    vi.mocked(listInstruments)
+      .mockReset()
+      .mockReturnValueOnce(oldList)
+      .mockResolvedValueOnce([makeInstrument({ id: 'ins_new', name: '新仪器' })])
+    const wrapper = await mountView('maintainer')
+    expect(listInstruments).toHaveBeenCalledTimes(1)
+    await wrapper.find('button[title="刷新"]').trigger('click')
+    await flushPromises()
+    expect(listInstruments).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('新仪器')
+
+    resolveOld([makeInstrument({ id: 'ins_old', name: '旧仪器' })] as never)
+    await flushPromises()
+    expect(wrapper.text()).toContain('新仪器')
+    expect(wrapper.text()).not.toContain('旧仪器')
+  })
 })
 
 describe('InstrumentMeasureView 权限与白名单', () => {
