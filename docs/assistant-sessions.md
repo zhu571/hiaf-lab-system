@@ -1420,6 +1420,10 @@
      通过；静态产物重建 index-ZAROiIp_.js（112 文件），生产部署 `b27392f0` 后首页
      index-ZAROiIp_.js + no-cache、上一版 index-WJW8qDX3.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
      均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+183. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `28e42a31`（含 #680 懒加载
+     路由 chunk 失败整页恢复一次、新 index-ZAROiIp_.js）上 `workflow_dispatch`
+     run 51046030835 **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。
+     无生产代码/静态产物改动，生产仍 `b27392f0`（index-ZAROiIp_.js）。
 
 ## 5. 回复链路
 
