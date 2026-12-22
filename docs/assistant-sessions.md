@@ -1373,6 +1373,11 @@
      visibility 500ms 刷新去重、新 index-DZRrrcsR.js）上 `workflow_dispatch` run 51023815826
      **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
      静态产物改动，生产仍 `4925a2a8`（index-DZRrrcsR.js）。
+175. **前端历史资源归档运维 runbook（#669，仅文档）**：`docs/remaining-ops-runbook.md` 新增 §6，
+     记录历史哈希 assets 归档机制（`FRONTEND_ASSET_ARCHIVE_DIR`、`/assets` 回退、index no-cache、
+     缺失 404 no-store、归档脚本保留期与 update.sh hook）、旧标签页点击无响应的日志/header 快速诊断、
+     从历史 tarball 合并恢复及验收命令、`Ctrl+F5` 提示与回滚说明；无生产代码/静态改动，生产仍
+     `4925a2a8`（index-DZRrrcsR.js）。
 
 ## 5. 回复链路
 
