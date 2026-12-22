@@ -1266,7 +1266,10 @@ POST /sessions/{id}/runs
   客户端据此收敛界面；取消仅对进行中的 run 有效，重复取消返回 400。
 - 上游失败（`reply` 返回错误）时 run 仍置 `failed` 并返回 `ErrUpstream`，但若失败前已从
   usage sink 收到非零 token 快照，仍回填该 failed run 的 `input_tokens/output_tokens` 并累加
-  `assistant_usage` 当日 token（失败不回滚已消耗额度；写回失败仅记 warn）。
+`assistant_usage` 当日 token（失败不回滚已消耗额度；写回失败仅记 warn）。统一由
+`saveRunTokens(runID, userID, phase, tokenUsage)` 完成 run 回填与当日累计：上游失败、模型返回后
+`AddAssistantMessage`/`FinishRun(done)` 落库失败以及成功路径都尝试记录已回传 token，避免 DB 写入
+异常导致已消耗额度漏记；两类写入分别容错并记 warn。
   `httpReplier.ReplyStream` 在 `event: usage` 后收到 `event: error` 时已保留的 sink 快照不被覆盖，
   回归测试锁定「error 前的 usage 仍写入 sink，且已产出 delta 保留」。
 - run 成功后若开启自动摘要（`ASSISTANT_AUTO_SUMMARY`），后台 goroutine 以 90s 超时执行
