@@ -278,6 +278,7 @@ const saveLoading = ref(false)
 const saveProjects = ref<Project[]>([])
 const saveProjectsLoading = ref(false)
 const saveRuns = ref<ExperimentRun[]>([])
+let saveRunsRequestSeq = 0
 const saveForm = reactive({
   project_id: '',
   run_id: '',
@@ -544,13 +545,17 @@ async function loadSaveProjects() {
 }
 
 async function onSaveProjectChange(projectId: string) {
+  // 连续切换保存目标项目时仅采用最后一次请求的 run 列表，避免旧项目响应覆盖新项目选项
+  const seq = ++saveRunsRequestSeq
   saveForm.run_id = ''
   saveRuns.value = []
   if (!projectId) return
   try {
     const data = await listRuns(projectId, { per_page: 100 })
+    if (seq !== saveRunsRequestSeq) return
     saveRuns.value = data.items ?? []
   } catch (err) {
+    if (seq !== saveRunsRequestSeq) return
     showApiError(err, t('instrument.runsLoadFailed'))
   }
 }
