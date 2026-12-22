@@ -1235,8 +1235,12 @@
      `lab-py-agent-interpret` 均 healthy，首页引用 index-Cw6MI9z8.js。
 152. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `35d11a68`（含 #627 配额查询
      Warn 日志、#629/#631 分享过期实时时钟）上 `workflow_dispatch` run 50973544141
-     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `481a68ca`（index-Cw6MI9z8.js）。
+    **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `481a68ca`（index-Cw6MI9z8.js）。
+153. **最新 main assistant Go 包 race detector 回归（仅验证/文档）**：在 main `0cc82367`（含 #627
+     配额查询 Warn 日志及 #629/#631 前端分享过期时钟）临时 worktree + 生产同款 PostgreSQL 上
+     `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
+     33.675s**，无数据竞争；无代码/静态改动，生产仍 `481a68ca`（index-Cw6MI9z8.js）。
 
 ## 5. 回复链路
 
