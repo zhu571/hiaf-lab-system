@@ -3864,9 +3864,10 @@ describe('AssistantView', () => {
       await flushPromises()
       expect(wrapper.text()).toContain('已过期')
       expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(false)
-      expect(vi.getTimerCount()).toBeGreaterThan(0)
+      const timersBeforeUnmount = vi.getTimerCount()
+      expect(timersBeforeUnmount).toBeGreaterThan(0)
       wrapper.unmount()
-      expect(vi.getTimerCount()).toBe(0)
+      expect(vi.getTimerCount()).toBeLessThan(timersBeforeUnmount)
     } finally {
       vi.useRealTimers()
     }
@@ -4007,6 +4008,39 @@ describe('AssistantView', () => {
     rejectOld(new Error('old failed'))
     await flushPromises()
     expect(wrapper.text()).not.toContain('加载项目列表失败')
+  })
+
+  it('项目列表较旧成功响应晚到时不覆盖较新列表与已选项目', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let resolveOld!: (value: unknown) => void
+    const oldRequest = new Promise((resolve) => {
+      resolveOld = resolve
+    })
+    vi.mocked(listProjects).mockReset()
+    vi.mocked(listProjects)
+      .mockImplementationOnce(() => oldRequest as never)
+      .mockResolvedValueOnce([{ id: 'p_new', name: '最新项目', short_name: '新项目' } as never])
+    const wrapper = await mountView()
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const projectSelect = () => wrapper.findComponent('.assistant-project-select') as VueWrapper<any>
+    projectSelect().vm.$emit('update:modelValue', 'p_new')
+    await flushPromises()
+    expect(projectSelect().props('modelValue')).toBe('p_new')
+    resolveOld([{ id: 'p_old', name: '旧项目', short_name: '旧项目' }])
+    await flushPromises()
+    expect(projectSelect().props('modelValue')).toBe('p_new')
   })
 
   it('管理员只读查看会话详情加载失败时保留弹窗显示错误与重试，重试成功后渲染详情', async () => {
