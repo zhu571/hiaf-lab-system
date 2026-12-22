@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTestI18n } from '@/test-utils/setup'
 import type { ScanItem } from '@/api/scans'
@@ -19,7 +20,7 @@ vi.mock('@/api/scans', () => ({
 }))
 
 import ProjectScansView from '@/views/ProjectScansView.vue'
-import { getScan, listScans, uploadScan, voidScan } from '@/api/scans'
+import { getScan, listScans, updateScan, uploadScan, voidScan } from '@/api/scans'
 
 function makeScan(id: string, filename: string, overrides: Partial<ScanItem> = {}): ScanItem {
   return {
@@ -195,5 +196,32 @@ describe('ProjectScansView filter loading', () => {
     expect(wrapper.text()).toContain('MACHINE_B')
     expect(wrapper.text()).not.toContain('MACHINE_A')
     expect((wrapper.find('.detail input').element as HTMLInputElement).value).toBe('B 标题')
+  })
+
+  it('保存扫描说明请求在途时重复点击只更新一次', async () => {
+    const scan = makeScan('scan_save', '保存测试.csv')
+    vi.mocked(listScans).mockReset().mockResolvedValue({ items: [scan], total: 1, page: 1, per_page: 20 })
+    vi.mocked(getScan).mockReset().mockResolvedValue(scan)
+    let resolveUpdate!: (value: ScanItem) => void
+    const pendingUpdate = new Promise<ScanItem>((resolve) => {
+      resolveUpdate = resolve
+    })
+    vi.mocked(updateScan).mockReset().mockReturnValueOnce(pendingUpdate as never)
+    const wrapper = await mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '详情')!.trigger('click')
+    await flushPromises()
+    await wrapper.find('.detail input').setValue('新标题')
+    const saveButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '保存')!
+    await saveButton().trigger('click')
+    expect(updateScan).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(saveButton().attributes('disabled')).toBeDefined()
+    await saveButton().trigger('click')
+    expect(updateScan).toHaveBeenCalledTimes(1)
+    expect(updateScan).toHaveBeenCalledWith('scan_save', { title: '新标题', description: '', tags: [] })
+    resolveUpdate(makeScan('scan_save', '保存测试.csv', { title: '新标题' }))
+    await flushPromises()
+    expect(saveButton().attributes('disabled')).toBeUndefined()
   })
 })
