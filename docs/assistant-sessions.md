@@ -1172,6 +1172,14 @@
      取消路径日志/元数据修正与 #614 占位取消 DB 回归测试）临时 worktree + 生产同款 PostgreSQL 上
      `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
      33.445s**，无数据竞争；无代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
+143. **assistantView 测试统一 unmount 清理 focus/visibility 监听泄漏（#617，仅测试/文档）**：
+     `assistantView.test.ts` 新增 `mountedWrappers` 记录每次 `mountView` 的 wrapper，`afterEach`
+     先逐个 `unmount()`（触发 `onBeforeUnmount` 移除 `window focus`/`visibilitychange`）再
+     `restoreAllMocks()`；修复累计泄漏导致一次 focus 触发 80+ 残留 handler 的问题；项目选项 focus
+     测试恢复精确断言：挂载后 `listProjects` 1 次、focus 后共 2 次；本地
+     `npx vitest run src/views/__tests__/assistantView.test.ts` 86 passed（约 2.9s，此前约 3.8–4.0s）、
+     全量 `npx vitest run` 89 文件 / 620 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+     无生产代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
