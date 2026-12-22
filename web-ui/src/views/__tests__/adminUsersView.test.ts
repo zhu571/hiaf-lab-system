@@ -23,7 +23,7 @@ vi.mock('@/api/auth', () => ({
   logout: vi.fn()
 }))
 
-import { listUsers, updateUser } from '@/api/auth'
+import { listInvitationCodes, listUsers, updateUser } from '@/api/auth'
 
 function makeUser(overrides: Partial<UserInfo> = {}): UserInfo {
   return {
@@ -46,7 +46,16 @@ async function mountView() {
   const wrapper = mount(AdminUsersView, {
     global: {
       plugins: [createTestI18n(), pinia],
-      stubs: { teleport: true, ElSelect: true }
+      stubs: {
+        teleport: true,
+        ElSelect: {
+          name: 'ElSelect',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="el-select-stub"><slot /></div>'
+        },
+        ElOption: true
+      }
     }
   })
   await flushPromises()
@@ -99,5 +108,45 @@ describe('AdminUsersView 用户列表', () => {
     await disableBtn.trigger('click')
     await flushPromises()
     expect(updateUser).toHaveBeenCalledWith('user_02', { disabled: true })
+  })
+
+  it('切换邀请码状态筛选立即重新加载，旧状态迟到响应不覆盖新筛选结果', async () => {
+    vi.mocked(listUsers).mockResolvedValue([])
+    const makeInvitation = (id: string, prefix: string, status: 'active' | 'used') => ({
+      id,
+      code_prefix: prefix,
+      status,
+      created_by: 'admin_self',
+      used_by: null,
+      expires_at: '2026-12-30T00:00:00+08:00',
+      used_at: null,
+      revoked_at: null,
+      created_at: '2026-12-23T00:00:00+08:00'
+    })
+    let resolveActive!: (value: { items: ReturnType<typeof makeInvitation>[] }) => void
+    const activeResponse = new Promise<{ items: ReturnType<typeof makeInvitation>[] }>((resolve) => {
+      resolveActive = resolve
+    })
+    vi.mocked(listInvitationCodes)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [makeInvitation('inv_init', 'INIT01', 'active')] } as never)
+      .mockReturnValueOnce(activeResponse as never)
+      .mockResolvedValueOnce({ items: [makeInvitation('inv_used', 'USED01', 'used')] } as never)
+    const wrapper = await mountView()
+    const statusSelect = wrapper.findAllComponents({ name: 'ElSelect' }).find((c) => c.classes().includes('invitation-status-select'))!
+    statusSelect.vm.$emit('update:modelValue', 'active')
+    statusSelect.vm.$emit('change', 'active')
+    await flushPromises()
+    expect(listInvitationCodes).toHaveBeenNthCalledWith(2, { status: 'active' })
+    statusSelect.vm.$emit('update:modelValue', 'used')
+    statusSelect.vm.$emit('change', 'used')
+    await flushPromises()
+    expect(listInvitationCodes).toHaveBeenNthCalledWith(3, { status: 'used' })
+    expect(wrapper.text()).toContain('USED01')
+
+    resolveActive({ items: [makeInvitation('inv_active', 'ACTIVE_OLD', 'active')] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('USED01')
+    expect(wrapper.text()).not.toContain('ACTIVE_OLD')
   })
 })
