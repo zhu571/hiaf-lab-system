@@ -1322,6 +1322,13 @@
      （非组件卸载）时即清理每秒 tick；本地 `assistantView.test.ts` 90 passed、全量 `npx vitest run`
      89 文件 / 625 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 连续 2 次退出码 0 通过；
      无生产代码/静态改动，生产仍 `32aefc8d`（index-CoX52hVU.js）。
+167. **前端历史 assets 归档辅助脚本（#656，部署脚本/文档）**：新增
+     `deploy/scripts/archive-frontend-assets.sh`（`cp -an` 将当前 `go-server/static/assets` 追加到
+     `${FRONTEND_ASSET_ARCHIVE_DIR:-$ROOT/.hermes/frontend-assets}/assets`，只新增不覆盖、输出归档数）；
+     `AGENTS.md` §7 运维脚本表登记。生产临时 worktree 验证 `bash -n` 通过、连续运行两次输出 110 files、
+     归档文件名 sha256 与当前 static 完全一致；生产 pull 后执行脚本输出 `5031 archived files`，并将调用
+     接入 `.hermes/update.sh` 的 `git pull` 之前（备份原脚本、`bash -n` 通过，拉取前自动归档）。
+     无 Go/前端生产代码改动，生产仍 `32aefc8d`（index-CoX52hVU.js），`/health` 200、旧 chunk 200。
 
 ## 5. 回复链路
 
