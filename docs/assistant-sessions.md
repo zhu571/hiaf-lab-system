@@ -1437,6 +1437,8 @@
      storage getter 异常隔离、新 index-psXFdgXP.js）上 `workflow_dispatch` run 51051118473
      **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
      静态产物改动，生产仍 `6ecf8668`（index-psXFdgXP.js）。
+186. **sessionStorage getter 抛 SecurityError 回归测试（#686，仅测试/文档）**：
+     `chunkError.test.ts` 新增第 6 个用例：`vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new Error('SecurityError: storage is blocked') })`，调用 `recoverFromChunkLoadError` 断言返回 `'navigated'` 且 `navigate('/todos')` 被调用，finally 恢复 spy；本地定向 6 passed、`npx vue-tsc --noEmit` 通过、全量 `npx vitest run` 90 文件 / 632 用例、`npm run test:coverage` 退出码 0；无生产代码/静态改动，生产仍 `6ecf8668`（index-psXFdgXP.js）。
 
 ## 5. 回复链路
 
