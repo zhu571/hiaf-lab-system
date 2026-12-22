@@ -1121,6 +1121,10 @@
      (1.8m)**；此前 12-20 等旧 run 失败于旧提交 `c4f23f5`。同日 02:00 CST（18:00 UTC）cron 的
      本次投递虽延迟 6h10m，但夜间 schedule 专用路径已自然转绿；无生产代码/静态改动，生产仍
      `b3ce3af`（index-rCqz5t1l.js）。
+134. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `1ca5b85`（含 #600 窗口
+     focus 刷新项目选项）上 `workflow_dispatch` run 50935602012
+     **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `b3ce3af`（index-rCqz5t1l.js）。
 
 ## 5. 回复链路
 
