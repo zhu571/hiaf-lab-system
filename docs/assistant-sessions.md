@@ -1704,6 +1704,17 @@
      `workflow_dispatch` run 51158589508 **success：Playwright 24 passed (1.5m)，无 flaky**；
      普通 push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `97245510`
      （index-B-9Vioi7.js）。截至 04:18 CST 仍在等待 2026-12-23 02:00 CST 的定时夜间 run。
+217. **GC 扫描列表连续查询忽略旧 listScans 响应（#741，生产 `822a3ce3`）**：
+     `ProjectScansView.vue` 新增 `scansRequestSeq`；`load` 入口递增，成功仅最新写 items/total、
+     catch 仅最新写 error、finally 仅最新清 loading，避免旧筛选（如 annotated=true）迟到响应覆盖
+     新筛选结果或提前结束 loading。新增 `views/__tests__/projectScansView.test.ts` 1 用例（mock
+     vue-router 项目 id/scans API/ElSelect/ElOption/ElDatePicker/ElPagination/ScanCurveChart：初次
+     初始扫描 → annotated=true deferred → annotated=false 立即返回「新扫描.csv」+fresh → 断言三次
+     listScans 参数，resolve 旧「旧扫描.csv」后仍只有新结果）；全量 `npx vitest run` **94 文件 /
+     660 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-sRzOZoIN.js（113 文件），生产部署 `822a3ce3` 后首页 index-sRzOZoIN.js + no-cache、上一版
+     index-B-9Vioi7.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
