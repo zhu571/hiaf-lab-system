@@ -1285,6 +1285,14 @@
      `stopShareClock` 清理定时器）；本地 `assistantView.test.ts` 88 passed、全量 `npx vitest run`
      89 文件 / 622 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0 通过；无生产
      代码/静态改动，生产仍 `025d10e2`（index-BtmLMmbh.js）。
+162. **项目列表旧成功响应不覆盖新选择测试 + 分享时钟清理断言稳定性修复（#647，仅测试/文档）**：
+     新增 vitest：先发挂起的 `listProjects`，focus 触发新请求返回 `p_new` 并选中，再让旧请求 resolve
+     `p_old`，断言 `newProject` 保持 `p_new`（旧成功响应被 `projectListSeq` 丢弃）；另将 #645 的
+     `vi.getTimerCount()===0` 严格断言改为记录卸载前计数（>0）并断言 unmount 后计数减少，修复
+     coverage 下因环境中其它框架定时器导致的偶发 1 次失败（不假设全局只有 shareClock）；本地
+     `assistantView.test.ts` 89 passed、`npx vue-tsc --noEmit` 通过、`npm run test:coverage` 连续
+     3 次均 89 文件 / 623 用例通过（退出码 0）；无生产代码/静态改动，生产仍 `025d10e2`
+     （index-BtmLMmbh.js）。
 
 ## 5. 回复链路
 
