@@ -1277,8 +1277,14 @@
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BtmLMmbh.js。
 160. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `e30ff315`（含 #642 项目列表
      并发加载序号守卫）上 `workflow_dispatch` run 50987753783
-     **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。无生产代码/
-     静态产物改动，生产仍 `025d10e2`（index-BtmLMmbh.js）。
+    **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。无生产代码/
+    静态产物改动，生产仍 `025d10e2`（index-BtmLMmbh.js）。
+161. **分享过期时钟卸载清理断言（#645，仅测试/文档）**：分享过期 fake-timers vitest 在过期验证后
+     补充 `expect(vi.getTimerCount()).toBeGreaterThan(0)`（弹窗打开时 `shareClock` 存在）与
+     `wrapper.unmount()` 后 `expect(vi.getTimerCount()).toBe(0)`（`onBeforeUnmount` →
+     `stopShareClock` 清理定时器）；本地 `assistantView.test.ts` 88 passed、全量 `npx vitest run`
+     89 文件 / 622 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0 通过；无生产
+     代码/静态改动，生产仍 `025d10e2`（index-BtmLMmbh.js）。
 
 ## 5. 回复链路
 
