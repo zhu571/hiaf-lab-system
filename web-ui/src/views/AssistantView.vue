@@ -1602,6 +1602,8 @@ function handleAssistantFocus() {
   // 跨日返回页面时恢复今日用量/管理员统计（配额按钮由此解除禁用）
   void loadUsage()
   void loadStats()
+  // 其它标签页可能新建/归档了项目：回到页面时刷新新建会话的项目选项
+  void loadProjects()
   // 分享弹窗打开时顺带刷新列表，过期状态/撤销按钮随当前时间更新
   if (shareDialog.value) void loadShares()
   // 管理员调用记录弹窗打开时刷新，待审批/已处理状态与其它管理员的操作保持同步
