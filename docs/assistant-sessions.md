@@ -1761,6 +1761,15 @@
      （113 文件），生产部署 `992e9c10` 后首页 index-I_FEiM30.js + no-cache、上一版 index-D9YWyf4-.js
      与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
      no-store；`/health` 200、两容器 healthy。
+223. **ntfy 订阅凭据生成/兑换防重复点击（#753，生产 `05f15713`）**：`TodoView.vue`
+     `onProvision` 入口 `if (provisioning.value) return`、`onRedeem` 入口 `if (redeeming.value) return`，
+     防止快速双击并发 `provisionTopic`（多套凭据覆盖）或 `redeemTopic`（同 token 重复兑换）。
+     `todoView.test.ts` 新增第 7 用例（deferred provisionTopic 连点调用 1 次 → resolve tok_01；
+     deferred redeemTopic 连点调用 1 次且参数 tok_01 → resolve u_ntfy/p_ntfy 后显示账号）；全量
+     `npx vitest run` **94 文件 / 666 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-DZjx-zDX.js（113 文件），生产部署 `05f15713` 后首页 index-DZjx-zDX.js +
+     no-cache、上一版 index-I_FEiM30.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
+     asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
