@@ -942,11 +942,16 @@ func TestDBCancelRun(t *testing.T) {
 		t.Fatalf("cancelled run tokens = %d/%d, want 13/7", out.r.Run.InputTokens, out.r.Run.OutputTokens)
 	}
 	var dbIn, dbOut int
-	if err := db.QueryRow(`SELECT input_tokens, output_tokens FROM assistant_runs WHERE id = $1::uuid`, runID).Scan(&dbIn, &dbOut); err != nil {
+	var dbModel, dbPromptVersion string
+	if err := db.QueryRow(`SELECT input_tokens, output_tokens, model, prompt_version FROM assistant_runs WHERE id = $1::uuid`, runID).
+		Scan(&dbIn, &dbOut, &dbModel, &dbPromptVersion); err != nil {
 		t.Fatalf("query cancelled run tokens: %v", err)
 	}
 	if dbIn != 13 || dbOut != 7 {
 		t.Fatalf("persisted cancelled run tokens = %d/%d, want 13/7", dbIn, dbOut)
+	}
+	if dbModel != "py-agent" || dbPromptVersion != "assistant-chat-v1" {
+		t.Fatalf("persisted cancelled run metadata = %s/%s, want py-agent/assistant-chat-v1", dbModel, dbPromptVersion)
 	}
 	// 已结束的 run 再次取消 → ErrInvalid。
 	if err := svc.CancelRun(ctx, dbTestUserID, "member", sess.ID, runID); !errors.Is(err, ErrInvalid) {
