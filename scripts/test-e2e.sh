@@ -181,6 +181,25 @@ until curl -fsS --max-time 2 http://127.0.0.1:5173/login -o /dev/null 2>/dev/nul
     sleep 1
 done
 
+# 首轮真实浏览器访问会触发 Vite 依赖预构建/整页 reload；先开一次 Chromium 预热，避免首个 spec 登录
+# 刚填完表单就被重载清空，表现为 waitForURL('/') 60s 超时（失败重试时预热已完成因而通过）。
+echo "== 预热 Vite 模块图（Chromium 打开 /login 等待加载稳定）"
+if ! ( cd "$REPO_ROOT/web-ui" && node --input-type=module -e '
+  import { chromium } from "@playwright/test";
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto("http://127.0.0.1:5173/login");
+    await page.locator("input[autocomplete=\"username\"]").waitFor({ timeout: 60000 });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+  } finally {
+    await browser.close();
+  }
+' ); then
+    echo "WARN: Vite 预热失败，继续运行 Playwright（login helper 仍等待 networkidle）" >&2
+fi
+
 # ---------- 4. Playwright ----------
 echo "== 运行 Playwright E2E（13 spec 16 条冒烟用例）"
 set +e
