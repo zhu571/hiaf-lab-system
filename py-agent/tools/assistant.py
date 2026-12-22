@@ -72,6 +72,7 @@ class AssistantReplier:
             }},
         )
         total = 0
+        has_visible_text = False
         acc = _UsageAccumulator()
         try:
             for chunk in stream:
@@ -85,6 +86,8 @@ class AssistantReplier:
                 text = _chunk_text(chunk)
                 if not text:
                     continue
+                if text.strip():
+                    has_visible_text = True
                 remaining = 8000 - total
                 if remaining <= 0:
                     break
@@ -104,7 +107,7 @@ class AssistantReplier:
                 acc.close()
                 if usage is not None:
                     usage.update(acc.result())
-        if total == 0:
+        if total == 0 or not has_visible_text:
             raise ValueError("empty assistant reply")
 
     @staticmethod
