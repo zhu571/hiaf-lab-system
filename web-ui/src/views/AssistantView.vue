@@ -1108,7 +1108,12 @@ async function decideToolCall(id: string, action: 'approve' | 'reject') {
 async function loadProjects() {
   projectsLoadError.value = false
   try {
-    projects.value = await listProjects('active')
+    const list = await listProjects('active')
+    projects.value = list
+    // 选项被其它标签页归档/移出后，不再保留指向不可用项目的待创建选择
+    if (newProject.value && !list.some((p) => p.id === newProject.value)) {
+      newProject.value = ''
+    }
   } catch {
     projectsLoadError.value = true
   }

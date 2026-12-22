@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AssistantView from '@/views/AssistantView.vue'
 import { ElMessage } from 'element-plus'
@@ -3907,6 +3907,35 @@ describe('AssistantView', () => {
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(vi.mocked(listProjects).mock.calls.length).toBeGreaterThan(before)
+  })
+
+  it('刷新项目选项后发现已选项目不再可用时清空选择回退私有会话', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(listProjects).mockReset()
+    vi.mocked(listProjects).mockResolvedValueOnce([
+      { id: 'p_old', name: '将被归档的项目', short_name: '旧项目' } as never
+    ])
+    const wrapper = await mountView()
+    await flushPromises()
+    const projectSelect = () => wrapper.findComponent('.assistant-project-select') as VueWrapper<any>
+    projectSelect().vm.$emit('update:modelValue', 'p_old')
+    await flushPromises()
+    expect(projectSelect().props('modelValue')).toBe('p_old')
+    vi.mocked(listProjects).mockResolvedValue([])
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(projectSelect().props('modelValue')).toBe('')
   })
 
   it('管理员只读查看会话详情加载失败时保留弹窗显示错误与重试，重试成功后渲染详情', async () => {
