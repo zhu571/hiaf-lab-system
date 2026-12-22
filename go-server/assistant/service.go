@@ -959,14 +959,7 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 			_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
 			// 上游失败前可能已消耗 token（例如中途 error 事件前已收到 usage 快照）：
 			// 仍把已回传的用量记到 failed run 与当日 usage，不因上游异常而漏记。
-			if tokenUsage.InputTokens > 0 || tokenUsage.OutputTokens > 0 {
-				if err := s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
-					slog.Warn("assistant update failed run tokens failed", "run_id", run.ID, "error", err)
-				}
-				if err := s.repo.AddUsageTokens(ctx, userID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
-					slog.Warn("assistant add failed run usage tokens failed", "user_id", userID, "error", err)
-				}
-			}
+			s.saveRunTokens(ctx, run.ID, userID, "failed", tokenUsage)
 			return nil, ErrUpstream
 		}
 		reply = answer
@@ -981,20 +974,17 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 	assistantMsg, err := s.repo.AddAssistantMessage(ctx, sessionID, run.ID, reply, meta)
 	if err != nil {
 		_ = s.repo.FinishRun(ctx, run.ID, "failed", err.Error())
+		// 模型已消耗的 token 不因助手消息落库失败而丢失，仍记到 failed run 与当日 usage。
+		s.saveRunTokens(ctx, run.ID, userID, "failed", tokenUsage)
 		return nil, err
 	}
 	if err := s.repo.FinishRun(ctx, run.ID, "done", ""); err != nil {
+		// run 状态收尾失败时仍尽量记录已消耗用量，避免当日配额/Token 统计漏记。
+		s.saveRunTokens(ctx, run.ID, userID, "done", tokenUsage)
 		return nil, err
 	}
-	if tokenUsage.InputTokens > 0 || tokenUsage.OutputTokens > 0 {
-		// 用量回传失败不影响本次回复（run 已 done）；只记日志便于排查。
-		if err := s.repo.UpdateRunTokens(ctx, run.ID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
-			slog.Warn("assistant update run tokens failed", "run_id", run.ID, "error", err)
-		}
-		if err := s.repo.AddUsageTokens(ctx, userID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
-			slog.Warn("assistant add usage tokens failed", "user_id", userID, "error", err)
-		}
-	}
+	// 用量回传失败不影响本次回复（run 已 done）；只记日志便于排查。
+	s.saveRunTokens(ctx, run.ID, userID, "done", tokenUsage)
 	finished := assistantMsg.CreatedAt
 	run.Status = "done"
 	run.FinishedAt = &finished
@@ -1009,6 +999,20 @@ func (s *Service) startRun(ctx context.Context, userID, sessionID, content strin
 		}()
 	}
 	return &RunResult{Run: *run, Messages: []Message{*userMsg, *assistantMsg}}, nil
+}
+
+// saveRunTokens 把已回传的 token 快照写回 run 并累计到当日 usage；phase 仅用于日志定位路径。
+// 两类写入分别容错，任一失败都只记 warn，不覆盖调用方的业务结果/错误。
+func (s *Service) saveRunTokens(ctx context.Context, runID, userID, phase string, tokenUsage TokenUsage) {
+	if tokenUsage.InputTokens <= 0 && tokenUsage.OutputTokens <= 0 {
+		return
+	}
+	if err := s.repo.UpdateRunTokens(ctx, runID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+		slog.Warn("assistant update "+phase+" run tokens failed", "run_id", runID, "error", err)
+	}
+	if err := s.repo.AddUsageTokens(ctx, userID, tokenUsage.InputTokens, tokenUsage.OutputTokens); err != nil {
+		slog.Warn("assistant add "+phase+" usage tokens failed", "user_id", userID, "error", err)
+	}
 }
 
 // checkDailyQuota 检查用户今日 run 用量；用量查询失败时 fail-closed 返回错误，
