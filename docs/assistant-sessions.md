@@ -1467,6 +1467,15 @@
      `workflow_dispatch` run 51064654458 **success：Playwright 24 passed (1.9m)**；普通
      push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c7c8559a`
      （index-DPVfa-4o.js）。
+191. **共享下载 helper 接线回归测试（#694，仅测试/文档）**：
+     `components/business/__tests__/attachmentList.test.ts` 新增第 3 用例：非图片附件点击下载 →
+     `getAttachmentContent('att_01')` 被调用、`downloadBlob` 收到同一 Blob 与原文件名
+     `真空数据.txt`；新增 `api/__tests__/scans.test.ts` 2 用例：`downloadScanFile` 以
+     `responseType:'blob'`、`params:{download:'1'}`、幂等键请求并把响应 Blob 与原文件名交给
+     `downloadBlob`，接口失败不调用 helper 且异常上抛。定向 2 文件 / 5 passed（图片附件缩略图
+     预取会消耗一次性 mock，fixture 改非图片后通过）；`npx vue-tsc --noEmit` 通过、全量
+     `npx vitest run` **92 文件 / 637 用例**、`npm run test:coverage` 退出码 0；无生产代码/静态改动，
+     生产仍 `c7c8559a`（index-DPVfa-4o.js / 113 文件）。
 
 ## 5. 回复链路
 
