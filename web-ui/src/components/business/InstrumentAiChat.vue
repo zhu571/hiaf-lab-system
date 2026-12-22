@@ -162,6 +162,7 @@ const aiError = ref('')
 const aiMessages = ref<ChatMessage[]>([])
 const aiPanelRef = ref<HTMLElement>()
 const pollers = new Map<string, number>()
+let chatAlive = true
 
 function resetAIChat() {
   aiMessages.value = []
@@ -213,7 +214,7 @@ async function sendAI() {
 
 function startFlowPolling(message: ChatMessage) {
   const flow = message.flow
-  if (!flow || pollers.has(flow.id)) return
+  if (!chatAlive || !flow || pollers.has(flow.id)) return
   // 新建消息 push 的是原始对象；必须经 aiMessages 响应式数组取回代理再写 flow，UI 才会随轮询刷新
   const target = aiMessages.value.find((item) => item.flow?.id === flow.id) ?? message
   const timer = window.setInterval(async () => {
@@ -251,6 +252,7 @@ function flowPolyline(points: { x: number; y: number }[]) {
 }
 
 onBeforeUnmount(() => {
+  chatAlive = false
   pollers.forEach((timer) => window.clearInterval(timer))
   pollers.clear()
 })

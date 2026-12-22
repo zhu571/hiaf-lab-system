@@ -45,6 +45,30 @@ function makeFlow(overrides: Partial<FlowSession> = {}): FlowSession {
   }
 }
 
+function mountBasicChat() {
+  return mount(InstrumentAiChat, {
+    props: {
+      instruments: [{ id: 'hioki_im3536', name: 'HIOKI IM3536' } as InstrumentSummary],
+      canOperate: true,
+      isViewer: false,
+      parseExecution: vi.fn()
+    },
+    global: {
+      plugins: [createTestI18n()],
+      stubs: {
+        teleport: true,
+        ElOption: true,
+        ElSelect: {
+          name: 'ElSelect',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="el-select-stub"><slot /></div>'
+        }
+      }
+    }
+  })
+}
+
 describe('InstrumentAiChat flow polling', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -257,5 +281,33 @@ describe('InstrumentAiChat flow polling', () => {
     } finally {
       wrapper.unmount()
     }
+  })
+
+  it('停止请求在途时卸载组件，成功返回后不再启动新的轮询', async () => {
+    vi.mocked(createLease).mockResolvedValue({ data: { id: 'lease_05' } } as never)
+    vi.mocked(createFlow).mockResolvedValue({ data: makeFlow({ id: 'flow_05' }), requestId: 'req_flow_5' } as never)
+    let resolveStop!: (value: { data: { status: string } }) => void
+    const pendingStop = new Promise<{ data: { status: string } }>((resolve) => {
+      resolveStop = resolve
+    })
+    vi.mocked(stopFlow).mockReset().mockReturnValueOnce(pendingStop as never)
+    const wrapper = mountBasicChat()
+    ;(wrapper.vm as unknown as { openAiFor: (ins: InstrumentSummary) => void }).openAiFor({
+      id: 'hioki_im3536',
+      name: 'HIOKI IM3536'
+    } as InstrumentSummary)
+    await nextTick()
+    await wrapper.find('textarea').setValue('sweep')
+    vi.useFakeTimers()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '发送')!.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '停止流程')!.trigger('click')
+    expect(stopFlow).toHaveBeenCalledWith('hioki_im3536', 'flow_05')
+    wrapper.unmount()
+    resolveStop({ data: { status: 'stopping' } })
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(getFlow).not.toHaveBeenCalled()
   })
 })
