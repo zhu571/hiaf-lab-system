@@ -1149,6 +1149,14 @@
      断言；全量 `npx vitest run` 89 文件 / 620 用例、`npx vue-tsc --noEmit`、`npm run test:coverage`
      通过；静态产物重建 index-uUwkj4YG.js（112 文件），生产部署 `4387377a` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-uUwkj4YG.js。
+139. **取消路径落库失败改为逐项 Warn 并修正占位取消元数据（#611，生产 `8ab75262`）**：
+     `finishCancelledRun` 对部分回答保存、`FinishRun(cancelled)`、`UpdateRunTokens`、
+     `AddUsageTokens` 失败分别 `slog.Warn`（带 run_id/user_id/error），不再 `_ =` 静默；返回结果
+     model/prompt_version 按是否注入 replier 输出 py-agent/assistant-chat-v1 或
+     placeholder/assistant-placeholder-v1，占位路径不误报。生产同款 PostgreSQL 临时 worktree：
+     `gofmt -l assistant/service.go` 无输出、整包 `go test ./assistant -count=1` PASS（31.079s）；
+     无前端/静态改动（仍 index-uUwkj4YG.js，112 文件）；生产部署 `8ab75262` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy。
 
 ## 5. 回复链路
 
