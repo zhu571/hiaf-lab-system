@@ -1339,9 +1339,10 @@ py-agent 侧 `tools/assistant.py`：
   归档的项目选项；分享弹窗打开时还会重新 `loadShares()`，让已过期状态与撤销按钮按当前时间更新；
   管理员「跨用户工具调用」弹窗打开时还会重新 `loadAdminCalls()`，同步其它管理员处理后的待审批/
   已处理状态。
-  分享弹窗保持打开期间另有 30 秒间隔的 `shareClock` 推进 `shareNow`，`shareIsActive`/
+  分享弹窗保持打开期间另有 1 秒间隔的 `shareClock` 推进 `shareNow`，`shareIsActive`/
   `shareStatusLabel` 均按 `shareNow` 判断，跨过 `expires_at` 后无需 focus 即可自动变为「已过期」
-  并隐藏「撤销」；弹窗关闭或组件卸载时 `clearInterval` 清理定时器，打开时立即对齐当前时间。
+  并隐藏「撤销」；`loadShares` 成功写回列表时也立即对齐当前时间；弹窗关闭或组件卸载时
+  `clearInterval` 清理定时器。
 
 ## 7. 前端
 
@@ -1581,7 +1582,7 @@ py-agent 侧 `tools/assistant.py`：
   配额用尽但服务端已跨日重置时 Ctrl+Enter 重拉用量后恢复发送、
   窗口重新获得焦点时刷新用量并跨日解除发送按钮禁用、
   分享弹窗打开时窗口重新获得焦点会再次加载分享列表（末次调用当前会话）、
-  分享弹窗保持打开跨过过期时刻（fake timers 推进 30s）自动由「有效」变「已过期」且撤销按钮消失、
+  分享弹窗保持打开跨过过期时刻（fake timers 推进 20s、每秒 tick）自动由「有效」变「已过期」且撤销按钮消失、
   管理员调用记录弹窗打开时窗口重新获得焦点会再次按当前筛选加载调用列表、
   窗口重新获得焦点时重新调用 `listProjects` 刷新项目选项（测试 afterEach 统一 unmount 挂载的
   wrapper 清理 window focus 监听器，故可精确断言挂载 1 次 + focus 后共 2 次）、

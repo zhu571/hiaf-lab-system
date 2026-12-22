@@ -3860,7 +3860,7 @@ describe('AssistantView', () => {
       await flushPromises()
       expect(wrapper.text()).toContain('有效')
       expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(true)
-      vi.advanceTimersByTime(30_000)
+      vi.advanceTimersByTime(20_000)
       await flushPromises()
       expect(wrapper.text()).toContain('已过期')
       expect(wrapper.findAll('button').some((b) => b.text().trim() === '撤销')).toBe(false)
