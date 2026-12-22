@@ -1552,8 +1552,8 @@ async function exportActive() {
       link.click()
     } finally {
       link.remove()
-      // 部分浏览器在 click 返回后才真正开始下载，延后一拍释放 object URL 避免下载被取消
-      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+      // 部分浏览器（尤其 Safari/移动端）在 click 返回后异步启动下载，延迟释放 object URL 避免下载被取消
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
     }
   } catch (err) {
     showApiError(err, t('assistant.exportFailed'))

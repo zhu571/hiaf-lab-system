@@ -3391,7 +3391,9 @@ describe('AssistantView', () => {
       expect(anchorHref).toBe('blob:assistant-export')
       expect(document.querySelectorAll('a[download]')).toHaveLength(0)
       expect(revokeObjectURL).not.toHaveBeenCalled()
-      vi.advanceTimersByTime(0)
+      vi.advanceTimersByTime(999)
+      expect(revokeObjectURL).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:assistant-export')
     } finally {
       vi.useRealTimers()
