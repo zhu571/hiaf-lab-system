@@ -122,6 +122,8 @@ function makeShare(id: string, sessionId: string): AssistantShare {
 
 type AdminSessionDetail = Awaited<ReturnType<typeof getAdminAssistantSession>>
 
+const mountedWrappers: VueWrapper<any>[] = []
+
 async function mountView(role = 'member') {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -142,6 +144,7 @@ async function mountView(role = 'member') {
     }
   })
   await flushPromises()
+  mountedWrappers.push(wrapper)
   return wrapper
 }
 
@@ -164,6 +167,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const wrapper of mountedWrappers.splice(0)) {
+    wrapper.unmount()
+  }
   vi.restoreAllMocks()
 })
 
@@ -3903,11 +3909,10 @@ describe('AssistantView', () => {
     ])
     const wrapper = await mountView()
     await flushPromises()
-    const before = vi.mocked(listProjects).mock.calls.length
-    expect(before).toBeGreaterThanOrEqual(1)
+    expect(listProjects).toHaveBeenCalledTimes(1)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
-    expect(vi.mocked(listProjects).mock.calls.length).toBeGreaterThan(before)
+    expect(listProjects).toHaveBeenCalledTimes(2)
   })
 
   it('刷新项目选项后发现已选项目不再可用时清空选择回退私有会话', async () => {
