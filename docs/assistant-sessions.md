@@ -1267,6 +1267,14 @@
      统一 `saveRunTokens` 落库助手与 #637 测试、#640 vet 记录）临时 worktree + 生产同款 PostgreSQL
      上 `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
      34.839s**，无数据竞争；无代码/静态改动，生产仍 `813beaec`（index-Cw6MI9z8.js）。
+159. **项目列表并发加载只接受最新请求结果/错误（#642，生产 `025d10e2`）**：`loadProjects` 增加
+     `projectListSeq` 请求序号；`await listProjects('active')` 后及 `catch` 中都仅当 `seq` 为最新
+     时才写 `projects`/清理不可用 `newProject`/置 `projectsLoadError`，避免挂载与 focus 并发时
+     旧响应覆盖新列表，或旧请求失败在较新请求成功后误报「加载项目列表失败」。新增 1 个 vitest
+     （旧请求挂起、focus 触发新请求成功、随后旧请求 reject → 不出现错误横幅）；全量
+     `npx vitest run` 89 文件 / 622 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+     静态产物重建 index-BtmLMmbh.js（112 文件），生产部署 `025d10e2` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用 index-BtmLMmbh.js。
 
 ## 5. 回复链路
 
