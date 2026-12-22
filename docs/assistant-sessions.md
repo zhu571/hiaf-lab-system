@@ -1650,6 +1650,17 @@
      index-DKIZ5cA9.js（113 文件），生产部署 `47ffa632` 后首页 index-DKIZ5cA9.js + no-cache、上一版
      index-BWgR5qwd.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+211. **展开仪器详情切换时旧 getStatus 响应不覆盖新仪器状态（#730，生产 `d369e820`）**：
+     `InstrumentMeasureView.vue` `toggleExpand` 原无请求序号，快速展开 A 后切 B 时 A 迟到的
+     `getStatus` 会覆盖 B 的 `detailStatus`（worker 状态/限流标记显示旧仪器），旧 finally 也可能
+     提前清 B 的 loading。新增实例级 `detailStatusSeq`：展开时递增 seq，成功仅最新写 detailStatus、
+     失败仅最新提示、finally 仅最新清 detailLoading；收起当前仪器也递增 seq 作废在途响应。
+     `instrumentMeasureView.test.ts` 新增第 9 用例（A deferred / B resolved `rate_limited:true`：
+     展开 A 再展开 B 显示「是」，resolve A `rate_limited:false` 后仍为「是」且无「否」）；全量
+     `npx vitest run` **93 文件 / 654 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-BFgbWxHC.js（113 文件），生产部署 `d369e820` 后首页 index-BFgbWxHC.js +
+     no-cache、上一版 index-DKIZ5cA9.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
+     asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
