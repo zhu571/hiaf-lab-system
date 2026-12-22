@@ -1536,6 +1536,21 @@
      index-AYx1TdMl.js（113 文件），生产部署 `8c44b1db` 后首页 index-AYx1TdMl.js + no-cache、上一版
      index-D1WtCmSi.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset
      404 + no-store；`/health` 200、两容器 healthy。
+200. **新建会话请求在途禁止发送 + 分页 E2E 消除假阳性（#709，生产 `f2f811e2`）**：本轮
+     `workflow_dispatch` run 51096454836 出现 1 flaky（首次超时、retry 通过，报告 23 passed /
+     1 flaky / 24 tests）：`assistant-messages-pagination.spec.ts` 新建会话后仅等 head 含「新会话」，
+     但旧长会话标题 `e2e 新会话分页` 也含该子串，断言在创建 API 返回前即通过；随后输入/发送仍落在
+     旧会话，旧 100 条消息未清空导致等待「模拟流式回答」超时。真实产品同样未在 `creating` 期间禁用
+     发送。修复：`AssistantView.vue` 发送按钮 disabled 加 `creating`、`sendMessage` 守卫
+     `creating.value`（点击与 Ctrl+Enter 均不发往旧会话）；E2E 改为等待 `.assistant-session.active`
+     唯一且不含旧标题、`.assistant-message` 归零后才获取新 id 并发送。`assistantView.test.ts` 新增
+     第 92 用例（deferred 创建挂起时发送按钮 disabled、点击/Ctrl+Enter 不调用
+     `startAssistantRunStream`，resolve 后 header 切新会话、按钮恢复、发送到 `sess_new`）；全量
+     `npx vitest run` **93 文件 / 646 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-CEc2B2fV.js（113 文件），生产部署 `f2f811e2` 后首页 index-CEc2B2fV.js +
+     no-cache、上一版 index-AYx1TdMl.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
+     immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy；合并后再次 dispatch
+     run 51099649385 **success：Playwright 24 passed (1.4m)，无 flaky**。
 
 ## 5. 回复链路
 
