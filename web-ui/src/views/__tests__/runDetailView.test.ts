@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import RunDetailView from '@/views/RunDetailView.vue'
 import { createTestI18n } from '@/test-utils/setup'
@@ -42,7 +44,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() })
 }))
 
-import { getRun, transitionRun, listRunSteps } from '@/api/runs'
+import { deleteRun, getRun, transitionRun, listRunSteps } from '@/api/runs'
 import { listTestData } from '@/api/testdata'
 import { listReports } from '@/api/logs'
 
@@ -167,6 +169,52 @@ describe('RunDetailView 详情', () => {
     await flushPromises()
     expect(transitionRun).toHaveBeenCalledWith('run_01', 'start')
     expect(getRun).toHaveBeenCalledTimes(2)
+  })
+
+  it('中止批次确认在途时忽略重复点击，确认后只流转一次', async () => {
+    vi.mocked(getRun).mockResolvedValue(makeRun())
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(transitionRun).mockReset().mockResolvedValue(makeRun({ status: 'aborted' }) as never)
+    const wrapper = await mountView('member')
+    const abortButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '中止')!
+    await abortButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(abortButton().attributes('disabled')).toBeDefined()
+    await abortButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(transitionRun).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(transitionRun).toHaveBeenCalledTimes(1)
+    expect(transitionRun).toHaveBeenCalledWith('run_01', 'abort')
+  })
+
+  it('删除批次确认/请求在途时重复点击只删除一次', async () => {
+    vi.mocked(getRun).mockResolvedValue(makeRun())
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(deleteRun).mockReset().mockResolvedValue(undefined as never)
+    const wrapper = await mountView('member')
+    const deleteButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '删除')!
+    await deleteButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(deleteButton().attributes('disabled')).toBeDefined()
+    await deleteButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(deleteRun).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(deleteRun).toHaveBeenCalledTimes(1)
+    expect(deleteRun).toHaveBeenCalledWith('run_01')
   })
 })
 
