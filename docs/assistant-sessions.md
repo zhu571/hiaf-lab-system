@@ -1316,6 +1316,12 @@
      90 个历史构建 tarball 与当前 static 的 assets 合并到宿主机归档（5031 文件）；部署后实测旧 5 个
      404 chunk 全部 200、当前 index 200 + no-cache、当前 asset immutable、未知 asset 404、
      `lab-server` 日志 `frontend legacy asset archive enabled`；`/health` 200、两容器 healthy。
+166. **分享弹窗关闭即停止 shareClock 回归测试（#654，仅测试/文档）**：新增 fake-timers vitest：
+     打开分享弹窗加载列表后 `vi.getTimerCount() > 0`；通过活跃 `ElDialog` `update:modelValue=false`
+     关闭弹窗并 flush 后定时器计数小于关闭前，锁定 `watch(shareDialog)` → `stopShareClock` 在关闭
+     （非组件卸载）时即清理每秒 tick；本地 `assistantView.test.ts` 90 passed、全量 `npx vitest run`
+     89 文件 / 625 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 连续 2 次退出码 0 通过；
+     无生产代码/静态改动，生产仍 `32aefc8d`（index-CoX52hVU.js）。
 
 ## 5. 回复链路
 
