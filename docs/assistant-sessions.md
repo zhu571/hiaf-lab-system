@@ -1582,6 +1582,17 @@
      生产仍 `b7c3157d`（index-CISEjF-L.js）。合并后 dispatch run 51113157820 **24 passed (1.6m)
      无 flaky**，上传步骤实际执行且 clean run 显示 No files ... No artifacts uploaded（符合预期），
      以后 flaky 的首次失败 trace 可被保留。
+204. **仪器 AI 候选命令防重复点击并发执行（#717，生产 `95dce541`）**：`InstrumentAiChat.vue`
+     `runAICandidate` 原未检查 `message.running`，且 `running=true` 在黄色候选确认弹窗之后才设置，
+     快速双击可能弹两个确认框并并发执行两次真实仪器命令。现入口守卫增加 `message.running`、在任何
+     await（含确认弹窗）之前即占用 `running=true`，黄色确认移入统一 try/catch/finally（取消返回
+     仍恢复 running=false、不报错）；执行成功 done=true / 解析响应逻辑不变。
+     `instrumentAiChat.test.ts` 新增第 6 用例（黄色候选 `CONF:VOLT 10` + deferred 确认：首次点击后
+     confirm 1 次、execute 0 次；再次点击仍 1/0；resolve 后 execute 仅 1 次且参数正确、显示 OK 与
+     req_exec）；全量 `npx vitest run` **93 文件 / 648 用例**、`npx vue-tsc --noEmit`、`npm run
+     test:coverage` 退出码 0；静态产物重建 index-BVMcQUJL.js（113 文件），生产部署 `95dce541` 后首页
+     index-BVMcQUJL.js + no-cache、上一版 index-CISEjF-L.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
+     均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
