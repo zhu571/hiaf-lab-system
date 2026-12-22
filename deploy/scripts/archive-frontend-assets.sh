@@ -19,6 +19,11 @@ fi
 
 mkdir -p "$ARCHIVE_DIR/assets"
 cp -an "$SRC_DIR/." "$ARCHIVE_DIR/assets/"
+# 当前构建仍引用的文件刷新归档副本 mtime，避免 git 检出保留的旧 mtime 让它们被保留期立即清理；
+# 仅存在于历史归档、当前构建已不再引用的旧哈希文件保持原 mtime，按其年龄正常淘汰。
+find "$SRC_DIR" -maxdepth 1 -type f -printf '%f\n' | while IFS= read -r name; do
+  touch "$ARCHIVE_DIR/assets/$name"
+done
 if [ "$KEEP_DAYS" -gt 0 ]; then
   find "$ARCHIVE_DIR/assets" -maxdepth 1 -type f -mtime +"$KEEP_DAYS" -delete
 fi
