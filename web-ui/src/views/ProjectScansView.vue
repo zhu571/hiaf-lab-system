@@ -114,7 +114,7 @@
           <el-button type="primary" :disabled="selected.is_void" :loading="saving" @click="saveDetail">{{ t('scan.save') }}</el-button>
           <el-button @click="download(selected, 'txt')">{{ t('scan.downloadTxt') }}</el-button>
           <el-button v-if="selected.png_path" @click="download(selected, 'png')">{{ t('scan.downloadPng') }}</el-button>
-          <el-button v-if="!selected.is_void" type="danger" plain @click="voidSelected">{{ t('scan.void') }}</el-button>
+          <el-button v-if="!selected.is_void" type="danger" plain :loading="voiding" :disabled="voiding" @click="voidSelected">{{ t('scan.void') }}</el-button>
         </div>
         <p v-if="selected.parse_warning" class="warning">{{ selected.parse_warning }}</p>
       </div>
@@ -183,6 +183,7 @@ const editTitle = ref('')
 const editDescription = ref('')
 const editTags = ref<string[]>([])
 const saving = ref(false)
+const voiding = ref(false)
 
 const uploadOpen = ref(false)
 const uploading = ref(false)
@@ -243,7 +244,7 @@ async function openDetail(row: ScanItem) {
 }
 
 async function saveDetail() {
-  if (!selected.value) return
+  if (!selected.value || saving.value) return
   saving.value = true
   try {
     selected.value = await updateScan(selected.value.id, {
@@ -261,18 +262,27 @@ async function saveDetail() {
 }
 
 async function voidSelected() {
-  if (!selected.value) return
+  if (!selected.value || voiding.value) return
+  voiding.value = true
   try {
-    const { value } = await ElMessageBox.prompt(t('scan.voidReason'), t('scan.void'), {
-      confirmButtonText: t('scan.confirm'),
-      cancelButtonText: t('scan.cancel'),
-      inputValidator: (v: string) => (v && v.trim().length > 0 ? true : t('scan.voidReasonRequired')),
-    })
+    let value = ''
+    try {
+      const promptResult = await ElMessageBox.prompt(t('scan.voidReason'), t('scan.void'), {
+        confirmButtonText: t('scan.confirm'),
+        cancelButtonText: t('scan.cancel'),
+        inputValidator: (v: string) => (v && v.trim().length > 0 ? true : t('scan.voidReasonRequired')),
+      })
+      value = promptResult.value
+    } catch {
+      return
+    }
     selected.value = await voidScan(selected.value.id, value)
     ElMessage.success(t('scan.voided'))
     await load()
   } catch {
-    // cancelled
+    ElMessage.error(t('scan.voidFailed'))
+  } finally {
+    voiding.value = false
   }
 }
 
@@ -302,7 +312,7 @@ function onPngChange(event: Event) {
 }
 
 async function submitUpload() {
-  if (!txtFile.value || !projectId()) return
+  if (!txtFile.value || !projectId() || uploading.value) return
   uploading.value = true
   try {
     const form = new FormData()
