@@ -1593,6 +1593,10 @@
      test:coverage` 退出码 0；静态产物重建 index-BVMcQUJL.js（113 文件），生产部署 `95dce541` 后首页
      index-BVMcQUJL.js + no-cache、上一版 index-CISEjF-L.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
      均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+205. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `4b724903`（含 #717 仪器
+     候选命令确认前占用 running 防并发执行、新 index-BVMcQUJL.js）上 `workflow_dispatch`
+     run 51119933736 **success：Playwright 24 passed (1.9m)，无 flaky**；普通 push/pull_request CI
+     均 success。无生产代码/静态产物改动，生产仍 `95dce541`（index-BVMcQUJL.js）。
 
 ## 5. 回复链路
 
