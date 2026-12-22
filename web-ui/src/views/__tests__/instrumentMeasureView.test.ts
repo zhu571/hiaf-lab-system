@@ -50,6 +50,10 @@ vi.mock('chart.js', () => {
 })
 
 import { listInstruments, getWhitelist, getStatus, executeCommand, parseResult } from '@/api/instruments'
+import { listProjects } from '@/api/projects'
+import { listRuns } from '@/api/runs'
+import InstrumentAiChat from '@/components/business/InstrumentAiChat.vue'
+import FormDialog from '@/components/base/FormDialog.vue'
 
 function makeInstrument(overrides: Partial<InstrumentSummary> = {}): InstrumentSummary {
   return { id: 'ins_01', name: '射频电源', state: 'running', ...overrides }
@@ -83,7 +87,17 @@ async function mountView(role = 'maintainer') {
     global: {
       plugins: [createTestI18n(), pinia],
       // ElSelect 真实渲染在 jsdom 触发递归更新；透传插槽 stub 使 option 文本仍可断言
-      stubs: { teleport: true, ElInputNumber: true, ElSelect: { template: '<div class="el-select-stub"><slot /></div>' }, ElOption: { template: '<span class="el-option-stub">{{ $attrs.label }}</span>' } }
+      stubs: {
+        teleport: true,
+        ElInputNumber: true,
+        ElSelect: {
+          name: 'ElSelect',
+          props: ['modelValue'],
+          emits: ['update:modelValue', 'change'],
+          template: '<div class="el-select-stub"><slot /></div>'
+        },
+        ElOption: { template: '<span class="el-option-stub">{{ $attrs.label }}</span>' }
+      }
     }
   })
   await flushPromises()
@@ -131,6 +145,54 @@ describe('InstrumentMeasureView 仪器列表', () => {
     await flushPromises()
     expect(getStatus).toHaveBeenCalledWith('ins_01')
     expect(wrapper.text()).toContain('执行命令')
+  })
+
+  it('保存到测试数据时连续切换项目，旧 listRuns 响应迟到不覆盖新项目 run 选项', async () => {
+    vi.mocked(listInstruments).mockResolvedValue([])
+    vi.mocked(listProjects).mockReset().mockResolvedValue([
+      { id: 'proj_old', code: 'OLD', name: '旧项目', short_name: '', description: '', status: 'active', created_by: 'u', created_at: '', updated_at: '' } as never,
+      { id: 'proj_new', code: 'NEW', name: '新项目', short_name: '', description: '', status: 'active', created_by: 'u', created_at: '', updated_at: '' } as never
+    ])
+    let resolveOld!: (value: never) => void
+    let resolveNew!: (value: never) => void
+    const oldRuns = new Promise<never>((resolve) => {
+      resolveOld = resolve
+    })
+    const newRuns = new Promise<never>((resolve) => {
+      resolveNew = resolve
+    })
+    vi.mocked(listRuns)
+      .mockReset()
+      .mockReturnValueOnce(oldRuns)
+      .mockReturnValueOnce(newRuns)
+    const wrapper = await mountView('maintainer')
+    wrapper.findComponent(InstrumentAiChat).vm.$emit('save', {
+      instrumentId: 'ins_01',
+      command: 'MEAS:VOLT?',
+      parsed: { type: 'single_value', value: 5, unit: 'V', raw: '5V' }
+    })
+    await flushPromises()
+    const saveDialog = wrapper.findComponent(FormDialog)
+    expect(saveDialog.props('modelValue')).toBe(true)
+    const selects = saveDialog.findAllComponents({ name: 'ElSelect' })
+    expect(selects.length).toBe(3)
+    const projectSelect = selects[0]
+    projectSelect.vm.$emit('update:modelValue', 'proj_old')
+    projectSelect.vm.$emit('change', 'proj_old')
+    await flushPromises()
+    projectSelect.vm.$emit('update:modelValue', 'proj_new')
+    projectSelect.vm.$emit('change', 'proj_new')
+    await flushPromises()
+    expect(listRuns).toHaveBeenNthCalledWith(1, 'proj_old', { per_page: 100 })
+    expect(listRuns).toHaveBeenNthCalledWith(2, 'proj_new', { per_page: 100 })
+
+    resolveNew({ items: [{ id: 'run_new', name: '新项目批次' }], total: 1, page: 1 } as never)
+    await flushPromises()
+    expect(wrapper.text()).toContain('新项目批次')
+    resolveOld({ items: [{ id: 'run_old', name: '旧项目批次' }], total: 1, page: 1 } as never)
+    await flushPromises()
+    expect(wrapper.text()).toContain('新项目批次')
+    expect(wrapper.text()).not.toContain('旧项目批次')
   })
 })
 
