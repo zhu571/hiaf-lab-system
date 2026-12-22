@@ -1408,6 +1408,10 @@
      `70f14c35` 后实测首页 index-WJW8qDX3.js + no-cache、上一版 `index-DZRrrcsR.js` 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+181. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `199165ea`（含 #677 会话切换
+     统一复位重构、新 index-WJW8qDX3.js）上 `workflow_dispatch` run 51040602911
+     **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `70f14c35`（index-WJW8qDX3.js）。
 
 ## 5. 回复链路
 
