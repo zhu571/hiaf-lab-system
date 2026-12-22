@@ -1194,6 +1194,14 @@
      （原 28 + 1）；无 Go/前端改动，静态仍 index-uUwkj4YG.js（112 文件）；生产重建并重启
      `py-agent-interpret` 后 `/health` 200、启动日志 Application startup complete、
      `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
+146. **Go `ReplyStream` 同样拒绝纯空白流式回答（#623，生产 `9e5c1041`）**：流结束判空由
+     `out.Len()==0` 改为 `strings.TrimSpace(out.String())==""`，与 `Reply` 及 py-agent #621 口径
+     一致，防止旧版/第三方 provider 的空白 delta 被当作成功回答落库；`replier_test.go` 新增
+     `TestHTTPReplierReplyStreamRejectsWhitespaceOnlyAnswer`（`delta "   "` + `"\n\t"` + done →
+     `err=="empty assistant reply"`、answer 为空）；生产同款 PostgreSQL 临时 worktree：gofmt 无输出、
+     `TestHTTPReplierReplyStream*` 6 测试 PASS、整包 `go test ./assistant -count=1` PASS（32.432s）；
+     无前端改动，静态仍 index-uUwkj4YG.js（112 文件）；生产部署 `9e5c1041` 后 `/health` 200、
+     `lab-server` 与 `lab-py-agent-interpret` 均 healthy。
 
 ## 5. 回复链路
 
