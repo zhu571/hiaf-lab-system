@@ -3,12 +3,14 @@
 # 必须在替换 go-server/static（例如 git pull 到新版本）之前运行。
 # 归档目录默认仓库根 .hermes/frontend-assets（需被 server 容器只读可见，且设置
 # FRONTEND_ASSET_ARCHIVE_DIR 指向同一路径）；只追加不覆盖已有同名文件。
+# 可选保留天数 FRONTEND_ASSET_ARCHIVE_KEEP_DAYS（默认 14；0 表示永不清理），避免归档无限增长。
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 ARCHIVE_DIR="${FRONTEND_ASSET_ARCHIVE_DIR:-$ROOT/.hermes/frontend-assets}"
 SRC_DIR="$ROOT/go-server/static/assets"
+KEEP_DAYS="${FRONTEND_ASSET_ARCHIVE_KEEP_DAYS:-14}"
 
 if [ ! -d "$SRC_DIR" ]; then
   echo "archive-frontend-assets: missing $SRC_DIR" >&2
@@ -17,6 +19,9 @@ fi
 
 mkdir -p "$ARCHIVE_DIR/assets"
 cp -an "$SRC_DIR/." "$ARCHIVE_DIR/assets/"
+if [ "$KEEP_DAYS" -gt 0 ]; then
+  find "$ARCHIVE_DIR/assets" -maxdepth 1 -type f -mtime +"$KEEP_DAYS" -delete
+fi
 chmod -R a+rX "$ARCHIVE_DIR" 2>/dev/null || true
 
 echo "archive-frontend-assets: $(find "$ARCHIVE_DIR/assets" -maxdepth 1 -type f | wc -l | tr -d ' ') archived files in $ARCHIVE_DIR/assets"
