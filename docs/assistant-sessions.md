@@ -1341,6 +1341,14 @@
      `KEEP_DAYS=14` 时被删而当前 `fresh-chunk.js` 保留、`KEEP_DAYS=0` 时 old 保留；生产 pull 后
      `./deploy/scripts/archive-frontend-assets.sh` 输出 5031 archived files、`update.sh` 语法 OK、
      `/health` 200、旧 chunk 仍 200。无 Go/前端代码改动，部署版本仍 `32aefc8d`。
+170. **缺失哈希资源 404 不再可缓存（#661，生产 `41eb0f6f`）**：`spaHandler` 对缺失带扩展名资源在
+     `http.NotFound` 前写 `Cache-Control: no-store`，防止浏览器启发式缓存 404 导致归档恢复后旧页面
+     仍命中缓存；index 仍 `no-cache, no-store, must-revalidate`、当前/归档 assets 仍 immutable。
+     更新 `TestSPAHandler` 与 `TestSPAHandlerLegacyAssetFallbackAndCacheHeaders` 断言 404 no-store；
+     CI go-test（编译/运行 SPA 单测）通过，gofmt 无输出；生产部署前归档脚本执行、部署 `41eb0f6f` 后
+     实测 `/health` 200、首页 `no-cache, no-store, must-revalidate`、未知 asset
+     `404 + Cache-Control: no-store`、旧哈希 chunk 200、当前 index asset
+     `200 + public, max-age=31536000, immutable`，两容器 healthy；无前端源码/静态产物改动。
 
 ## 5. 回复链路
 
