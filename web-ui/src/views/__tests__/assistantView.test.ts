@@ -2493,6 +2493,48 @@ describe('AssistantView', () => {
     expect(wrapper.findAll('button').some((b) => b.text().includes('加载更早消息'))).toBe(false)
   })
 
+  it('新建会话请求在途时禁用发送且点击/回车不把草稿发到旧会话，创建完成后才可发送到新会话', async () => {
+    const oldSession = makeSession({ id: 'sess_old', title: '旧会话' })
+    const newSession = makeSession({ id: 'sess_new', title: '新会话' })
+    let resolveCreate!: (session: ReturnType<typeof makeSession>) => void
+    const pendingCreate = new Promise<ReturnType<typeof makeSession>>((resolve) => {
+      resolveCreate = resolve
+    })
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [oldSession] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [makeMessage({ content: '旧消息' })], has_more: false })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    vi.mocked(createAssistantSession).mockReset().mockReturnValueOnce(pendingCreate)
+    vi.mocked(startAssistantRunStream).mockResolvedValue(undefined)
+    const wrapper = await mountView()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('旧会话')
+    const sendButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '发送')!
+    void wrapper.findAll('button').find((b) => b.text().trim() === '新建会话')!.trigger('click')
+    await flushPromises()
+    await wrapper.find('textarea').setValue('不能发到旧会话')
+    expect(sendButton().attributes('disabled')).toBeDefined()
+    await sendButton().trigger('click')
+    await wrapper.find('textarea').trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await flushPromises()
+    expect(startAssistantRunStream).not.toHaveBeenCalled()
+
+    resolveCreate(newSession)
+    await flushPromises()
+    expect(wrapper.find('.assistant-main-head').text()).toContain('新会话')
+    expect(sendButton().attributes('disabled')).toBeUndefined()
+    await sendButton().trigger('click')
+    await flushPromises()
+    expect(startAssistantRunStream).toHaveBeenCalledWith('sess_new', '不能发到旧会话', expect.any(Object))
+  })
+
   it('流式期间输入的下一个问题草稿在 result 到达时不被清空', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })

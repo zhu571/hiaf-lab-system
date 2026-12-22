@@ -310,6 +310,7 @@
                 activeSession.status === 'archived' ||
                 !draft.trim() ||
                 quotaExhausted ||
+                creating ||
                 sending ||
                 quotaRevalidating ||
                 composerAttachmentsBusy
@@ -1192,7 +1193,7 @@ async function createSession() {
 }
 
 async function sendMessage() {
-  if (sending.value || quotaRevalidating.value) return
+  if (creating.value || sending.value || quotaRevalidating.value) return
   const content = draft.value.trim()
   const sessionId = activeId.value
   if (!content || !sessionId) return

@@ -154,7 +154,12 @@ test.describe('助手长会话消息分页', () => {
     await expect(loadEarlier).toBeVisible()
 
     await page.getByRole('button', { name: '新建会话' }).click()
-    await expect(page.locator('.assistant-main-head')).toContainText('新会话')
+    // 旧会话标题也含「新会话」子串，必须等 active 真正切到新建会话并清空旧消息后再输入/发送，
+    // 否则新建请求尚未返回时会话仍指向旧会话（发送按钮在 creating 期间应禁用）。
+    const activeSession = page.locator('.assistant-session.active')
+    await expect(activeSession).toHaveCount(1)
+    await expect(activeSession).not.toContainText(title)
+    await expect(box.locator('.assistant-message')).toHaveCount(0)
     const after = await api<{ items: { id: string }[] }>(
       page,
       'GET',
