@@ -1726,6 +1726,14 @@
      index-DUGlDJ0D.js（113 文件），生产部署 `3771b9ba` 后首页 index-DUGlDJ0D.js + no-cache、上一版
      index-sRzOZoIN.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+219. **作废扫描取消与 API 失败提示回归测试（#745，仅测试/文档）**：
+     `projectScansView.test.ts` 新增第 3 用例：打开详情后 `ElMessageBox.prompt` 首次 reject cancel、
+     第二次 resolve `{value:'数据异常'}`，`voidScan` reject `Error('void api down')`；取消时
+     `voidScan` 与 `ElMessage.error` 均未调用；确认后调用 `voidScan('scan_void','数据异常')` 且失败
+     显示 `ElMessage.error('作废扫描失败')`，finally 后按钮无 disabled。定向 3 passed；全量
+     `npx vitest run` **94 文件 / 662 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；无生产代码/静态改动，生产仍 `3771b9ba`（index-DUGlDJ0D.js / 113 文件）。
+     截至 2026-12-23 05:08 CST，定时队列仍无 02:00 CST 新 schedule run（历史延迟 3–6h），继续观察。
 
 ## 5. 回复链路
 
