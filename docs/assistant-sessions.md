@@ -1199,6 +1199,9 @@ py-agent 侧 `tools/assistant.py`：
   在收到 chunk 时把它写回 `usage` 字典，`serve.py` 在每个 `delta` 后若发现 usage 变化就提前下发
   `event: usage`（最终变化快照只发一次）；Go 的 SSE 解析对多个 usage 事件取最新快照，
   因此取消时 `finishCancelledRun` 能回填已消耗 token（不再必然为 0）；
+- 取消路径的部分回答保存、`FinishRun(cancelled)`、`UpdateRunTokens`、`AddUsageTokens` 失败均逐项
+  `slog.Warn`（不再静默忽略）；返回结果里的 model/prompt_version 按是否注入真实 replier 保持
+  `py-agent`/`assistant-chat-v1` 或 `placeholder`/`assistant-placeholder-v1`，占位路径不误报；
 - `reply_stream` 在 `finally` 中调用底层流的 `close()`（若可调用）、`acc.close()` 并最终回填
   `usage`，确保达到 8000 字上限提前 `break` 或上游流抛异常时也关闭底层生成器/连接并结算已累计
   token；底层 `close()` 自身抛错会被吞掉且仍执行 `acc.close()`/`usage` 回填，不破坏已产出内容也不
