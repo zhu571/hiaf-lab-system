@@ -1487,6 +1487,10 @@
      生产部署 `1d95b7d3` 后首页 index-q9l1DPGr.js + no-cache、上一版 index-DPVfa-4o.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+193. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `497e47c2`（含 #696 附件
+     缩略图在途请求卸载泄漏修复、新 index-q9l1DPGr.js）上 `workflow_dispatch`
+     run 51073862947 **success：Playwright 24 passed (1.4m)**；普通 push/pull_request CI 均 success。
+     无生产代码/静态产物改动，生产仍 `1d95b7d3`（index-q9l1DPGr.js）。
 
 ## 5. 回复链路
 
