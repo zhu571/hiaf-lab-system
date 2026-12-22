@@ -1399,6 +1399,15 @@
      `archive-frontend-assets.sh` 复制后对当前构建引用资源 `touch` 刷新归档 mtime，当前 vendor/chunk
      不受旧 git mtime 影响；仅当前构建不再引用的历史哈希文件按 14 天保留期清理。无生产代码/静态
      改动，生产仍 `4925a2a8`（index-DZRrrcsR.js）。
+180. **手动/自动切换会话统一复用 `resetMessagesForNewSession`（#677，生产 `70f14c35`）**：
+     `selectSession` 与 `loadSessions` 搜索/归档自动选中首个会话时不再各自手写子集复位，统一调用
+     helper（递增 `messageRequestSeq`、清 loading/earlier/hasEarlier/messages/toolCalls/attachments
+     与两处加载错误标志）后再 `loadMessages()`，与新建/引用会话四条路径一致；行为等价重构，现有
+     会话切换/搜索/分页测试回归。全量 `npx vitest run` 89 文件 / 626 用例、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0 通过；静态产物重建 index-WJW8qDX3.js（112 文件），生产部署
+     `70f14c35` 后实测首页 index-WJW8qDX3.js + no-cache、上一版 `index-DZRrrcsR.js` 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
