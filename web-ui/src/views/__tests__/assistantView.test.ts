@@ -3977,6 +3977,35 @@ describe('AssistantView', () => {
     expect(projectSelect().props('modelValue')).toBe('')
   })
 
+  it('项目选项并发加载时丢弃较早请求的结果与错误', async () => {
+    vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+    vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+    vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+    vi.mocked(getAssistantUsage).mockResolvedValue({
+      date: '2026-12-01',
+      runs: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      tool_calls: 0,
+      run_limit: 100
+    })
+    let rejectOld!: (reason?: unknown) => void
+    const oldRequest = new Promise((_, reject) => {
+      rejectOld = reject
+    })
+    vi.mocked(listProjects).mockReset()
+    vi.mocked(listProjects)
+      .mockImplementationOnce(() => oldRequest as never)
+      .mockResolvedValueOnce([{ id: 'p_new', name: '最新项目', short_name: '新项目' } as never])
+    const wrapper = await mountView()
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    rejectOld(new Error('old failed'))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('加载项目列表失败')
+  })
+
   it('管理员只读查看会话详情加载失败时保留弹窗显示错误与重试，重试成功后渲染详情', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
