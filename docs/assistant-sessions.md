@@ -1561,7 +1561,9 @@ py-agent 侧 `tools/assistant.py`：
 - 新建/引用会话不调用 `loadMessages`，改为 `resetMessagesForNewSession()`：递增 `messageRequestSeq`
   作废旧会话在途消息请求，并复位 `loadingMessages`/`loadingEarlierMessages`/`hasEarlierMessages`/
   `messages`/`toolCalls`/`attachments`，避免旧会话的 `has_more=true` 让新会话首次流式输出时错误出现
-  「加载更早消息」（以及旧 loading 残留）。
+  「加载更早消息」（以及旧 loading 残留）。手动 `selectSession` 与 `loadSessions` 自动选中首个命中
+  会话也统一调用 `resetMessagesForNewSession()`，不再各自手写子集复位，保证旧会话分页/加载/错误态
+  全部清零后才 `loadMessages()`。
 - 消息区自动滚动：首屏/切换会话加载消息后定位到最新消息底部；用户主动发送时贴底；流式 delta 与
   result 仅在接近底部（`scrollHeight - scrollTop - clientHeight <= 48`）时自动跟随，用户上翻阅读
   历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`

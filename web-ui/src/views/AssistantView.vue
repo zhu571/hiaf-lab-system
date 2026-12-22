@@ -821,10 +821,7 @@ async function loadSessions() {
     // 搜索命中后来不及手动点击时，主区不应停留在「请选择会话」：当前会话不在结果中则选中首个命中
     if (items.length && (!activeId.value || (searching && !activeVisible))) {
       activeId.value = items[0].id
-      messages.value = []
-      messagesLoadError.value = false
-      toolCalls.value = []
-      attachments.value = []
+      resetMessagesForNewSession()
     }
   } catch (err) {
     if (seq !== sessionListSeq) return
@@ -1164,10 +1161,7 @@ async function loadStats() {
 
 function selectSession(id: string) {
   activeId.value = id
-  messages.value = []
-  messagesLoadError.value = false
-  toolCalls.value = []
-  attachments.value = []
+  resetMessagesForNewSession()
   void loadMessages()
 }
 
