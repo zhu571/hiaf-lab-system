@@ -1185,6 +1185,15 @@
      `py-agent/assistant-chat-v1`（与 #614 占位取消断言互补）；生产同款 PostgreSQL 临时 worktree：
      gofmt 无输出、定向 2 测试 PASS（2.404s）、整包 `go test ./assistant -count=1` PASS（32.387s）；
      无生产代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
+145. **py-agent 流式纯空白回答按空回复拒绝（#621，生产 `d299c98b`）**：`reply_stream` 增加
+     `has_visible_text`（分块 `strip()` 非空才置真），流结束 `total==0` 或全程仅空白时抛
+     `ValueError("empty assistant reply")`，与 `reply()` strip 后判空口径一致；`finally` 仍先关闭
+     底层流并结算 usage，端点下发事件 error（usage 先发），Go 记 failed run 并保留用量。
+     `AssistantStreamCloseTest` 新增 1 用例（`TrackedStream(["   ", "\n\t"])` 抛错、流关闭、usage
+     归零）；本地 `py_compile` 通过、`python -m unittest tests.test_assistant -v` **Ran 29 tests OK**
+     （原 28 + 1）；无 Go/前端改动，静态仍 index-uUwkj4YG.js（112 文件）；生产重建并重启
+     `py-agent-interpret` 后 `/health` 200、启动日志 Application startup complete、
+     `lab-py-agent-interpret` 与 `lab-server` 均 healthy。
 
 ## 5. 回复链路
 
