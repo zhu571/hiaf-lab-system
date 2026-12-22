@@ -1305,7 +1305,8 @@ py-agent 侧 `tools/assistant.py`：
   数据库写，不含 LLM 调用）：同进程并发 `StartRun` 不会同时通过配额检查而超限，超限请求返回
   `ErrQuota`；跨副本仍受单实例内存锁边界限制（当前单机单 server 部署）。
   `checkDailyQuota` 查询今日用量失败时 fail-closed 返回该错误（不再忽略错误继续建 run/计数），
-  避免用量表查询异常时绕过配额。
+  避免用量表查询异常时绕过配额；同时 `slog.Warn("assistant daily quota usage lookup failed; rejecting run",
+  user_id, error)` 便于排查数据库/参数异常导致的拒绝。
 - `assistant_usage.usage_date` 按 Asia/Shanghai 业务日划分：应用层 `usageDateAt(time.Now())`
   生成日期并作为参数写入/查询（`TodayUsage`/`IncrementRunUsage`/`AddUsageTokens`/
   `bumpToolCallUsage`），不依赖数据库 `CURRENT_DATE` 或容器 UTC 时区；每日配额在上海零点重置，
