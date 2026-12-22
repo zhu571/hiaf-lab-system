@@ -21,7 +21,7 @@
               {{ t.label }}
             </el-button>
             <el-button @click="openEdit">{{ t('runDetail.editMetadata') }}</el-button>
-            <el-button type="danger" plain @click="remove">{{ t('runDetail.delete') }}</el-button>
+            <el-button type="danger" plain :loading="deleting" :disabled="deleting" @click="remove">{{ t('runDetail.delete') }}</el-button>
           </div>
         </div>
       </section>
@@ -287,6 +287,7 @@ const run = ref<ExperimentRun | null>(null)
 const loading = ref(false)
 const error = ref('')
 const transitioning = ref(false)
+const deleting = ref(false)
 const editDialog = ref(false)
 const saving = ref(false)
 const activeTab = ref('overview')
@@ -465,22 +466,23 @@ function goBack() {
 }
 
 async function doTransition(action: TransitionAction) {
-  if (!run.value) return
-  if (action.confirm) {
-    try {
-      await ElMessageBox.confirm(t('runDetail.confirmRunTransition', { name: run.value.name, action: action.label }), t('runDetail.runTransitionTitle'), {
-        type: 'warning',
-        confirmButtonText: t('runDetail.confirmButton'),
-        cancelButtonText: t('runDetail.cancelButton')
-      })
-    } catch {
-      return
-    }
-  }
+  if (!run.value || transitioning.value) return
+  const target = run.value
   transitioning.value = true
   try {
+    if (action.confirm) {
+      try {
+        await ElMessageBox.confirm(t('runDetail.confirmRunTransition', { name: target.name, action: action.label }), t('runDetail.runTransitionTitle'), {
+          type: 'warning',
+          confirmButtonText: t('runDetail.confirmButton'),
+          cancelButtonText: t('runDetail.cancelButton')
+        })
+      } catch {
+        return
+      }
+    }
     // transition 必须与元数据分开提交，走独立的 PATCH 请求
-    await transitionRun(run.value.id, action.value)
+    await transitionRun(target.id, action.value)
     ElMessage.success(t('runDetail.statusUpdated'))
     await load()
   } catch (err) {
@@ -528,7 +530,7 @@ function toPayload(form: RunForm): RunPayload {
 }
 
 async function saveEdit() {
-  if (!run.value) return
+  if (!run.value || saving.value) return
   if (!editDraft.name.trim()) {
     ElMessage.warning(t('runDetail.runNameRequired'))
     return
@@ -547,23 +549,26 @@ async function saveEdit() {
 }
 
 async function remove() {
-  if (!run.value) return
+  if (!run.value || deleting.value) return
   const target = run.value
+  deleting.value = true
   try {
-    await ElMessageBox.confirm(t('runDetail.confirmDeleteRun', { name: target.name }), t('runDetail.deleteRunTitle'), {
-      type: 'warning',
-      confirmButtonText: t('runDetail.deleteButton'),
-      cancelButtonText: t('runDetail.cancelButton')
-    })
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(t('runDetail.confirmDeleteRun', { name: target.name }), t('runDetail.deleteRunTitle'), {
+        type: 'warning',
+        confirmButtonText: t('runDetail.deleteButton'),
+        cancelButtonText: t('runDetail.cancelButton')
+      })
+    } catch {
+      return
+    }
     await deleteRun(target.id)
     ElMessage.success(t('runDetail.runDeleted'))
     router.push(`/projects/${target.project_id}/experiment-runs`)
   } catch (err) {
     showApiError(err, t('runDetail.deleteFailed'))
+  } finally {
+    deleting.value = false
   }
 }
 
