@@ -1369,6 +1369,10 @@
      index-DZRrrcsR.js + no-cache、上一版 `index-CoX52hVU.js`/`InstrumentMeasureView-BHyU9DDC.js`
      与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset
      404 + no-store；`/health` 200、两容器 healthy。
+174. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `dccb95d1`（含 #666 focus/
+     visibility 500ms 刷新去重、新 index-DZRrrcsR.js）上 `workflow_dispatch` run 51023815826
+     **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `4925a2a8`（index-DZRrrcsR.js）。
 
 ## 5. 回复链路
 
