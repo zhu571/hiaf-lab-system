@@ -1378,6 +1378,11 @@
      缺失 404 no-store、归档脚本保留期与 update.sh hook）、旧标签页点击无响应的日志/header 快速诊断、
      从历史 tarball 合并恢复及验收命令、`Ctrl+F5` 提示与回滚说明；无生产代码/静态改动，生产仍
      `4925a2a8`（index-DZRrrcsR.js）。
+176. **归档回退路径穿越回归测试（#671，仅测试/文档）**：`TestSPAHandlerLegacyAssetFallbackAndCacheHeaders`
+     的 404 用例增加 `/assets/../favicon-old.ico` 与 URL 编码 `/assets/%2e%2e/favicon-old.ico`，断言
+     均 404 + `Cache-Control: no-store`、不返回归档根下非 assets 的 `favicon-old.ico`；生产 worktree
+     `gofmt -l main_test.go` 无输出，CI go-test success；无生产代码/静态改动，生产仍 `4925a2a8`
+     （index-DZRrrcsR.js）。
 
 ## 5. 回复链路
 
