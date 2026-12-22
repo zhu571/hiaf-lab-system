@@ -1256,6 +1256,10 @@
      累计 input=8/output=4；生产同款 PostgreSQL 临时 worktree：gofmt 无输出、定向 2 测试 PASS
      （2.403s）、整包 `go test ./assistant -count=1` PASS（33.643s）；无生产代码/静态改动，生产仍
      `813beaec`（index-Cw6MI9z8.js）。
+156. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `c5921f17`（含 #635 统一
+     `saveRunTokens` 在模型回复后落库失败也保留已消耗 token、#637 助手测试）上 `workflow_dispatch`
+     run 50981417631 **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。
+     无生产代码/静态产物改动，生产仍 `813beaec`（index-Cw6MI9z8.js）。
 
 ## 5. 回复链路
 
