@@ -1329,6 +1329,11 @@
      归档文件名 sha256 与当前 static 完全一致；生产 pull 后执行脚本输出 `5031 archived files`，并将调用
      接入 `.hermes/update.sh` 的 `git pull` 之前（备份原脚本、`bash -n` 通过，拉取前自动归档）。
      无 Go/前端生产代码改动，生产仍 `32aefc8d`（index-CoX52hVU.js），`/health` 200、旧 chunk 200。
+168. **修复后最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `cf521d45`（含 #652
+     历史 assets 归档回退 + index 禁缓存、#656 归档辅助脚本）上 `workflow_dispatch`
+     run 51008551454 **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。
+     另复核生产近 50 分钟非容器网段 404 为 0、近 20 分钟无旧 chunk 404；无生产代码/静态产物改动，
+     生产仍 `32aefc8d`（index-CoX52hVU.js）。
 
 ## 5. 回复链路
 
