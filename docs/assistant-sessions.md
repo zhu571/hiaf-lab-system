@@ -1157,6 +1157,10 @@
      `gofmt -l assistant/service.go` 无输出、整包 `go test ./assistant -count=1` PASS（31.079s）；
      无前端/静态改动（仍 index-uUwkj4YG.js，112 文件）；生产部署 `8ab75262` 后 `/health` 200、
      `lab-server` 与 `lab-py-agent-interpret` 均 healthy。
+140. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `0b37710d`（含 #609 行内错误
+     横幅 `role="alert"`、#611 取消路径日志与占位元数据修正）上 `workflow_dispatch` run 50948936930
+     **success：Playwright 24 passed (1.3m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
