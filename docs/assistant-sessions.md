@@ -1250,6 +1250,12 @@
      PASS（3.612s）、整包 `go test ./assistant -count=1` PASS（32.382s）；无前端改动，静态仍
      index-Cw6MI9z8.js（112 文件）；生产部署 `813beaec` 后 `/health` 200、`lab-server` 与
      `lab-py-agent-interpret` 均 healthy。
+155. **`saveRunTokens` 快照覆写/当日累计回归测试（#637，仅测试/文档）**：`service_db_test.go`
+     新增 `TestDBSaveRunTokensWritesSnapshotAndAccumulatesUsage`：先以 phase=failed 写 7/3，再以
+     零 token 快照调用（跳过），最后以 phase=done 写 1/1；断言 run 行保存最新快照 1/1、当日 usage
+     累计 input=8/output=4；生产同款 PostgreSQL 临时 worktree：gofmt 无输出、定向 2 测试 PASS
+     （2.403s）、整包 `go test ./assistant -count=1` PASS（33.643s）；无生产代码/静态改动，生产仍
+     `813beaec`（index-Cw6MI9z8.js）。
 
 ## 5. 回复链路
 
