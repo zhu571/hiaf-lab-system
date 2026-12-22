@@ -1133,6 +1133,10 @@
      `npm run test:coverage` 通过；静态产物重建 index-D75MYvfJ.js（112 文件），生产部署 `d4484f30`
      后 `/health` 200、`lab-server` 与 `lab-py-agent-interpret` 均 healthy，首页引用
      index-D75MYvfJ.js。
+136. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `fa6b0c9c`（含 #604 刷新项目
+     选项后已选项目不可用回退私有会话）上 `workflow_dispatch` run 50940172832
+     **success：Playwright 24 passed (1.5m)**；普通 push/pull_request CI 均 success。无生产代码/
+     静态产物改动，生产仍 `d4484f30`（index-D75MYvfJ.js）。
 
 ## 5. 回复链路
 
