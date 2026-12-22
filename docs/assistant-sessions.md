@@ -1770,6 +1770,13 @@
      0；静态产物重建 index-DZjx-zDX.js（113 文件），生产部署 `05f15713` 后首页 index-DZjx-zDX.js +
      no-cache、上一版 index-I_FEiM30.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
      asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+224. **扫描详情保存防重复提交回归测试（#755，仅测试/文档）**：`projectScansView.test.ts`
+     新增第 5 用例（列表 `scan_save/保存测试.csv`，打开详情把标题 input 改为「新标题」，
+     `updateScan` deferred；首次点保存后按钮 disabled、再点仍只 1 次，参数
+     `('scan_save',{title:'新标题',description:'',tags:[]})`，resolve 后按钮恢复）；定向 5 passed；
+     全量 `npx vitest run` **94 文件 / 667 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage`
+     退出码 0；无生产代码/静态改动，生产仍 `05f15713`（index-DZjx-zDX.js / 113 文件）。
+     截至 2026-12-23 06:28 CST，定时队列仍无 02:00 CST 新 schedule run（历史延迟 3–6h），继续观察。
 
 ## 5. 回复链路
 
