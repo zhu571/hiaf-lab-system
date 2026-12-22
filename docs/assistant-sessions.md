@@ -1383,6 +1383,14 @@
      均 404 + `Cache-Control: no-store`、不返回归档根下非 assets 的 `favicon-old.ico`；生产 worktree
      `gofmt -l main_test.go` 无输出，CI go-test success；无生产代码/静态改动，生产仍 `4925a2a8`
      （index-DZRrrcsR.js）。
+177. **归档保留期修复：当前构建引用的 assets 刷新 mtime（#673，部署脚本/文档）**：修复 #659 中
+     `cp -an` 保留旧 git 检出 mtime 可能导致当前构建仍引用的 asset 被 `-mtime +N` 立即误删的问题——
+     复制后对当前 `go-server/static/assets` 每个文件名 `touch` 归档副本，当前引用的共享 vendor/chunk
+     始终保留，当前构建不再引用的旧哈希文件仍按 14 天保留期清理。生产临时 worktree：当前 110 个
+     static 全 touch 到 30 天前 + 归档预置当前同名旧 mtime 文件与 `retired-old-chunk.js` 30 天前，
+     `KEEP_DAYS=14` 运行后 current asset kept（110 files）、unreferenced old pruned；生产 pull 后
+     `./deploy/scripts/archive-frontend-assets.sh` 输出 5087 archived files（已含 #666 新构建资产），
+     `/health` 200、旧 chunk 200。无 Go/前端代码改动，部署版本仍 `4925a2a8`。
 
 ## 5. 回复链路
 
