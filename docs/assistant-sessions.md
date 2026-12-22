@@ -1777,6 +1777,16 @@
      全量 `npx vitest run` **94 文件 / 667 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage`
      退出码 0；无生产代码/静态改动，生产仍 `05f15713`（index-DZjx-zDX.js / 113 文件）。
      截至 2026-12-23 06:28 CST，定时队列仍无 02:00 CST 新 schedule run（历史延迟 3–6h），继续观察。
+225. **附件绑定/删除防重复提交（#757，生产 `bdb0141a`）**：`AttachmentView.vue` 新增
+     `binding` ref，`submitBind` 入口 `if (!bindTarget.value || binding.value) return`，校验后占用
+     finally 释放，绑定 FormDialog 增加 `:loading="binding"`；新增 `removingIds` ref，删除按钮绑定
+     `:loading`/`:disabled`，`remove` 同 id 占用即返回、确认取消与 finally 均释放。新增
+     `attachmentView.test.ts` 2 用例（共 5）：绑定 deferred + 连续 submit 两次仅添加 1 次链接；
+     删除 deferred confirm + 重复点击仅一个确认、解析后只删除 1 次并刷新移除附件。全量
+     `npx vitest run` **94 文件 / 669 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-BHoKecuO.js（113 文件），生产部署 `bdb0141a` 后首页 index-BHoKecuO.js +
+     no-cache、上一版 index-DZjx-zDX.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
+     asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
