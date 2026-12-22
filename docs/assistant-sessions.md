@@ -1395,6 +1395,10 @@
      回退路径穿越测试、#673 归档 mtime 保留期修复）上 `workflow_dispatch` run 51033867202
      **success：Playwright 24 passed (1.6m)**；普通 push/pull_request CI 均 success。无生产代码/
      静态产物改动，生产仍 `4925a2a8`（index-DZRrrcsR.js）。
+179. **Runbook 同步归档 mtime 规则（仅文档）**：`docs/remaining-ops-runbook.md` §6 补充说明
+     `archive-frontend-assets.sh` 复制后对当前构建引用资源 `touch` 刷新归档 mtime，当前 vendor/chunk
+     不受旧 git mtime 影响；仅当前构建不再引用的历史哈希文件按 14 天保留期清理。无生产代码/静态
+     改动，生产仍 `4925a2a8`（index-DZRrrcsR.js）。
 
 ## 5. 回复链路
 
