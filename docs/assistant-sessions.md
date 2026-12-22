@@ -1804,6 +1804,16 @@
      `0ec0b14f` 后首页 index-Bi_AQ3ln.js + no-cache、上一版 index-BHoKecuO.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+228. **RF 匹配记录新增/作废防重复提交（#762，生产 `9ba6bc0f`）**：`RFMatchingView.vue` `create`
+     入口增加 `if (submitting.value) return`；新增 `voidingIds` ref，桌面/卡片作废按钮绑定
+     `:loading`/`:disabled`，`voidRecord` 同 id 占用即返回、prompt/API 全程占用、取消与 finally
+     均释放。`rfMatchingView.test.ts` 新增 2 用例（共 4）：FormDialog 连续 submit 仅创建 1 次且
+     payload 正确；deferred prompt 连点只弹一次、resolve 去空格后 `deleteRFMatching('rf_01',
+     '频率偏差')` 仅 1 次并刷新。全量 `npx vitest run` **94 文件 / 672 用例**、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0；静态产物重建 index-CJv1qx7h.js（113 文件），生产部署
+     `9ba6bc0f` 后首页 index-CJv1qx7h.js + no-cache、上一版 index-Bi_AQ3ln.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
