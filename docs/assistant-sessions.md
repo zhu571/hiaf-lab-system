@@ -1447,6 +1447,10 @@
      通过；静态产物重建 index-DwGDwZ7e.js（112 文件），生产部署 `1c80bd54` 后首页
      index-DwGDwZ7e.js + no-cache、上一版 index-psXFdgXP.js 与更早 `InstrumentMeasureView-pg26FwUD.js`
      均 200、当前 asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+188. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `0d378471`（含 #688 Markdown
+     导出 object URL 延迟 1 秒释放、新 index-DwGDwZ7e.js）上 `workflow_dispatch`
+     run 51059120523 **success：Playwright 24 passed (1.8m)**；普通 push/pull_request CI 均 success。
+     无生产代码/静态产物改动，生产仍 `1c80bd54`（index-DwGDwZ7e.js）。
 
 ## 5. 回复链路
 
