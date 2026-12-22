@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia, getActivePinia } from 'pinia'
 import InstrumentMeasureView from '@/views/InstrumentMeasureView.vue'
 import { createTestI18n } from '@/test-utils/setup'
@@ -49,7 +50,8 @@ vi.mock('chart.js', () => {
   return { Chart: ChartMock }
 })
 
-import { listInstruments, getWhitelist, getStatus, executeCommand, parseResult } from '@/api/instruments'
+import { listInstruments, getWhitelist, getStatus, executeCommand, emergencyStop, parseResult } from '@/api/instruments'
+import { ElMessageBox } from 'element-plus'
 import { listProjects } from '@/api/projects'
 import { listRuns } from '@/api/runs'
 import { createTestData } from '@/api/testdata'
@@ -236,6 +238,31 @@ describe('InstrumentMeasureView 仪器列表', () => {
     resolveCreate({ id: 'td_01' })
     await flushPromises()
     expect(saveDialog.props('modelValue')).toBe(false)
+  })
+
+  it('紧急停机确认弹窗挂起时按钮不可重复点击，确认后只下发一次', async () => {
+    vi.mocked(listInstruments).mockResolvedValue([makeInstrument()])
+    vi.mocked(emergencyStop).mockReset().mockResolvedValue({} as never)
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    const wrapper = await mountView('maintainer')
+    const emergencyButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '紧急停机')!
+    await emergencyButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(emergencyButton().attributes('disabled')).toBeDefined()
+    await emergencyButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(emergencyStop).not.toHaveBeenCalled()
+
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(emergencyStop).toHaveBeenCalledTimes(1)
+    expect(emergencyStop).toHaveBeenCalledWith('ins_01')
+    expect(emergencyButton().attributes('disabled')).toBeUndefined()
   })
 })
 

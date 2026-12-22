@@ -29,6 +29,8 @@
             :size="isMobile ? 'default' : 'small'"
             type="danger"
             class="estop-btn"
+            :loading="emergencyStoppingIds.includes(ins.id)"
+            :disabled="emergencyStoppingIds.includes(ins.id)"
             @click="onEmergencyStop(ins)"
           >{{ t('instrument.emergencyStop') }}</el-button>
         </div>
@@ -262,6 +264,7 @@ const cardGridRef = ref<InstanceType<typeof CardGrid>>()
 const cmdName = ref('')
 const cmdParams = reactive<Record<string, any>>({})
 const cmdRunning = ref(false)
+const emergencyStoppingIds = ref<string[]>([])
 const cmdResult = ref<CommandResult | null>(null)
 // 常驻结果面板需要知道结果来自哪台仪器（保存到测试数据时作为 instrumentId）
 const cmdResultInsId = ref('')
@@ -603,26 +606,33 @@ async function submitSave() {
 }
 
 async function onEmergencyStop(ins: InstrumentSummary) {
+  // 同一仪器确认弹窗/停机请求在途时忽略重复点击，避免并发下发多条紧急停机命令
+  if (emergencyStoppingIds.value.includes(ins.id)) return
+  emergencyStoppingIds.value.push(ins.id)
   try {
-    await ElMessageBox.confirm(
-      t('instrument.emergencyStopConfirm', { name: ins.name }),
-      t('instrument.emergencyStopTitle'),
-      {
-        confirmButtonText: t('instrument.emergencyStopTitle'),
-        cancelButtonText: t('common.cancel'),
-        type: 'error',
-        confirmButtonClass: 'el-button--danger'
-      }
-    )
-  } catch {
-    return
-  }
-  try {
-    await emergencyStop(ins.id)
-    ElMessage.success(t('instrument.emergencyStopSent'))
-    await loadInstruments()
-  } catch (err) {
-    showApiError(err, t('instrument.emergencyStopFailed'))
+    try {
+      await ElMessageBox.confirm(
+        t('instrument.emergencyStopConfirm', { name: ins.name }),
+        t('instrument.emergencyStopTitle'),
+        {
+          confirmButtonText: t('instrument.emergencyStopTitle'),
+          cancelButtonText: t('common.cancel'),
+          type: 'error',
+          confirmButtonClass: 'el-button--danger'
+        }
+      )
+    } catch {
+      return
+    }
+    try {
+      await emergencyStop(ins.id)
+      ElMessage.success(t('instrument.emergencyStopSent'))
+      await loadInstruments()
+    } catch (err) {
+      showApiError(err, t('instrument.emergencyStopFailed'))
+    }
+  } finally {
+    emergencyStoppingIds.value = emergencyStoppingIds.value.filter((id) => id !== ins.id)
   }
 }
 
