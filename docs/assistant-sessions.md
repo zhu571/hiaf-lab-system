@@ -1108,6 +1108,12 @@
      `python -m unittest tests.test_assistant -v` **Ran 28 tests OK**（原 27 + 1）；无 Go/前端改动，
      静态仍 index-DxyDJDr6.js（112 文件）；生产重建并重启 `py-agent-interpret` 后 `/health` 200、
      启动日志 Application startup complete、`lab-py-agent-interpret` 与 `lab-server` 均 healthy。
+132. **窗口重新获得焦点时刷新项目选项（#600，生产 `b3ce3af`）**：`handleAssistantFocus()` 新增
+     `void loadProjects()`，让其它标签页新建/归档的项目在新建会话下拉及时可见/移除（沿用
+     `projectsLoadError` 错误态+重试）。新增 1 个 vitest（`listProjects` 调用数在 focus 后增加）；
+     全量 `npx vitest run` 89 文件 / 619 用例、`npx vue-tsc --noEmit`、`npm run test:coverage` 通过；
+     静态产物重建 index-rCqz5t1l.js（112 文件），生产部署 `b3ce3af` 后 `/health` 200、`lab-server`
+     与 `lab-py-agent-interpret` 均 healthy，首页引用 index-rCqz5t1l.js。
 
 ## 5. 回复链路
 
