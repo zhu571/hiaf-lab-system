@@ -1608,6 +1608,16 @@
      0；静态产物重建 index-Cs-O_rTN.js（113 文件），生产部署 `f1546747` 后首页 index-Cs-O_rTN.js +
      no-cache、上一版 index-BVMcQUJL.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset
      immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+207. **保存到测试数据防重复提交（#722，生产 `46073bfc`）**：`InstrumentMeasureView.vue`
+     `submitSave` 入口增加 `if (saveLoading.value) return`，避免 FormDialog 快速重复触发 submit
+     在同一次 DOM 更新前并发调用两次 `createTestData` 写入重复测试数据。`instrumentMeasureView.test.ts`
+     新增第 6 用例（emit save 打开真实 FormDialog → 选 proj_old / data_type voltage →
+     `createTestData` 返回 deferred → 连续两次 emit submit 仅调用 1 次且 payload/notes 正确 →
+     resolve 后弹窗关闭）；全量 `npx vitest run` **93 文件 / 650 用例**、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0；静态产物重建 index-i9Y-nR_J.js（113 文件），生产部署
+     `46073bfc` 后首页 index-i9Y-nR_J.js + no-cache、上一版 index-Cs-O_rTN.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
