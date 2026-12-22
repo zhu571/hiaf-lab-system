@@ -1462,6 +1462,11 @@
      后首页 index-DPVfa-4o.js + no-cache、上一版 index-DwGDwZ7e.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+190. **最新 main 完整 Playwright E2E 回归（仅验证/文档）**：在 main `3f5091f0`（含 #691 统一
+     downloadBlob helper 与扫描/附件/助手导出接入、新 index-DPVfa-4o.js / 113 静态文件）上
+     `workflow_dispatch` run 51064654458 **success：Playwright 24 passed (1.9m)**；普通
+     push/pull_request CI 均 success。无生产代码/静态产物改动，生产仍 `c7c8559a`
+     （index-DPVfa-4o.js）。
 
 ## 5. 回复链路
 
