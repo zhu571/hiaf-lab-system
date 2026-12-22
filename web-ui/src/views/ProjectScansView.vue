@@ -170,6 +170,7 @@ const page = ref(1)
 const perPage = ref(20)
 const loading = ref(false)
 const error = ref('')
+let scansRequestSeq = 0
 const q = ref('')
 const tags = ref('')
 const annotated = ref('')
@@ -193,6 +194,7 @@ const uploadDescription = ref('')
 
 async function load() {
   if (!projectId()) return
+  const seq = ++scansRequestSeq
   loading.value = true
   error.value = ''
   try {
@@ -203,12 +205,14 @@ async function load() {
     if (dateRange.value?.[0]) params.from = dateRange.value[0]
     if (dateRange.value?.[1]) params.to = dateRange.value[1]
     const result = await listScans(projectId(), params)
+    if (seq !== scansRequestSeq) return
     items.value = result.items ?? []
     total.value = result.total ?? 0
   } catch {
+    if (seq !== scansRequestSeq) return
     error.value = t('scan.loadFailed')
   } finally {
-    loading.value = false
+    if (seq === scansRequestSeq) loading.value = false
   }
 }
 
