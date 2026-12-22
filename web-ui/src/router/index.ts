@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { resolveRouteGuard } from './guard'
+import { recoverFromChunkLoadError } from './chunkError'
 
 // 路由级代码分割：所有页面组件懒加载，首屏只下载当前路由需要的 chunk
 const LoginView = () => import('../views/LoginView.vue')
@@ -113,6 +114,13 @@ router.beforeEach(async (to) => {
     }
   }
   return resolveRouteGuard(to, { ready: auth.ready, user: auth.user })
+})
+
+// 路由懒加载 chunk 失败（旧页面请求已下线的哈希文件、网络瞬断等）时自动整页导航到目标路由一次，
+// 让浏览器重新获取最新 index 与当前 chunk；10 秒内同目标重复失败不刷新，避免无限循环。
+router.onError((error, to) => {
+  const target = to?.fullPath || `${window.location.pathname}${window.location.search}${window.location.hash}`
+  recoverFromChunkLoadError(error, target)
 })
 
 export default router
