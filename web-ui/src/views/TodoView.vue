@@ -250,6 +250,7 @@ function openCreate() {
 }
 
 async function onCreate() {
+  if (saving.value) return
   const title = createForm.title.trim()
   if (!title) {
     ElMessage.warning(t('todos.titleRequired'))
@@ -279,7 +280,7 @@ function openEdit(item: Todo) {
 }
 
 async function onEditSave() {
-  if (!editingTodo) return
+  if (!editingTodo || saving.value) return
   const title = editForm.title.trim()
   if (!title) {
     ElMessage.warning(t('todos.titleRequired'))
