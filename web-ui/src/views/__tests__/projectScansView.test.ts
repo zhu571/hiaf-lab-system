@@ -18,7 +18,7 @@ vi.mock('@/api/scans', () => ({
 }))
 
 import ProjectScansView from '@/views/ProjectScansView.vue'
-import { listScans } from '@/api/scans'
+import { listScans, uploadScan } from '@/api/scans'
 
 function makeScan(id: string, filename: string, overrides: Partial<ScanItem> = {}): ScanItem {
   return {
@@ -109,5 +109,39 @@ describe('ProjectScansView filter loading', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('新扫描.csv')
     expect(wrapper.text()).not.toContain('旧扫描.csv')
+  })
+
+  it('上传扫描请求在途时重复点击只上传一次', async () => {
+    vi.mocked(listScans)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [], total: 0, page: 1, per_page: 20 })
+      .mockResolvedValueOnce({ items: [makeScan('uploaded', '上传扫描.csv')], total: 1, page: 1, per_page: 20 })
+    let resolveUpload!: (value: ScanItem) => void
+    const pendingUpload = new Promise<ScanItem>((resolve) => {
+      resolveUpload = resolve
+    })
+    vi.mocked(uploadScan).mockReset().mockReturnValueOnce(pendingUpload as never)
+    const wrapper = await mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '上传扫描')!.trigger('click')
+    await flushPromises()
+    const fileInput = wrapper.find('input[type="file"]')
+    Object.defineProperty(fileInput.element, 'files', {
+      value: [new File(['data'], 'upload.txt', { type: 'text/plain' })],
+      configurable: true
+    })
+    await fileInput.trigger('change')
+    const uploadButton = () => {
+      const buttons = wrapper.findAll('button').filter((b) => b.text().trim() === '上传扫描')
+      return buttons[buttons.length - 1]
+    }
+    await uploadButton().trigger('click')
+    expect(uploadScan).toHaveBeenCalledTimes(1)
+    await uploadButton().trigger('click')
+    expect(uploadScan).toHaveBeenCalledTimes(1)
+    resolveUpload(makeScan('uploaded', '上传扫描.csv'))
+    await flushPromises()
+    expect(listScans).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('上传扫描.csv')
   })
 })
