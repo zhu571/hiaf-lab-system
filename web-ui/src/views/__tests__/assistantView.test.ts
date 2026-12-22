@@ -3899,6 +3899,39 @@ describe('AssistantView', () => {
     expect(calls[calls.length - 1]).toEqual(['sess_01'])
   })
 
+  it('关闭分享弹窗即清理 shareClock 定时器，不再后台每秒 tick', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
+      vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
+      vi.mocked(listAssistantToolCalls).mockResolvedValue({ items: [] })
+      vi.mocked(listAssistantAttachments).mockResolvedValue({ items: [] })
+      vi.mocked(getAssistantUsage).mockResolvedValue({
+        date: '2026-12-22',
+        runs: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        tool_calls: 0,
+        run_limit: 100
+      })
+      vi.mocked(listAssistantShares).mockResolvedValue({ items: [makeShare('sh_close', 'sess_01')] })
+      const wrapper = await mountView()
+      await wrapper.findAll('button').find((b) => b.text().trim() === '分享')!.trigger('click')
+      await flushPromises()
+      const timersBeforeClose = vi.getTimerCount()
+      expect(timersBeforeClose).toBeGreaterThan(0)
+      const openDialog = wrapper
+        .findAllComponents({ name: 'ElDialog' })
+        .find((dialog) => dialog.props('modelValue') === true)
+      expect(openDialog).toBeTruthy()
+      openDialog!.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(vi.getTimerCount()).toBeLessThan(timersBeforeClose)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('管理员调用记录弹窗打开时窗口重新获得焦点会刷新调用列表', async () => {
     vi.mocked(listAssistantSessions).mockResolvedValue({ items: [makeSession()] })
     vi.mocked(listAssistantMessages).mockResolvedValue({ items: [] })
