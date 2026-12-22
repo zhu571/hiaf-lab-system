@@ -1701,6 +1701,9 @@ py-agent 侧 `tools/assistant.py`：
   「加载更早消息」（以及旧 loading 残留）。手动 `selectSession` 与 `loadSessions` 自动选中首个命中
   会话也统一调用 `resetMessagesForNewSession()`，不再各自手写子集复位，保证旧会话分页/加载/错误态
   全部清零后才 `loadMessages()`。
+  `createSession` 请求在途（`creating=true`）期间发送按钮禁用，`sendMessage` 同时守卫
+  `creating`；点击发送或 Ctrl+Enter 都不会把新会话输入框里的草稿误发到当前仍选中的旧会话，待创建
+  返回并激活新会话后才允许发送。
 - 消息区自动滚动：首屏/切换会话加载消息后定位到最新消息底部；用户主动发送时贴底；流式 delta 与
   result 仅在接近底部（`scrollHeight - scrollTop - clientHeight <= 48`）时自动跟随，用户上翻阅读
   历史后不会被强制拉回底部（`isMessagesNearBottom` / `scrollMessagesToBottom`）。`scrollMessagesToBottom`
