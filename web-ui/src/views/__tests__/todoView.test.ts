@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import TodoView from '@/views/TodoView.vue'
 import FormDialog from '@/components/base/FormDialog.vue'
@@ -25,7 +26,7 @@ vi.mock('@/api/projects', () => ({
   listProjects: vi.fn().mockResolvedValue([])
 }))
 
-import { createTodo, listTodos, doneTodo, getNotificationTopic } from '@/api/todos'
+import { createTodo, deferTodo, listTodos, doneTodo, getNotificationTopic } from '@/api/todos'
 import { todayInShanghai } from '@/utils/datetime'
 
 function makeTodo(overrides: Partial<Todo> = {}): Todo {
@@ -152,5 +153,26 @@ describe('TodoView 列表', () => {
     expect(createTodo).toHaveBeenCalledWith({ title: '校准真空计', priority: 'medium', project_id: undefined })
     resolveCreate(makeTodo({ id: 'todo_created', title: '校准真空计' }))
     await flushPromises()
+  })
+
+  it('推迟待办请求在途时重复点击只调用一次，按钮禁用并在完成后恢复', async () => {
+    vi.mocked(listTodos).mockReset().mockResolvedValue([makeTodo({ id: 'todo_defer', created_by: 'user_01' })])
+    let resolveDefer!: (value: Todo) => void
+    const pendingDefer = new Promise<Todo>((resolve) => {
+      resolveDefer = resolve
+    })
+    vi.mocked(deferTodo).mockReset().mockReturnValueOnce(pendingDefer as never)
+    const wrapper = await mountView('member', 'user_01')
+    const deferButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '推迟')!
+    await deferButton().trigger('click')
+    expect(deferTodo).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(deferButton().attributes('disabled')).toBeDefined()
+    await deferButton().trigger('click')
+    expect(deferTodo).toHaveBeenCalledTimes(1)
+    resolveDefer(makeTodo({ id: 'todo_defer', status: 'deferred' }))
+    await flushPromises()
+    expect(deferTodo).toHaveBeenCalledWith('todo_defer')
+    expect(deferButton().attributes('disabled')).toBeUndefined()
   })
 })
