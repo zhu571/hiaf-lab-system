@@ -22,7 +22,7 @@ func TestSPAHandler(t *testing.T) {
 	}{
 		{"/assets/app.js", "text/javascript", "export default 1", "public, max-age=31536000, immutable", http.StatusOK},
 		{"/projects/one", "text/html", "<main>app</main>", "no-cache, no-store, must-revalidate", http.StatusOK},
-		{"/assets/missing.js", "text/plain", "404 page not found", "", http.StatusNotFound},
+		{"/assets/missing.js", "text/plain", "404 page not found", "no-store", http.StatusNotFound},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			response := httptest.NewRecorder()
@@ -82,6 +82,9 @@ func TestSPAHandlerLegacyAssetFallbackAndCacheHeaders(t *testing.T) {
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, p, nil))
 		if response.Code != http.StatusNotFound {
 			t.Fatalf("%s status=%d, want 404", p, response.Code)
+		}
+		if got := response.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("%s Cache-Control = %q, want no-store", p, got)
 		}
 	}
 }
