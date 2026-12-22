@@ -1107,16 +1107,21 @@ async function decideToolCall(id: string, action: 'approve' | 'reject') {
   }
 }
 
+let projectListSeq = 0
+
 async function loadProjects() {
+  const seq = ++projectListSeq
   projectsLoadError.value = false
   try {
     const list = await listProjects('active')
+    if (seq !== projectListSeq) return
     projects.value = list
     // 选项被其它标签页归档/移出后，不再保留指向不可用项目的待创建选择
     if (newProject.value && !list.some((p) => p.id === newProject.value)) {
       newProject.value = ''
     }
   } catch {
+    if (seq !== projectListSeq) return
     projectsLoadError.value = true
   }
 }
