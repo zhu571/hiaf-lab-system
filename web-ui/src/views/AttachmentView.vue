@@ -122,6 +122,7 @@ const bindForm = reactive({ entity_type: '', entity_id: '', description: '' })
 const linkForm = reactive({ entity_type: '', entity_id: '', description: '' })
 const thumbUrls = ref<Record<string, string>>({})
 const createdUrls: string[] = []
+let thumbGeneration = 0
 
 const canOperate = computed(() => ['admin', 'maintainer', 'member'].includes(auth.user?.role || ''))
 
@@ -131,7 +132,9 @@ const { data, loading, error, run } = useAsyncData(loadList)
 const items = computed(() => data.value ?? [])
 
 onBeforeUnmount(() => {
+  thumbGeneration += 1
   for (const url of createdUrls) URL.revokeObjectURL(url)
+  createdUrls.length = 0
 })
 
 async function loadList(): Promise<Attachment[]> {
@@ -150,6 +153,8 @@ async function loadList(): Promise<Attachment[]> {
 
 // 为图片附件加载缩略图，失败时回退到文件图标
 async function loadThumbs(list: Attachment[]) {
+  // 列表刷新/卸载后，仍在途的缩略图请求不得再创建或发布 object URL（否则卸载后泄漏、旧列表覆盖新列表）
+  const generation = ++thumbGeneration
   for (const url of createdUrls) URL.revokeObjectURL(url)
   createdUrls.length = 0
   const map: Record<string, string> = {}
@@ -159,6 +164,7 @@ async function loadThumbs(list: Attachment[]) {
       .map(async (att) => {
         try {
           const blob = await getAttachmentContent(att.id)
+          if (generation !== thumbGeneration) return
           const url = URL.createObjectURL(blob)
           createdUrls.push(url)
           map[att.id] = url
@@ -167,7 +173,7 @@ async function loadThumbs(list: Attachment[]) {
         }
       })
   )
-  thumbUrls.value = map
+  if (generation === thumbGeneration) thumbUrls.value = map
 }
 
 function search() {

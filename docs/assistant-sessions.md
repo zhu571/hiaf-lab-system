@@ -1663,6 +1663,9 @@ py-agent 侧 `tools/assistant.py`：
   `setTimeout(1_000)` 再 `URL.revokeObjectURL`，避免部分浏览器（尤其 Safari/移动端）忽略游离节点
   或下载尚未开始就释放 object URL；GC 扫描文件下载（`api/scans.ts`）与附件列表/页面下载
   （`AttachmentList.vue` / `AttachmentView.vue`）同一 helper，不再 click 后同步 revoke。
+  附件列表与附件页的图片缩略图加载用组件实例级 `thumbGeneration` 防竞态：列表刷新/组件卸载会递增
+  代号并 revoke 已建 URL；仍在途的 `getAttachmentContent` 返回后发现代号已变即丢弃，不再创建或发布
+  object URL（卸载后不再泄漏，旧列表结果也不会覆盖新列表）。
 - 会话头部「分享」弹窗：选择 1/7/30 天有效期创建只读链接（完整 URL 仅创建时显示一次，可复制），
   列出历史链接（创建/过期/状态）并撤销；公开页 `/share/:token`（`public: true` 裸渲染路由）
 只读展示标题、摘要与对话（每条消息角色旁显示 `formatDateTime(created_at)` 发送时间），不展示用户信息与工具调用。分享列表用 `shareListSeq` 做请求版本校验，

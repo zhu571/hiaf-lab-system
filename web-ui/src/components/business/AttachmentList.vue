@@ -56,6 +56,7 @@ const { t } = useI18n()
 
 const thumbUrls = ref<Record<string, string>>({})
 const createdUrls: string[] = []
+let thumbGeneration = 0
 
 const { data, loading, error, run } = useAsyncData<Attachment[]>(loadList, {
   watch: [() => props.entityType, () => props.entityId]
@@ -63,7 +64,9 @@ const { data, loading, error, run } = useAsyncData<Attachment[]>(loadList, {
 const items = computed(() => data.value ?? [])
 
 onBeforeUnmount(() => {
+  thumbGeneration += 1
   for (const url of createdUrls) URL.revokeObjectURL(url)
+  createdUrls.length = 0
 })
 
 async function loadList(): Promise<Attachment[]> {
@@ -77,6 +80,8 @@ async function loadList(): Promise<Attachment[]> {
 // 图片附件拉 blob 建 objectURL 作缩略图（附件内容端点要求鉴权，不能直接用 <img src>）；
 // 失败回退文件图标。模式与 AttachmentView.loadThumbs 一致。
 async function loadThumbs(list: Attachment[]) {
+  // 列表刷新/卸载后，仍在途的缩略图请求不得再创建或发布 object URL（否则卸载后泄漏、旧列表覆盖新列表）
+  const generation = ++thumbGeneration
   for (const url of createdUrls) URL.revokeObjectURL(url)
   createdUrls.length = 0
   const map: Record<string, string> = {}
@@ -86,6 +91,7 @@ async function loadThumbs(list: Attachment[]) {
       .map(async (att) => {
         try {
           const blob = await getAttachmentContent(att.id)
+          if (generation !== thumbGeneration) return
           const url = URL.createObjectURL(blob)
           createdUrls.push(url)
           map[att.id] = url
@@ -94,7 +100,7 @@ async function loadThumbs(list: Attachment[]) {
         }
       })
   )
-  thumbUrls.value = map
+  if (generation === thumbGeneration) thumbUrls.value = map
 }
 
 async function download(att: Attachment) {
