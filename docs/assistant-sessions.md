@@ -1168,6 +1168,10 @@
      tokens=5/2、assistant_usage 当日 input=5/output=2），锁定 #611 取消路径；生产同款 PostgreSQL
      临时 worktree：gofmt 无输出、定向 2 测试 PASS（2.393s）、整包 `go test ./assistant -count=1`
      PASS（32.268s）；无生产代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
+142. **最新 main assistant Go 包 race detector 回归（仅验证/文档）**：在 main `de6a0189`（含 #611
+     取消路径日志/元数据修正与 #614 占位取消 DB 回归测试）临时 worktree + 生产同款 PostgreSQL 上
+     `go test -race ./assistant -count=1`：**ok github.com/zhu571/hiaf-lab-system/go-server/assistant
+     33.445s**，无数据竞争；无代码/静态改动，生产仍 `8ab75262`（index-uUwkj4YG.js）。
 
 ## 5. 回复链路
 
