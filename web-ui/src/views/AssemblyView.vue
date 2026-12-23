@@ -47,11 +47,13 @@
               size="small"
               :type="action.danger ? 'danger' : 'primary'"
               plain
+              :loading="transitioningIds.includes(step.id)"
+              :disabled="transitioningIds.includes(step.id)"
               @click="onTransition(step, action)"
             >
               {{ action.label }}
             </el-button>
-            <el-button size="small" type="danger" plain @click="remove(step)">{{ t('assembly.delete') }}</el-button>
+            <el-button size="small" type="danger" plain :loading="removingIds.includes(step.id)" :disabled="removingIds.includes(step.id)" @click="remove(step)">{{ t('assembly.delete') }}</el-button>
           </div>
           <div v-if="isMobile && canReorder && !statusFilter" class="move-buttons">
             <el-button size="small" :disabled="index === 0" @click="moveStep(index, -1)">{{ t('assembly.moveUp') }}</el-button>
@@ -72,7 +74,7 @@
         />
       </StateBlock>
     </section>
-    <FormDialog v-model="createDialog" :title="t('assembly.create')" width="560" @submit="create">
+    <FormDialog v-model="createDialog" :title="t('assembly.create')" width="560" :loading="creating" @submit="create">
       <el-form-item :label="t('assembly.name')" required><el-input v-model="draft.name" /></el-form-item>
       <el-form-item :label="t('assembly.description')"><el-input v-model="draft.description" type="textarea" :rows="3" /></el-form-item>
       <el-form-item :label="t('assembly.dependsOn')">
@@ -183,6 +185,9 @@ const overrideDialog = ref(false)
 const overrideReason = ref('')
 const overrideTarget = ref<{ step: AssemblyStep; transition: string; dep: AssemblyStep } | null>(null)
 const dragIndex = ref(-1)
+const transitioningIds = ref<string[]>([])
+const removingIds = ref<string[]>([])
+const creating = ref(false)
 const draft = reactive({ name: '', description: '', depends_on: '', assigned_to: '' })
 // AI generation dialog state: input (enter natural language) → result (edit candidates)
 const aiDialog = ref(false)
@@ -270,6 +275,7 @@ function depName(id?: string) {
 
 
 async function onTransition(step: AssemblyStep, action: TransitionAction) {
+  if (transitioningIds.value.includes(step.id)) return
   // start/resume check dependency: show override dialog when prerequisite is not completed
   if (action.transition === 'start' || action.transition === 'resume') {
     const dep = step.depends_on ? steps.value.find((s) => s.id === step.depends_on) : undefined
@@ -280,6 +286,7 @@ async function onTransition(step: AssemblyStep, action: TransitionAction) {
       return
     }
   }
+  transitioningIds.value.push(step.id)
   if (action.confirm) {
     try {
       await ElMessageBox.confirm(
@@ -288,20 +295,30 @@ async function onTransition(step: AssemblyStep, action: TransitionAction) {
         { type: 'warning' }
       )
     } catch {
+      transitioningIds.value = transitioningIds.value.filter((id) => id !== step.id)
       return
     }
   }
-  await doTransition(step.id, action.transition)
+  try {
+    await runTransition(step.id, action.transition)
+  } finally {
+    transitioningIds.value = transitioningIds.value.filter((id) => id !== step.id)
+  }
 }
 
 async function submitOverride() {
-  if (!overrideTarget.value) return
+  if (!overrideTarget.value || transitioningIds.value.includes(overrideTarget.value.step.id)) return
   const { step, transition } = overrideTarget.value
   overrideDialog.value = false
-  await doTransition(step.id, transition, overrideReason.value.trim())
+  transitioningIds.value.push(step.id)
+  try {
+    await runTransition(step.id, transition, overrideReason.value.trim())
+  } finally {
+    transitioningIds.value = transitioningIds.value.filter((id) => id !== step.id)
+  }
 }
 
-async function doTransition(id: string, transition: string, reason = '') {
+async function runTransition(id: string, transition: string, reason = '') {
   try {
     await transitionAssemblyStep(id, transition, reason)
     ElMessage.success(t('assembly.statusUpdated'))
@@ -346,10 +363,12 @@ async function applyReorder(from: number, to: number) {
 }
 
 async function create() {
+  if (creating.value) return
   if (!draft.name.trim()) {
     ElMessage.warning(t('assembly.nameRequired'))
     return
   }
+  creating.value = true
   try {
     // step_order is not sent; the server assigns max+1 automatically
     await createAssemblyStep(projectId.value, {
@@ -367,25 +386,31 @@ async function create() {
     await load()
   } catch (err) {
     showApiError(err, t('assembly.createFailed'))
+  } finally {
+    creating.value = false
   }
 }
 
 async function remove(step: AssemblyStep) {
+  if (removingIds.value.includes(step.id)) return
+  removingIds.value.push(step.id)
   try {
-    await ElMessageBox.confirm(
-      t('assembly.confirmDelete', { name: step.name }),
-      t('assembly.deleteTitle'),
-      { type: 'warning' }
-    )
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(
+        t('assembly.confirmDelete', { name: step.name }),
+        t('assembly.deleteTitle'),
+        { type: 'warning' }
+      )
+    } catch {
+      return
+    }
     await deleteAssemblyStep(step.id)
     ElMessage.success(t('assembly.deleted'))
     await load()
   } catch (err) {
     showApiError(err, t('assembly.deleteFailed'))
+  } finally {
+    removingIds.value = removingIds.value.filter((id) => id !== step.id)
   }
 }
 
@@ -398,6 +423,7 @@ function resetAi() {
 }
 
 async function generate() {
+  if (aiGenerating.value) return
   aiGenerating.value = true
   aiNotice.value = ''
   try {
@@ -438,6 +464,7 @@ function validAiItems() {
 }
 
 async function applyInline() {
+  if (aiSubmitting.value) return
   if (!validAiItems()) return
   aiSubmitting.value = true
   try {
@@ -468,6 +495,7 @@ async function createTemplateFromAi() {
 }
 
 async function saveTemplateOnly() {
+  if (aiSubmitting.value) return
   aiSubmitting.value = true
   try {
     const templ = await createTemplateFromAi()
@@ -483,6 +511,7 @@ async function saveTemplateOnly() {
 }
 
 async function saveAndApply() {
+  if (aiSubmitting.value) return
   aiSubmitting.value = true
   try {
     const templ = await createTemplateFromAi()

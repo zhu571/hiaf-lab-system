@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import AssemblyView from '@/views/AssemblyView.vue'
 import { createTestI18n } from '@/test-utils/setup'
@@ -30,7 +32,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'proj_01' } })
 }))
 
-import { listAssemblySteps } from '@/api/assembly'
+import { deleteAssemblyStep, listAssemblySteps, transitionAssemblyStep } from '@/api/assembly'
 
 function makeStep(overrides: Partial<AssemblyStep> = {}): AssemblyStep {
   return {
@@ -101,5 +103,55 @@ describe('AssemblyView 装配步骤', () => {
     await wrapper.findAll('button').find((b) => b.text().trim() === '重试')!.trigger('click')
     await flushPromises()
     expect(wrapper.find('.el-empty__description').text()).toBe('暂无装配步骤')
+  })
+
+  it('步骤状态流转确认在途时忽略重复点击，只流转一次', async () => {
+    vi.mocked(listAssemblySteps).mockReset().mockResolvedValue({ items: [makeStep()], total: 1, page: 1 })
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(transitionAssemblyStep).mockReset().mockResolvedValue(makeStep({ status: 'cancelled' }) as never)
+    const wrapper = await mountView('member')
+    const cancelButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '取消')!
+    await cancelButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(cancelButton().attributes('disabled')).toBeDefined()
+    await cancelButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(transitionAssemblyStep).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(transitionAssemblyStep).toHaveBeenCalledTimes(1)
+    expect(transitionAssemblyStep).toHaveBeenCalledWith('step_01', 'cancel', '')
+  })
+
+  it('删除装配步骤确认/请求在途时忽略重复点击，只删除一次', async () => {
+    vi.mocked(listAssemblySteps)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [makeStep()], total: 1, page: 1 })
+      .mockResolvedValueOnce({ items: [], total: 0, page: 1 })
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(deleteAssemblyStep).mockReset().mockResolvedValueOnce(undefined as never)
+    const wrapper = await mountView('member')
+    const deleteButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '删除')!
+    await deleteButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(deleteButton().attributes('disabled')).toBeDefined()
+    await deleteButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(deleteAssemblyStep).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(deleteAssemblyStep).toHaveBeenCalledTimes(1)
+    expect(deleteAssemblyStep).toHaveBeenCalledWith('step_01')
+    expect(wrapper.text()).not.toContain('安装真空腔体')
   })
 })
