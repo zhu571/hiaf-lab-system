@@ -1866,6 +1866,20 @@
      index-DubXshvR.js（113 文件），生产部署 `95115267` 后首页 index-DubXshvR.js + no-cache、上一版
      index-BzBbbd8m.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+234. **Agent 候选批准/拒绝防重复提交，详情 trace 忽略旧响应（#774，生产 `21581e06`）**：
+     `AgentCandidatesView.vue` 新增 `reviewingIds`：`approve` 入口检查并先占用再确认（取消与
+     finally 释放），`reject` 入口占用并 finally 释放；列表表格/卡片/详情抽屉「批准」按钮绑定
+     loading/disabled，拒绝按钮相应 disabled，拒绝对话框确认按钮绑定
+     `:loading="!!rejectTarget && reviewingIds.includes(rejectTarget.id)"` 与 disabled。新增
+     `traceRequestSeq`：`loadTrace` 成功/catch/finally 仅最新请求生效，避免快速切换候选时旧
+     trace/diff 覆盖新详情或提前结束 loading。`agentCandidatesView.test.ts` 新增 2 用例（共 5）：
+     deferred confirm 批准连点 disabled、仅批准 1 次；deferred rejectCandidate 拒绝
+     「确认拒绝」连点 disabled、仅调用 1 次且参数 `('cand_01','重复问题')`。全量
+     `npx vitest run` **94 文件 / 681 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-DvJW8e3r.js（113 文件），生产部署 `21581e06` 后首页
+     index-DvJW8e3r.js + no-cache、上一版 index-DubXshvR.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
