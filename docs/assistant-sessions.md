@@ -1880,6 +1880,19 @@
      index-DvJW8e3r.js + no-cache、上一版 index-DubXshvR.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+235. **批次步骤流转/删除/新建与 AI 应用/导入防重复提交（#776，生产 `9542e9be`）**：
+     `useRunSteps.ts` 新增并返回 `transitioningStepIds`/`removingStepIds`：`onStepTransition`
+     入口占用 per-step、确认取消与 finally 释放；`removeStep` 同 id 占用、取消与 finally 释放；
+     `createStep` 增加 `stepSaving` 守卫，`generateAiSteps` 增加 `aiGenerating` 守卫，
+     `applyInline`/`saveTemplateOnly`/`saveAndApplyTemplate` 增加 `aiSubmitting` 守卫，
+     `confirmImport` 增加 `importing` 守卫；`RunDetailView.vue` 桌面/移动步骤流转与删除按钮绑定
+     loading/disabled。`useRunSteps.test.ts` 新增 2 用例（共 17）：deferred confirm 同步骤两次调用
+     只弹一次、resolve 后 `updateRunStep('a',{transition:'cancel'})` 仅 1 次；`removeStep` 同样
+     只删 1 次。全量 `npx vitest run` **94 文件 / 683 用例**、`npx vue-tsc --noEmit`、
+     `npm run test:coverage` 退出码 0；静态产物重建 index-DkBFtvAR.js（113 文件），生产部署
+     `9542e9be` 后首页 index-DkBFtvAR.js + no-cache、上一版 index-DvJW8e3r.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
+     `/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
