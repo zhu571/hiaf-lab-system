@@ -40,8 +40,8 @@
           <template #default="{ row }">
             <el-button size="small" @click="openDetail(row)">{{ t('agentCandidates.viewDetail') }}</el-button>
             <template v-if="row.status === 'pending_review'">
-              <el-button size="small" type="primary" @click="approve(row)">{{ t('agentCandidates.approve') }}</el-button>
-              <el-button size="small" type="danger" @click="openReject(row)">{{ t('agentCandidates.reject') }}</el-button>
+              <el-button size="small" type="primary" :loading="reviewingIds.includes(row.id)" :disabled="reviewingIds.includes(row.id)" @click="approve(row)">{{ t('agentCandidates.approve') }}</el-button>
+              <el-button size="small" type="danger" :disabled="reviewingIds.includes(row.id)" @click="openReject(row)">{{ t('agentCandidates.reject') }}</el-button>
             </template>
           </template>
         </el-table-column>
@@ -61,8 +61,8 @@
             <div class="card-actions">
               <el-button size="small" @click="openDetail(row)">{{ t('agentCandidates.viewDetail') }}</el-button>
               <template v-if="row.status === 'pending_review'">
-                <el-button size="small" type="primary" @click="approve(row)">{{ t('agentCandidates.approve') }}</el-button>
-                <el-button size="small" type="danger" @click="openReject(row)">{{ t('agentCandidates.reject') }}</el-button>
+                <el-button size="small" type="primary" :loading="reviewingIds.includes(row.id)" :disabled="reviewingIds.includes(row.id)" @click="approve(row)">{{ t('agentCandidates.approve') }}</el-button>
+                <el-button size="small" type="danger" :disabled="reviewingIds.includes(row.id)" @click="openReject(row)">{{ t('agentCandidates.reject') }}</el-button>
               </template>
             </div>
           </div>
@@ -176,8 +176,8 @@
           <pre>{{ JSON.stringify(selected.payload, null, 2) }}</pre>
         </details>
         <div v-if="selected.status === 'pending_review'" class="actions">
-          <el-button type="primary" @click="approve(selected)">{{ t('agentCandidates.approve') }}</el-button>
-          <el-button type="danger" @click="openReject(selected)">{{ t('agentCandidates.reject') }}</el-button>
+          <el-button type="primary" :loading="reviewingIds.includes(selected.id)" :disabled="reviewingIds.includes(selected.id)" @click="approve(selected)">{{ t('agentCandidates.approve') }}</el-button>
+          <el-button type="danger" :disabled="reviewingIds.includes(selected.id)" @click="openReject(selected)">{{ t('agentCandidates.reject') }}</el-button>
         </div>
       </div>
     </el-drawer>
@@ -186,7 +186,7 @@
       <el-input v-model="rejectReason" type="textarea" :rows="3" :placeholder="t('agentCandidates.rejectReasonRequired')" />
       <template #footer>
         <el-button @click="rejectDialog = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="danger" :disabled="!rejectReason.trim()" @click="reject">{{ t('agentCandidates.confirmReject') }}</el-button>
+        <el-button type="danger" :loading="!!rejectTarget && reviewingIds.includes(rejectTarget.id)" :disabled="!rejectReason.trim() || (!!rejectTarget && reviewingIds.includes(rejectTarget.id))" @click="reject">{{ t('agentCandidates.confirmReject') }}</el-button>
       </template>
     </FormDialog>
   </div>
@@ -215,6 +215,8 @@ const drawer = ref(false)
 const selected = ref<AgentCandidate | null>(null)
 const rejectDialog = ref(false)
 const rejectReason = ref('')
+const reviewingIds = ref<string[]>([])
+let traceRequestSeq = 0
 const rejectTarget = ref<AgentCandidate | null>(null)
 // C13 diff 对照：左栏为来源日报原文（优先 C8 trace 快照，降级日报当前值），右栏为候选 payload 文本
 const traceLoaded = ref(false)
@@ -328,6 +330,7 @@ function openDetail(row: AgentCandidate) {
 }
 
 async function loadTrace(id: string) {
+  const seq = ++traceRequestSeq
   traceLoaded.value = false
   traceLoading.value = true
   trace.value = null
@@ -337,6 +340,7 @@ async function loadTrace(id: string) {
   diffMode.value = 'line'
   try {
     const data = await getCandidateTrace(id)
+    if (seq !== traceRequestSeq) return
     trace.value = data
     const snapshot = data.task.raw_text_snapshot?.trim() ? data.task.raw_text_snapshot : null
     const raw = snapshot ?? (data.report?.raw_text?.trim() ? data.report.raw_text : null)
@@ -352,34 +356,41 @@ async function loadTrace(id: string) {
     }
     traceLoaded.value = true
   } catch (err) {
+    if (seq !== traceRequestSeq) return
     showApiError(err, t('agentCandidates.diffLoadFailed'))
   } finally {
-    traceLoading.value = false
-    diffLoading.value = false
+    if (seq === traceRequestSeq) {
+      traceLoading.value = false
+      diffLoading.value = false
+    }
   }
 }
 
 async function approve(row: AgentCandidate) {
+  if (reviewingIds.value.includes(row.id)) return
+  reviewingIds.value.push(row.id)
   try {
-    await ElMessageBox.confirm(
-      t('agentCandidates.confirmApproveMsg', { action: actionLabel(row.action_type) }),
-      t('agentCandidates.confirmApproveTitle'),
-      {
-        confirmButtonText: t('agentCandidates.approve'),
-        cancelButtonText: t('common.cancel'),
-        type: 'warning'
-      }
-    )
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(
+        t('agentCandidates.confirmApproveMsg', { action: actionLabel(row.action_type) }),
+        t('agentCandidates.confirmApproveTitle'),
+        {
+          confirmButtonText: t('agentCandidates.approve'),
+          cancelButtonText: t('common.cancel'),
+          type: 'warning'
+        }
+      )
+    } catch {
+      return
+    }
     await approveCandidate(row.id)
     ElMessage.success(t('agentCandidates.approved'))
     drawer.value = false
     await load()
   } catch (err) {
     showApiError(err, t('agentCandidates.approveFailed'))
+  } finally {
+    reviewingIds.value = reviewingIds.value.filter((id) => id !== row.id)
   }
 }
 
@@ -390,7 +401,8 @@ function openReject(row: AgentCandidate) {
 }
 
 async function reject() {
-  if (!rejectTarget.value) return
+  if (!rejectTarget.value || reviewingIds.value.includes(rejectTarget.value.id)) return
+  reviewingIds.value.push(rejectTarget.value.id)
   try {
     await rejectCandidate(rejectTarget.value.id, rejectReason.value.trim())
     ElMessage.success(t('agentCandidates.rejected'))
@@ -399,6 +411,8 @@ async function reject() {
     await load()
   } catch (err) {
     showApiError(err, t('agentCandidates.rejectFailed'))
+  } finally {
+    reviewingIds.value = reviewingIds.value.filter((id) => id !== rejectTarget.value?.id)
   }
 }
 </script>

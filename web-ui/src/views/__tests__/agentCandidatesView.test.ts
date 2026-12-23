@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import AgentCandidatesView from '@/views/AgentCandidatesView.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import type { AgentCandidate } from '@/api/agent'
@@ -100,6 +102,62 @@ describe('AgentCandidatesView 候选列表', () => {
     await reasonInput.setValue('重复问题')
     const confirmReject = wrapper.findAll('.el-dialog button').find((b) => b.text().trim() === '确认拒绝')!
     await confirmReject.trigger('click')
+    await flushPromises()
+    expect(rejectCandidate).toHaveBeenCalledWith('cand_01', '重复问题')
+  })
+
+  it('批准确认在途时忽略重复点击，只批准一次', async () => {
+    vi.mocked(listAgentCandidates).mockResolvedValue({
+      items: [makeCandidate()],
+      total: 1,
+      page: 1,
+      per_page: 20
+    })
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(approveCandidate).mockReset().mockResolvedValue(makeCandidate({ status: 'approved' }))
+    const wrapper = await mountView()
+    const approveButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '批准')!
+    await approveButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(approveButton().attributes('disabled')).toBeDefined()
+    await approveButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(approveCandidate).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(approveCandidate).toHaveBeenCalledTimes(1)
+    expect(approveCandidate).toHaveBeenCalledWith('cand_01')
+  })
+
+  it('拒绝请求在途时忽略重复点击，只调用一次 rejectCandidate', async () => {
+    vi.mocked(listAgentCandidates).mockResolvedValue({
+      items: [makeCandidate()],
+      total: 1,
+      page: 1,
+      per_page: 20
+    })
+    let resolveReject!: (value: AgentCandidate) => void
+    const pendingReject = new Promise<AgentCandidate>((resolve) => {
+      resolveReject = resolve
+    })
+    vi.mocked(rejectCandidate).mockReset().mockReturnValueOnce(pendingReject as never)
+    const wrapper = await mountView()
+    await wrapper.findAll('button').find((b) => b.text().trim() === '拒绝')!.trigger('click')
+    await flushPromises()
+    await wrapper.find('.el-dialog textarea').setValue('重复问题')
+    const confirmReject = () => wrapper.findAll('.el-dialog button').find((b) => b.text().trim() === '确认拒绝')!
+    await confirmReject().trigger('click')
+    expect(rejectCandidate).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(confirmReject().attributes('disabled')).toBeDefined()
+    await confirmReject().trigger('click')
+    expect(rejectCandidate).toHaveBeenCalledTimes(1)
+    resolveReject(makeCandidate({ status: 'rejected' }))
     await flushPromises()
     expect(rejectCandidate).toHaveBeenCalledWith('cand_01', '重复问题')
   })
