@@ -54,7 +54,7 @@
             </el-table-column>
             <el-table-column v-if="!isViewer" :label="t('testData.actions')" width="110">
               <template #default="{ row }">
-                <el-button size="small" type="danger" plain :disabled="row.quality === 'invalid'" @click="invalidate(row)">{{ t('testData.markInvalid') }}</el-button>
+                <el-button size="small" type="danger" plain :loading="invalidatingIds.includes(row.id)" :disabled="row.quality === 'invalid' || invalidatingIds.includes(row.id)" @click="invalidate(row)">{{ t('testData.markInvalid') }}</el-button>
               </template>
             </el-table-column>
             <template #card="{ row }">
@@ -67,7 +67,7 @@
                   <StatusBadge domain="testQuality" :value="row.quality" />
                 </div>
                 <div class="card-actions">
-                  <el-button v-if="!isViewer" size="small" type="danger" plain :disabled="row.quality === 'invalid'" @click="invalidate(row)">{{ t('testData.markInvalid') }}</el-button>
+                  <el-button v-if="!isViewer" size="small" type="danger" plain :loading="invalidatingIds.includes(row.id)" :disabled="row.quality === 'invalid' || invalidatingIds.includes(row.id)" @click="invalidate(row)">{{ t('testData.markInvalid') }}</el-button>
                 </div>
               </div>
             </template>
@@ -153,6 +153,7 @@ const dataTypes = ['cryo', 'pressure', 'voltage', 'rf_voltage', 'efficiency']
 const qualities = ['normal', 'outlier', 'suspect', 'invalid']
 
 const isViewer = computed(() => auth.user?.role === 'viewer')
+const invalidatingIds = ref<string[]>([])
 // projectId source of truth is the route param (guaranteed by ProjectLayout)
 const projectId = computed(() => String(route.params.id || ''))
 // viewer has no entry permission, default to list tab
@@ -260,21 +261,25 @@ async function onBatchSubmitted() {
 }
 
 async function invalidate(row: TestData) {
+  if (invalidatingIds.value.includes(row.id)) return
+  invalidatingIds.value.push(row.id)
   try {
-    await ElMessageBox.confirm(t('testData.invalidateConfirm'), t('testData.markInvalid'), {
-      confirmButtonText: t('testData.confirm'),
-      cancelButtonText: t('common.cancel'),
-      type: 'warning'
-    })
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(t('testData.invalidateConfirm'), t('testData.markInvalid'), {
+        confirmButtonText: t('testData.confirm'),
+        cancelButtonText: t('common.cancel'),
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
     await deleteTestData(row.id)
     ElMessage.success(t('testData.invalidated'))
     await refresh()
   } catch (err) {
     showApiError(err, t('testData.invalidateFailed'))
+  } finally {
+    invalidatingIds.value = invalidatingIds.value.filter((id) => id !== row.id)
   }
 }
 </script>

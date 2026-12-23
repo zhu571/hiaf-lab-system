@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import TestDataView from '@/views/TestDataView.vue'
 import { createTestI18n } from '@/test-utils/setup'
@@ -148,6 +150,35 @@ describe('TestDataView invalidate 与图表', () => {
     // 刷新后行已 invalid → 标记无效按钮禁用
     const disabledBtn = wrapper.findAll('button').find((b) => b.text().trim() === '标记无效')!
     expect(disabledBtn.attributes('disabled')).toBeDefined()
+  })
+
+  it('标记无效确认/请求在途时忽略重复点击，只删除一次', async () => {
+    vi.mocked(listTestData)
+      .mockReset()
+      .mockResolvedValueOnce({ items: [makeRow()], total: 1, page: 1 })
+      .mockResolvedValueOnce({ items: [makeRow({ id: 'td_1', quality: 'invalid' })], total: 1, page: 1 })
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(deleteTestData).mockReset().mockResolvedValueOnce(undefined as never)
+    const wrapper = await mountView('member')
+    const listTab = wrapper.findAll('.el-tabs__item').find((t) => t.text().trim() === '数据列表')!
+    await listTab.trigger('click')
+    await flushPromises()
+    const invalidateButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '标记无效')!
+    await invalidateButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(invalidateButton().attributes('disabled')).toBeDefined()
+    await invalidateButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(deleteTestData).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(deleteTestData).toHaveBeenCalledTimes(1)
+    expect(deleteTestData).toHaveBeenCalledWith('td_1')
   })
 
   it('图表 tab：按测量项分组渲染 SVG 曲线与图例（chartGroups）', async () => {
