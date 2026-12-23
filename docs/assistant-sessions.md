@@ -1843,6 +1843,16 @@
      index-VUWQaRJE.js（113 文件），生产部署 `7b69a52e` 后首页 index-VUWQaRJE.js + no-cache、上一版
      index-CZHvLwut.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+232. **步骤模板保存/应用/删除防重复提交（#770，生产 `7c2cf2bd`）**：`StepTemplatesView.vue`
+     `saveEdit`/`saveCreate` 增加 `saving` 入口守卫；`confirmApply` 增加 `applying` 守卫；
+     新增 `removingIds` ref，桌面/移动删除按钮绑定 loading/disabled，`remove` 同模板占用即返回、
+     确认/API/刷新全程占用、取消与 finally 均释放。`stepTemplatesView.test.ts` 新增第 2 用例
+     （deferred confirm 连点按钮 disabled、confirm 仍 1 次且 deleteTemplate 未调用，resolve 后
+     `deleteTemplate('tpl_1')` 仅 1 次并刷新为空）；全量 `npx vitest run` **94 文件 / 677 用例**、
+     `npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建 index-BzBbbd8m.js
+     （113 文件），生产部署 `7c2cf2bd` 后首页 index-BzBbbd8m.js + no-cache、上一版 index-VUWQaRJE.js
+     与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
+     no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
