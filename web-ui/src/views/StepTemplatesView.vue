@@ -42,7 +42,7 @@
           <el-button size="small" @click="openDetail(row)">{{ t('stepTemplates.detail') }}</el-button>
           <el-button v-if="canManage(row)" size="small" @click="openEdit(row)">{{ t('stepTemplates.edit') }}</el-button>
           <el-button size="small" type="primary" plain @click="openApply(row)">{{ t('stepTemplates.applyToProject') }}</el-button>
-          <el-button v-if="canManage(row)" size="small" type="danger" plain @click="remove(row)">{{ t('stepTemplates.delete') }}</el-button>
+  <el-button v-if="canManage(row)" size="small" type="danger" plain :loading="removingIds.includes(row.id)" :disabled="removingIds.includes(row.id)" @click="remove(row)">{{ t('stepTemplates.delete') }}</el-button>
         </template>
       </el-table-column>
       <template #empty>
@@ -62,7 +62,7 @@
             <el-button size="small" @click="openDetail(row)">{{ t('stepTemplates.detail') }}</el-button>
             <el-button v-if="canManage(row)" size="small" @click="openEdit(row)">{{ t('stepTemplates.edit') }}</el-button>
             <el-button size="small" type="primary" plain @click="openApply(row)">{{ t('stepTemplates.applyToProject') }}</el-button>
-            <el-button v-if="canManage(row)" size="small" type="danger" plain @click="remove(row)">{{ t('stepTemplates.delete') }}</el-button>
+  <el-button v-if="canManage(row)" size="small" type="danger" plain :loading="removingIds.includes(row.id)" :disabled="removingIds.includes(row.id)" @click="remove(row)">{{ t('stepTemplates.delete') }}</el-button>
           </div>
         </div>
       </template>
@@ -227,6 +227,7 @@ const runOptions = ref<ExperimentRun[]>([])
 const runsLoading = ref(false)
 const applying = ref(false)
 const saving = ref(false)
+const removingIds = ref<string[]>([])
 
 // 与后端 requireWriteAccess 对齐：创建模板需 admin/maintainer；更新/删除允许创建人本人
 const canCreate = computed(() => ['admin', 'maintainer'].includes(auth.user?.role || ''))
@@ -330,7 +331,7 @@ async function openEdit(row: StepTemplate) {
 }
 
 async function saveEdit() {
-  if (!editTarget.value) return
+  if (!editTarget.value || saving.value) return
   if (!editForm.name.trim()) {
     ElMessage.warning(t('stepTemplates.nameRequired'))
     return
@@ -360,6 +361,7 @@ function openCreate() {
 }
 
 async function saveCreate() {
+  if (saving.value) return
   if (!createForm.name.trim()) {
     ElMessage.warning(t('stepTemplates.nameRequired'))
     return
@@ -444,7 +446,7 @@ async function onApplyProjectChange() {
 }
 
 async function confirmApply() {
-  if (!applyTarget.value || !applyProjectId.value) return
+  if (!applyTarget.value || !applyProjectId.value || applying.value) return
   applying.value = true
   try {
     if (applyTarget.value.kind === 'experiment') {
@@ -464,17 +466,21 @@ async function confirmApply() {
 }
 
 async function remove(row: StepTemplate) {
+  if (removingIds.value.includes(row.id)) return
+  removingIds.value.push(row.id)
   try {
-    await ElMessageBox.confirm(t('stepTemplates.confirmDelete', { name: row.name }), t('stepTemplates.deleteTitle'), { type: 'warning' })
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(t('stepTemplates.confirmDelete', { name: row.name }), t('stepTemplates.deleteTitle'), { type: 'warning' })
+    } catch {
+      return
+    }
     await deleteTemplate(row.id)
     ElMessage.success(t('stepTemplates.deleted'))
     await load()
   } catch (err) {
     showApiError(err, t('stepTemplates.deleteFailed'))
+  } finally {
+    removingIds.value = removingIds.value.filter((id) => id !== row.id)
   }
 }
 </script>
