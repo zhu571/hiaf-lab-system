@@ -17,6 +17,7 @@ export function useRunReports(runId: string) {
   const selectedReportId = ref('')
   const linkedReportIds = ref<string[]>([])
   const linking = ref(false)
+  const unlinkingIds = ref<string[]>([])
 
   async function loadReports() {
     reportsLoading.value = true
@@ -31,7 +32,7 @@ export function useRunReports(runId: string) {
   }
 
   async function link() {
-    if (!selectedReportId.value) return
+    if (!selectedReportId.value || linking.value || unlinkingIds.value.length) return
     linking.value = true
     try {
       const res = await linkRunReport(runId, selectedReportId.value)
@@ -47,12 +48,16 @@ export function useRunReports(runId: string) {
   }
 
   async function unlink(reportId: string) {
+    if (linking.value || unlinkingIds.value.length) return
+    unlinkingIds.value.push(reportId)
     try {
       const res = await unlinkRunReport(runId, reportId)
       linkedReportIds.value = res.report_ids
       ElMessage.success(t('runDetail.unlinked'))
     } catch (err) {
       showApiError(err, t('runDetail.unlinkFailed'))
+    } finally {
+      unlinkingIds.value = unlinkingIds.value.filter((id) => id !== reportId)
     }
   }
 
@@ -68,6 +73,7 @@ export function useRunReports(runId: string) {
     selectedReportId,
     linkedReportIds,
     linking,
+    unlinkingIds,
     loadReports,
     link,
     unlink,
