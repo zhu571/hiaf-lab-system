@@ -26,7 +26,7 @@ vi.mock('@/api/auth', () => ({
   logout: vi.fn()
 }))
 
-import { createInvitationCode, listInvitationCodes, listUsers, revokeInvitationCode, updateUser } from '@/api/auth'
+import { createInvitationCode, listInvitationCodes, listUsers, resetPassword, revokeInvitationCode, updateUser } from '@/api/auth'
 
 function makeUser(overrides: Partial<UserInfo> = {}): UserInfo {
   return {
@@ -214,5 +214,59 @@ describe('AdminUsersView 用户列表', () => {
     expect(revokeInvitationCode).toHaveBeenCalledTimes(1)
     expect(revokeInvitationCode).toHaveBeenCalledWith('inv_01')
     expect(wrapper.text()).not.toContain('ACT001')
+  })
+
+  it('停用用户确认在途时忽略重复点击，只停用一次', async () => {
+    vi.mocked(listUsers).mockReset().mockResolvedValue([
+      makeUser({ id: 'admin_self', username: 'haofan', role: 'admin' }),
+      makeUser({ id: 'user_02', username: 'zhangsan', role: 'viewer' })
+    ])
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(updateUser).mockReset().mockResolvedValue({ data: makeUser({ id: 'user_02', disabled: true }), requestId: 'req-toggle' })
+    const wrapper = await mountView()
+    await flushPromises()
+    const toggleButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '停用' && b.element.closest('tbody'))!
+    await toggleButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(toggleButton().attributes('disabled')).toBeDefined()
+    await toggleButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(updateUser).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(updateUser).toHaveBeenCalledTimes(1)
+    expect(updateUser).toHaveBeenCalledWith('user_02', { disabled: true })
+  })
+
+  it('重置密码确认在途时忽略重复点击，只重置一次', async () => {
+    vi.mocked(listUsers).mockReset().mockResolvedValue([
+      makeUser({ id: 'admin_self', username: 'haofan', role: 'admin' }),
+      makeUser({ id: 'user_02', username: 'zhangsan', role: 'viewer' })
+    ])
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    vi.mocked(ElMessageBox.confirm).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    vi.mocked(resetPassword).mockReset().mockResolvedValue({ data: { temporary_password: 'Temp-1234' }, requestId: 'req-reset' })
+    const wrapper = await mountView()
+    await flushPromises()
+    const resetButton = () => wrapper.findAll('button').find((b) => b.text().trim() === '重置密码' && b.element.closest('tbody'))!
+    await resetButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(resetButton().attributes('disabled')).toBeDefined()
+    await resetButton().trigger('click')
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(resetPassword).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await flushPromises()
+    expect(resetPassword).toHaveBeenCalledTimes(1)
+    expect(resetPassword).toHaveBeenCalledWith('user_02')
   })
 })

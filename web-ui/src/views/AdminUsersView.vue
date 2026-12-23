@@ -52,11 +52,13 @@
           <template v-if="row.id !== auth.user?.id">
             <el-button size="small" @click="openRoleDialog(row)">{{ t('adminUsers.changeRole') }}</el-button>
             <el-button size="small" @click="openJoinDialog(row)">{{ t('adminUsers.joinProject') }}</el-button>
-            <el-button size="small" @click="reset(row)">{{ t('adminUsers.resetPassword') }}</el-button>
+            <el-button size="small" :loading="resettingIds.includes(row.id)" :disabled="resettingIds.includes(row.id)" @click="reset(row)">{{ t('adminUsers.resetPassword') }}</el-button>
             <el-button
               size="small"
               :type="row.disabled ? 'success' : 'danger'"
               plain
+              :loading="togglingIds.includes(row.id)"
+              :disabled="togglingIds.includes(row.id)"
               @click="toggleDisabled(row)"
             >
               {{ row.disabled ? t('adminUsers.enable') : t('adminUsers.disable') }}
@@ -193,6 +195,8 @@ const keyword = ref('')
 const loading = ref(false)
 const loadError = ref('')
 const saving = ref(false)
+const resettingIds = ref<string[]>([])
+const togglingIds = ref<string[]>([])
 const roleFilter = ref('')
 const statusFilter = ref('')
 const joinDialog = ref(false)
@@ -337,7 +341,7 @@ function openJoinDialog(row: UserInfo) {
 }
 
 async function joinProject() {
-  if (!joinTarget.value || !joinDraft.project_id) return
+  if (!joinTarget.value || !joinDraft.project_id || saving.value) return
   saving.value = true
   try {
     const result = await addMember(joinDraft.project_id, { user_id: joinTarget.value.id, role: joinDraft.role })
@@ -348,7 +352,7 @@ async function joinProject() {
 }
 
 async function confirmRoleChange() {
-  if (!roleTarget.value) return
+  if (!roleTarget.value || saving.value) return
   saving.value = true
   try {
     const result = await updateUser(roleTarget.value.id, { role: roleDraft.value, display_name: editDisplayName.value, disabled: editDisabled.value })
@@ -363,14 +367,16 @@ async function confirmRoleChange() {
 }
 
 async function reset(row: UserInfo) {
+  if (resettingIds.value.includes(row.id)) return
+  resettingIds.value.push(row.id)
   try {
-    await ElMessageBox.confirm(t('adminUsers.confirmResetPwdMsg', { username: row.username }), t('adminUsers.confirmResetPwdTitle'), {
-      type: 'warning'
-    })
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(t('adminUsers.confirmResetPwdMsg', { username: row.username }), t('adminUsers.confirmResetPwdTitle'), {
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
     const data = await resetPassword(row.id)
     temporaryPassword.value = data.data.temporary_password
     ElMessage.success(t('adminUsers.resetPasswordSuccess', { requestId: data.requestId }))
@@ -378,31 +384,38 @@ async function reset(row: UserInfo) {
     await load()
   } catch (err) {
     showApiError(err, t('adminUsers.resetPwdFailed'))
+  } finally {
+    resettingIds.value = resettingIds.value.filter((id) => id !== row.id)
   }
 }
 
 async function toggleDisabled(row: UserInfo) {
+  if (togglingIds.value.includes(row.id)) return
+  togglingIds.value.push(row.id)
   const actionLabel = row.disabled ? t('adminUsers.enable') : t('adminUsers.disable')
   const warning = row.disabled ? '' : t('adminUsers.disableWarning')
   try {
-    await ElMessageBox.confirm(
-      t('adminUsers.confirmToggleMsg', { action: actionLabel, username: row.username, warning }),
-      t('adminUsers.confirmToggleTitle', { action: actionLabel }),
-      { type: 'warning' }
-    )
-  } catch {
-    return
-  }
-  try {
+    try {
+      await ElMessageBox.confirm(
+        t('adminUsers.confirmToggleMsg', { action: actionLabel, username: row.username, warning }),
+        t('adminUsers.confirmToggleTitle', { action: actionLabel }),
+        { type: 'warning' }
+      )
+    } catch {
+      return
+    }
     await updateUser(row.id, { disabled: !row.disabled })
     ElMessage.success(t('adminUsers.toggleSuccess', { action: actionLabel }))
     await load()
   } catch (err) {
     showApiError(err, t('adminUsers.toggleFailed', { action: actionLabel }))
+  } finally {
+    togglingIds.value = togglingIds.value.filter((id) => id !== row.id)
   }
 }
 
 async function create() {
+  if (saving.value) return
   saving.value = true
   try {
     const result = await createUser({
