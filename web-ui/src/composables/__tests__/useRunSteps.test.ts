@@ -160,6 +160,48 @@ describe('useRunSteps 步骤写操作', () => {
     expect(mocks.deleteRunStep).toHaveBeenCalledWith('a')
     expect(ElMessageBox.confirm).toHaveBeenCalled()
   })
+
+  it('onStepTransition：确认型流转挂起时忽略同步骤重复调用', async () => {
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    ;(ElMessageBox.confirm as ReturnType<typeof vi.fn>).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    mocks.updateRunStep.mockResolvedValue(step('a', 1))
+    mocks.listRunSteps.mockResolvedValue({ items: [] })
+    const { onStepTransition, stepTransitions } = useRunSteps('run_1')
+    const action = stepTransitions.value.planned[1]
+    const first = onStepTransition(step('a', 1), action)
+    const second = onStepTransition(step('a', 1), action)
+    await Promise.resolve()
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(mocks.updateRunStep).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await Promise.all([first, second])
+    expect(mocks.updateRunStep).toHaveBeenCalledTimes(1)
+    expect(mocks.updateRunStep).toHaveBeenCalledWith('a', { transition: 'cancel' })
+  })
+
+  it('removeStep：确认挂起时忽略同一步骤重复调用', async () => {
+    let resolveConfirm!: (value: string) => void
+    const pendingConfirm = new Promise<string>((resolve) => {
+      resolveConfirm = resolve
+    })
+    ;(ElMessageBox.confirm as ReturnType<typeof vi.fn>).mockReset().mockReturnValueOnce(pendingConfirm as never)
+    mocks.deleteRunStep.mockResolvedValue({ id: 'a' })
+    mocks.listRunSteps.mockResolvedValue({ items: [] })
+    const { removeStep } = useRunSteps('run_1')
+    const target = step('a', 1)
+    const first = removeStep(target)
+    const second = removeStep(target)
+    await Promise.resolve()
+    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteRunStep).not.toHaveBeenCalled()
+    resolveConfirm('confirm')
+    await Promise.all([first, second])
+    expect(mocks.deleteRunStep).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteRunStep).toHaveBeenCalledWith('a')
+  })
 })
 
 describe('useRunSteps AI 生成与模板导入', () => {

@@ -94,11 +94,13 @@
                     size="small"
                     :type="a.danger ? 'danger' : 'primary'"
                     plain
+                    :loading="transitioningStepIds.includes(row.id)"
+                    :disabled="transitioningStepIds.includes(row.id)"
                     @click="onStepTransition(row, a)"
                   >
                     {{ a.label }}
                   </el-button>
-                  <el-button size="small" type="danger" plain @click="removeStep(row)">{{ t('runDetail.delete') }}</el-button>
+                  <el-button size="small" type="danger" plain :loading="removingStepIds.includes(row.id)" :disabled="removingStepIds.includes(row.id)" @click="removeStep(row)">{{ t('runDetail.delete') }}</el-button>
                 </template>
               </el-table-column>
               <template #empty>
@@ -118,11 +120,13 @@
                       size="small"
                       :type="a.danger ? 'danger' : 'primary'"
                       plain
+                      :loading="transitioningStepIds.includes(row.id)"
+                      :disabled="transitioningStepIds.includes(row.id)"
                       @click="onStepTransition(row, a)"
                     >
                       {{ a.label }}
                     </el-button>
-                    <el-button size="small" type="danger" plain @click="removeStep(row)">{{ t('runDetail.delete') }}</el-button>
+                    <el-button size="small" type="danger" plain :loading="removingStepIds.includes(row.id)" :disabled="removingStepIds.includes(row.id)" @click="removeStep(row)">{{ t('runDetail.delete') }}</el-button>
                   </div>
                 </div>
               </template>
@@ -306,6 +310,8 @@ const {
   stepDraft,
   createStepDialog,
   stepSaving,
+  transitioningStepIds,
+  removingStepIds,
   aiDialog,
   aiStage,
   aiPrompt,

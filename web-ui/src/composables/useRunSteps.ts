@@ -28,6 +28,8 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   const stepsLoading = ref(false)
   const createStepDialog = ref(false)
   const stepSaving = ref(false)
+  const transitioningStepIds = ref<string[]>([])
+  const removingStepIds = ref<string[]>([])
   const stepDraft = reactive({ name: '', description: '', depends_on: '' })
   // AI 生成步骤对话框状态：input（输入自然语言）→ result（编辑候选）
   const aiDialog = ref(false)
@@ -100,19 +102,23 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function onStepTransition(step: RunStep, action: StepAction) {
-    if (action.confirm) {
-      try {
-        await ElMessageBox.confirm(t('runDetail.confirmStepTransition', { action: action.label, name: step.name }), t('runDetail.stepTransitionTitle'), { type: 'warning' })
-      } catch {
-        return
-      }
-    }
+    if (transitioningStepIds.value.includes(step.id)) return
+    transitioningStepIds.value.push(step.id)
     try {
+      if (action.confirm) {
+        try {
+          await ElMessageBox.confirm(t('runDetail.confirmStepTransition', { action: action.label, name: step.name }), t('runDetail.stepTransitionTitle'), { type: 'warning' })
+        } catch {
+          return
+        }
+      }
       await updateRunStep(step.id, { transition: action.value })
       ElMessage.success(t('runDetail.statusUpdated'))
       await loadSteps()
     } catch (err) {
       showApiError(err, t('runDetail.stepTransitionFailed'))
+    } finally {
+      transitioningStepIds.value = transitioningStepIds.value.filter((id) => id !== step.id)
     }
   }
 
@@ -124,6 +130,7 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function createStep() {
+    if (stepSaving.value) return
     if (!stepDraft.name.trim()) {
       ElMessage.warning(t('runDetail.stepNameRequired'))
       return
@@ -147,17 +154,21 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function removeStep(step: RunStep) {
+    if (removingStepIds.value.includes(step.id)) return
+    removingStepIds.value.push(step.id)
     try {
-      await ElMessageBox.confirm(t('runDetail.confirmDeleteStep', { name: step.name }), t('runDetail.deleteStepTitle'), { type: 'warning' })
-    } catch {
-      return
-    }
-    try {
+      try {
+        await ElMessageBox.confirm(t('runDetail.confirmDeleteStep', { name: step.name }), t('runDetail.deleteStepTitle'), { type: 'warning' })
+      } catch {
+        return
+      }
       await deleteRunStep(step.id)
       ElMessage.success(t('runDetail.stepDeleted'))
       await loadSteps()
     } catch (err) {
       showApiError(err, t('runDetail.stepDeleteFailed'))
+    } finally {
+      removingStepIds.value = removingStepIds.value.filter((id) => id !== step.id)
     }
   }
 
@@ -170,6 +181,7 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function generateAiSteps() {
+    if (aiGenerating.value) return
     aiGenerating.value = true
     aiNotice.value = ''
     try {
@@ -208,6 +220,7 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function applyInline() {
+    if (aiSubmitting.value) return
     if (!validAiItems()) return
     aiSubmitting.value = true
     try {
@@ -238,6 +251,7 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function saveTemplateOnly() {
+    if (aiSubmitting.value) return
     aiSubmitting.value = true
     try {
       const tpl = await createTemplateFromAi()
@@ -253,6 +267,7 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function saveAndApplyTemplate() {
+    if (aiSubmitting.value) return
     aiSubmitting.value = true
     try {
       const tpl = await createTemplateFromAi()
@@ -284,7 +299,7 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
   }
 
   async function confirmImport() {
-    if (!importTemplateId.value) return
+    if (!importTemplateId.value || importing.value) return
     importing.value = true
     try {
       await applyRunTemplate(runId, { template_id: importTemplateId.value })
@@ -305,6 +320,8 @@ export function useRunSteps(runId: string, getAiContext?: () => AiContext | unde
     stepDraft,
     createStepDialog,
     stepSaving,
+    transitioningStepIds,
+    removingStepIds,
     aiDialog,
     aiStage,
     aiPrompt,
