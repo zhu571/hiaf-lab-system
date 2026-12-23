@@ -1853,6 +1853,19 @@
      （113 文件），生产部署 `7c2cf2bd` 后首页 index-BzBbbd8m.js + no-cache、上一版 index-VUWQaRJE.js
      与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 +
      no-store；`/health` 200、两容器 healthy。
+233. **装配步骤流转/删除/新建与 AI 应用防重复提交（#772，生产 `95115267`）**：
+     `AssemblyView.vue` 新增 `transitioningIds`：`onTransition` 依赖弹窗路径不占用，确认型流转
+     进入确认前占用、取消/finally 释放，`submitOverride` 同 id 占用，桌面流转按钮
+     loading/disabled；新增 `removingIds` 删除按钮占用；新增 `creating` 新建 FormDialog loading
+     与入口守卫；`generate` 增加 `aiGenerating` 守卫，`applyInline`/`saveTemplateOnly`/
+     `saveAndApply` 增加 `aiSubmitting` 守卫。`assemblyView.test.ts` 新增 2 用例（共 4）：
+     deferred confirm「取消」确认型流转连点只弹一次且按钮 disabled、resolve 后
+     `transitionAssemblyStep('step_01','cancel','')` 仅 1 次；删除 deferred confirm 连点只弹一次、
+     resolve 后 `deleteAssemblyStep('step_01')` 仅 1 次并刷新移除。全量 `npx vitest run` **94 文件 /
+     679 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-DubXshvR.js（113 文件），生产部署 `95115267` 后首页 index-DubXshvR.js + no-cache、上一版
+     index-BzBbbd8m.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
