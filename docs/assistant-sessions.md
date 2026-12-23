@@ -1834,6 +1834,15 @@
      index-CZHvLwut.js（113 文件），生产部署 `616a3efb` 后首页 index-CZHvLwut.js + no-cache、上一版
      index-BldiBpjO.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+231. **测试数据标记无效防重复提交（#768，生产 `7b69a52e`）**：`TestDataView.vue` 新增
+     `invalidatingIds` ref，桌面/移动两处「标记无效」按钮绑定 loading/disabled；`invalidate`
+     同 id 占用即返回，确认/删除/刷新全程占用、取消与 finally 均释放。`testDataView.test.ts` 新增
+     第 7 用例（deferred confirm 连点按钮 disabled、confirm 仍 1 次且 deleteTestData 未调用；
+     resolve 后 `deleteTestData('td_1')` 仅 1 次并刷新）；全量 `npx vitest run` **94 文件 / 676
+     用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-VUWQaRJE.js（113 文件），生产部署 `7b69a52e` 后首页 index-VUWQaRJE.js + no-cache、上一版
+     index-CZHvLwut.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
