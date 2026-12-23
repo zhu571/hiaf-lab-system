@@ -1893,6 +1893,17 @@
      `9542e9be` 后首页 index-DkBFtvAR.js + no-cache、上一版 index-DvJW8e3r.js 与更早
      `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、未知 asset 404 + no-store；
      `/health` 200、两容器 healthy。
+236. **批次日报关联/解绑防并发提交与 report_ids 相互覆盖（#778，生产 `7cebaa03`）**：
+     `useRunReports.ts` `link` 入口增加 `linking`/`unlinkingIds` 检查；`unlink(reportId)` 入口对所有
+     关联/解绑操作串行化，新增并返回 `unlinkingIds` per-report 占用并 finally 释放；
+     `RunDetailView.vue` 关联按钮 disabled（若解绑中）、解绑按钮绑定
+     `:loading="unlinkingIds.includes(id)"` 与 disabled，避免并发响应以旧顺序覆盖全量
+     `report_ids`。`useRunReports.test.ts` 新增 2 用例（共 7）：deferred link 连调两次仅 1 次请求；
+     deferred unlink 连调两次仅 1 次 `removeReportLink('run_1','r2')` 并正确更新。全量
+     `npx vitest run` **94 文件 / 685 用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码
+     0；静态产物重建 index-C1lsBvjV.js（113 文件），生产部署 `7cebaa03` 后首页 index-C1lsBvjV.js +
+     no-cache、上一版 index-DkBFtvAR.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
+     asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
