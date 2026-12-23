@@ -141,13 +141,13 @@
               <el-select v-model="selectedReportId" class="report-select" filterable :placeholder="t('runDetail.selectReport')" :loading="reportsLoading">
                 <el-option v-for="r in reportOptions" :key="r.id" :label="reportLabel(r)" :value="r.id" />
               </el-select>
-              <el-button type="primary" :disabled="!selectedReportId" :loading="linking" @click="link">{{ t('runDetail.link') }}</el-button>
+              <el-button type="primary" :disabled="!selectedReportId || unlinkingIds.length > 0" :loading="linking" @click="link">{{ t('runDetail.link') }}</el-button>
             </div>
             <el-empty v-if="!linkedReportIds.length" :description="t('runDetail.noLinkedReports')" :image-size="60" />
             <ul v-else class="link-list">
               <li v-for="id in linkedReportIds" :key="id">
                 <span class="report-id">{{ id }}</span>
-                <el-button v-if="canEdit" size="small" type="danger" plain @click="unlink(id)">{{ t('runDetail.unlink') }}</el-button>
+                <el-button v-if="canEdit" size="small" type="danger" plain :loading="unlinkingIds.includes(id)" :disabled="linking || unlinkingIds.length > 0" @click="unlink(id)">{{ t('runDetail.unlink') }}</el-button>
               </li>
             </ul>
           </section>
@@ -349,6 +349,7 @@ const {
   selectedReportId,
   linkedReportIds,
   linking,
+  unlinkingIds,
   loadReports,
   link,
   unlink,

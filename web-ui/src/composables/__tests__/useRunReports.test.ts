@@ -80,4 +80,43 @@ describe('useRunReports 关联/解绑', () => {
     expect(mocks.removeReportLink).toHaveBeenCalledWith('run_1', 'r2')
     expect(linkedReportIds.value).toEqual(['r1'])
   })
+
+  it('link：请求在途时忽略重复调用', async () => {
+    let resolveLink!: (value: { run_id: string; report_ids: string[] }) => void
+    const pendingLink = new Promise<{ run_id: string; report_ids: string[] }>((resolve) => {
+      resolveLink = resolve
+    })
+    mocks.addReportLink.mockReset().mockReturnValueOnce(pendingLink)
+    const { linkedReportIds, selectedReportId, linking, link } = useRunReports('run_1')
+    selectedReportId.value = 'r2'
+    const first = link()
+    const second = link()
+    expect(mocks.addReportLink).toHaveBeenCalledTimes(1)
+    expect(linking.value).toBe(true)
+    resolveLink({ run_id: 'run_1', report_ids: ['r2'] })
+    await Promise.all([first, second])
+    expect(mocks.addReportLink).toHaveBeenCalledTimes(1)
+    expect(linkedReportIds.value).toEqual(['r2'])
+    expect(linking.value).toBe(false)
+  })
+
+  it('unlink：请求在途时忽略重复调用，只解绑一次', async () => {
+    let resolveUnlink!: (value: { run_id: string; report_ids: string[] }) => void
+    const pendingUnlink = new Promise<{ run_id: string; report_ids: string[] }>((resolve) => {
+      resolveUnlink = resolve
+    })
+    mocks.removeReportLink.mockReset().mockReturnValueOnce(pendingUnlink)
+    const { linkedReportIds, unlinkingIds, unlink } = useRunReports('run_1')
+    linkedReportIds.value = ['r1', 'r2']
+    const first = unlink('r2')
+    const second = unlink('r2')
+    expect(mocks.removeReportLink).toHaveBeenCalledTimes(1)
+    expect(unlinkingIds.value).toEqual(['r2'])
+    resolveUnlink({ run_id: 'run_1', report_ids: ['r1'] })
+    await Promise.all([first, second])
+    expect(mocks.removeReportLink).toHaveBeenCalledTimes(1)
+    expect(mocks.removeReportLink).toHaveBeenCalledWith('run_1', 'r2')
+    expect(linkedReportIds.value).toEqual(['r1'])
+    expect(unlinkingIds.value).toEqual([])
+  })
 })
