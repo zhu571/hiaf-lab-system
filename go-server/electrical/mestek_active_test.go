@@ -380,8 +380,8 @@ func TestElectricalDefaultIntervals(t *testing.T) {
 	if cfg.MESTEKReadInterval != 30*time.Second {
 		t.Fatalf("MESTEK default interval = %v, want 30s", cfg.MESTEKReadInterval)
 	}
-	if cfg.KeithleyReadInterval != 500*time.Millisecond {
-		t.Fatalf("6485 default interval = %v, want 500ms", cfg.KeithleyReadInterval)
+	if cfg.KeithleyReadInterval != 100*time.Millisecond {
+		t.Fatalf("6485 default interval = %v, want 100ms", cfg.KeithleyReadInterval)
 	}
 	if !cfg.MESTEKEnabled {
 		t.Fatal("MESTEK should be enabled by default")
