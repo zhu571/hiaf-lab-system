@@ -3,6 +3,7 @@ import type { ChartPoint } from '@/utils/chartTheme'
 
 export const MESTEK_ARC_THRESHOLD_A = 0.1
 export const ELECTRICAL_TREND_POINT_LIMIT = 900
+export const ELECTRICAL_MOVING_AVERAGE_WINDOW = 10
 
 export type MestekArcState = 'unknown' | 'safe' | 'danger'
 
@@ -37,6 +38,27 @@ export function mergeElectricalTrend(
     next[key] = Array.from(byTime.values()).sort((a, b) => a.time - b.time).slice(-limit)
   }
   return next
+}
+
+/** Simple moving average over the last N valid numeric points (output starts once N samples exist). */
+export function movingAveragePoints(
+  points: readonly ChartPoint[],
+  window = ELECTRICAL_MOVING_AVERAGE_WINDOW
+): ChartPoint[] {
+  const size = Math.floor(window)
+  if (!Number.isFinite(size) || size < 1) return []
+  const valid = points.filter((point) => Number.isFinite(point.time) && Number.isFinite(point.value))
+  if (valid.length < size) return []
+  const result: ChartPoint[] = []
+  let sum = 0
+  for (let index = 0; index < valid.length; index++) {
+    sum += valid[index].value
+    if (index >= size) sum -= valid[index - size].value
+    if (index >= size - 1) {
+      result.push({ time: valid[index].time, value: sum / size })
+    }
+  }
+  return result
 }
 
 export type SparklinePaths = {

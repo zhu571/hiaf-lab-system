@@ -281,6 +281,32 @@
           />
           <p class="trend-footnote">{{ t('electrical.trendHint') }}</p>
         </section>
+        <section class="source-card keithley6485-ma-card" data-source="keithley6485-ma">
+          <header class="source-header">
+            <div class="source-heading">
+              <div class="source-title">
+                <h2>{{ t('electrical.movingAverageTitle') }}</h2>
+                <el-tag size="small" effect="plain">{{ t('electrical.movingAverageWindow', { count: MOVING_AVERAGE_WINDOW }) }}</el-tag>
+              </div>
+              <div class="source-meta">
+                <span>{{ t('electrical.movingAverageSource') }}</span>
+              </div>
+            </div>
+          </header>
+          <ElectricalMetricPanel
+            class="pico-current ma-current"
+            data-channel="CH1"
+            data-metric="current_A_ma"
+            :label="t('electrical.movingAverageLabel', { channel: 'CH1', count: MOVING_AVERAGE_WINDOW })"
+            :value="movingAverageCurrent"
+            :unit="sampleFor('keithley6485', 'CH1', 'current_A')?.unit"
+            :points="movingAveragePoints"
+            :color="picoColor"
+            :empty-text="t('electrical.movingAverageEmpty', { count: MOVING_AVERAGE_WINDOW })"
+            :trend-label="t('electrical.movingAverageTrendLabel', { channel: 'CH1', count: MOVING_AVERAGE_WINDOW })"
+          />
+          <p class="trend-footnote">{{ t('electrical.movingAverageHint', { count: MOVING_AVERAGE_WINDOW }) }}</p>
+        </section>
       </div>
     </StateBlock>
   </div>
@@ -311,8 +337,10 @@ import { formatDateTime } from '@/utils/datetime'
 import {
   electricalSampleKey,
   electricalSeriesKey,
+  movingAveragePoints as buildMovingAveragePoints,
   mergeElectricalTrend,
   mestekArcState,
+  ELECTRICAL_MOVING_AVERAGE_WINDOW,
   type MestekArcState
 } from '@/utils/electricalTrend'
 
@@ -384,6 +412,12 @@ const generatorReadCount = computed(() => GENERATOR_ROWS.filter((row) => numeric
 const scopeReadCount = computed(() => SCOPE_ROWS.filter((row) => numericValue(row.source, row.channel, row.metric) !== undefined).length)
 const unmappedCount = computed(() => allSamples.value.filter((sample) => sample.source === 'mestek' && sample.channel === 'UNMAPPED').length)
 const trendPoints = computed(() => trendHistory.value[electricalSeriesKey('keithley6485', 'CH1', 'current_A')] ?? [])
+const MOVING_AVERAGE_WINDOW = ELECTRICAL_MOVING_AVERAGE_WINDOW
+const movingAveragePoints = computed(() => buildMovingAveragePoints(trendPoints.value, MOVING_AVERAGE_WINDOW))
+const movingAverageCurrent = computed(() => {
+  const points = movingAveragePoints.value
+  return points.length ? points[points.length - 1].value : undefined
+})
 
 const { state: themeState } = useTheme()
 const picoColor = computed(() => {
@@ -504,7 +538,7 @@ function arcLabel(channel: string) {
   return numericValue('mestek', channel, 'I_A') === 0 ? t('electrical.arcZero') : t('electrical.arcSafe')
 }
 
-const polling = usePolling(refreshLatest, 100)
+const polling = usePolling(refreshLatest, 50)
 const historyPolling = usePolling(loadHistory, 60000)
 onMounted(() => {
   void refreshLatest()

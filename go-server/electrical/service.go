@@ -103,7 +103,7 @@ func NewService(cfg Config, influx *InfluxClient) *Service {
 		cfg.MESTEKReadInterval = 30 * time.Second
 	}
 	if cfg.KeithleyReadInterval <= 0 {
-		cfg.KeithleyReadInterval = 100 * time.Millisecond
+		cfg.KeithleyReadInterval = time.Millisecond
 	}
 	if cfg.SingleShotTimeout <= 0 {
 		cfg.SingleShotTimeout = 30 * time.Second
@@ -407,8 +407,8 @@ const (
 	// are intentionally short: one drains stale backlog before a new request, the
 	// other collects the remaining readings of a burst once the first valid line
 	// arrives, so the newest reading wins without always waiting the full window.
-	keithleyDrainWindow  = 20 * time.Millisecond
-	keithleySettleWindow = 20 * time.Millisecond
+	keithleyDrainWindow  = 10 * time.Millisecond
+	keithleySettleWindow = 10 * time.Millisecond
 	keithleyArmCommand   = ":ARM:COUNT 1"
 	keithleyReadCommand  = ":READ?"
 )
