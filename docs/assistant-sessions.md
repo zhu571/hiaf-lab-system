@@ -1927,6 +1927,20 @@
      旧 index-24ne0gBP.js 与 `InstrumentMeasureView-pg26FwUD.js` 200、未知 asset 404+no-store；
      生产 25 秒写 30 条（约 0.81s/条），`/health` 200、`lab-server`/`lab-py-agent-interpret` healthy，
      无采集错误日志。PR #781（管理员用户操作验证记录）已同时合并 `63c9462a`。
+239. **6485 轮询与前端实时轮询改为 100ms，裁剪读取固定开销（#784，生产 `8851e8e5`）**：
+     用户要求前后端轮询均 100ms。现场原始 TCP 探测 10 次首个合法响应 151–159ms（中位 158ms），
+     单读无法达到真实 10Hz；将 `ELECTRICAL_6485_READ_INTERVAL` 默认 500ms→100ms，
+     `keithleyDrainWindow` 50ms→20ms、`keithleySettleWindow` 100ms→20ms（仍只读两命令、
+     保留清积压/短暂 settle），前端 `usePolling(refreshLatest)` 500ms→100ms，历史仍 60s，趋势窗口
+     360→900 点同步 zh/en 文案；compose/.env.example/config/service/默认断言与 api-contract 同步。
+     全量 `npx vitest run` **94 文件 / 687 用例**、`npm run test:coverage` 退出码 0、
+     `npx vue-tsc --noEmit` 与 CI go-test/frontend-test/python-check/migrations/windows 全通过；
+     部署后静态 index-DFCD8dva.js（113 文件），首页 no-cache、当前 asset immutable、旧
+     index-ddsD6ByK.js 与 `InstrumentMeasureView-pg26FwUD.js` 200、未知 asset404+no-store；
+     生产 `ELECTRICAL_6485_READ_INTERVAL=100ms`、DB 开关 true，实测样本间隔约 **0.299s**
+     （20 秒 64 条，约 3.2Hz，较此前 0.81s 再快约 2.7 倍；已接近网关单读 158ms + 窗口/间隔下限），
+     无采集错误日志、`/health` 200、`lab-server`/`lab-py-agent-interpret` healthy。用户已打开的旧
+     标签页需强制刷新才会加载 100ms 前端包。
 
 ## 5. 回复链路
 
