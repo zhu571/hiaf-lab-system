@@ -39,7 +39,7 @@ export default {
     outputOn: '开启',
     outputOff: '关闭',
     trendTitle: '实时趋势',
-    trendHint: '皮安计趋势合并 InfluxDB 历史与实时样本，保留最近 120 个点。',
+    trendHint: '皮安计趋势合并 InfluxDB 历史与实时样本，保留最近 360 个点。',
     trendSource: '趋势来源',
     trendMetric: '趋势指标',
     noTrend: '暂无可绘制的数值样本',

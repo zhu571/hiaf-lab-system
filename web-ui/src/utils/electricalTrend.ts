@@ -2,7 +2,7 @@ import type { ElectricalSample } from '@/api/electrical'
 import type { ChartPoint } from '@/utils/chartTheme'
 
 export const MESTEK_ARC_THRESHOLD_A = 0.1
-export const ELECTRICAL_TREND_POINT_LIMIT = 120
+export const ELECTRICAL_TREND_POINT_LIMIT = 360
 
 export type MestekArcState = 'unknown' | 'safe' | 'danger'
 

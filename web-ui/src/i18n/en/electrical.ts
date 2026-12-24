@@ -39,7 +39,7 @@ export default {
     outputOn: 'On',
     outputOff: 'Off',
     trendTitle: 'Live trend',
-    trendHint: 'The picoammeter trend merges InfluxDB history with live samples, retaining the latest 120 points.',
+    trendHint: 'The picoammeter trend merges InfluxDB history with live samples, retaining the latest 360 points.',
     trendSource: 'Trend source',
     trendMetric: 'Trend metric',
     noTrend: 'No numeric samples available for plotting',

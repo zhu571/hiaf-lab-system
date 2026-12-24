@@ -504,7 +504,7 @@ function arcLabel(channel: string) {
   return numericValue('mestek', channel, 'I_A') === 0 ? t('electrical.arcZero') : t('electrical.arcSafe')
 }
 
-const polling = usePolling(refreshLatest, 2000)
+const polling = usePolling(refreshLatest, 500)
 const historyPolling = usePolling(loadHistory, 60000)
 onMounted(() => {
   void refreshLatest()

@@ -103,7 +103,7 @@ func NewService(cfg Config, influx *InfluxClient) *Service {
 		cfg.MESTEKReadInterval = 30 * time.Second
 	}
 	if cfg.KeithleyReadInterval <= 0 {
-		cfg.KeithleyReadInterval = 3 * time.Second
+		cfg.KeithleyReadInterval = 500 * time.Millisecond
 	}
 	if cfg.SingleShotTimeout <= 0 {
 		cfg.SingleShotTimeout = 30 * time.Second
