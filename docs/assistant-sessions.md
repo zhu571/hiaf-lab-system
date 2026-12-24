@@ -1941,6 +1941,24 @@
      （20 秒 64 条，约 3.2Hz，较此前 0.81s 再快约 2.7 倍；已接近网关单读 158ms + 窗口/间隔下限），
      无采集错误日志、`/health` 200、`lab-server`/`lab-py-agent-interpret` healthy。用户已打开的旧
      标签页需强制刷新才会加载 100ms 前端包。
+240. **6485 达到当前只读网关协议极限，并新增 10 点滑动平均图（#786，生产 `2c27534c`）**：
+     6485 官方标称最高 1000 readings/s（取决于量程/位数/NPLC/滤波；当前只读集成不改这些设置）；
+     当前 `:ARM:COUNT 1`+`:READ?` 新 TCP 网关往返实测151–159ms。将 `ELECTRICAL_6485_READ_INTERVAL`
+     默认100ms→**1ms**、`keithleyDrainWindow`/`keithleySettleWindow` 20ms→**10ms**（仍保留清积压与
+     收尾、只发两白名单只读命令），前端 `/latest` 轮询100ms→**50ms**，历史仍60s；`continuousHint`
+     zh/en 同步。前端新增 `movingAveragePoints(points, window=10)` 滚动和简单滑动平均，样本不足
+     10 点不绘制；在 6485 原卡片下方新增独立 `6485 滑动平均（Moving Average）` 卡片（复用
+     `ElectricalMetricPanel`，显示10点窗口当前均值与大图，窗口常量
+     `ELECTRICAL_MOVING_AVERAGE_WINDOW=10`），新增 zh/en 全部 MA 文案，趋势上限仍900点。
+     `electricalTrend.test.ts` 增2用例（6 total，1..12均值5.5/6.5/7.5、不足10/NaN/非法窗口），
+     `electricalMonitorView.test.ts` 更新为5张卡片并新增12点历史断言MA SVG+当前均值7.5（6 total）；
+     定向17 passed、全量 `npx vitest run` **94 文件 / 690 用例**、`npm run test:coverage` 退出码0、
+     `npx vue-tsc --noEmit` 与 CI go-test/frontend-test/python-check/migrations/windows 全通过。
+     生产 `.env` `READ_INTERVAL=1ms`、DB开关true；部署 `2c27534c` 后静态 index-SKNg4eN5.js（113
+     文件），首页 no-cache、当前asset immutable、旧 index-DFCD8dva.js 与更早
+     `InstrumentMeasureView-pg26FwUD.js` 均200、未知asset404+no-store；实测样本间隔约**0.18s**
+     （12秒63条，约5.5Hz；此前100ms间隔约0.30s），无采集错误日志、`/health`200、`lab-server`/
+     `lab-py-agent-interpret`/`lab-influxdb` healthy。用户旧标签页仍需刷新加载50ms前端包。
 
 ## 5. 回复链路
 
