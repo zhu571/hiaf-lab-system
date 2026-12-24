@@ -1971,6 +1971,20 @@
      旧 index-SKNg4eN5.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 200、未知 asset404+no-store，
      `/health`200、`lab-server`/`lab-py-agent-interpret`/`lab-influxdb` healthy、生产
      `ELECTRICAL_6485_READ_INTERVAL=1ms`/DB开关 true 保持。
+242. **电器历史趋势 warning 根因：Flux pivot 缺可选 `signature` 标签（#790，生产 `941aec7b`）**：
+     用户 15:41 CST 看到「皮安计历史趋势暂时不可用，当前已保留实时样本」。排查：生产
+     `/api/v1/electrical/history` 自06:55Z持续503（4–8ms），但 InfluxDB健康、6485持续写入
+     （1m 330条）。直接复现 Flux 返回400 `pivot: specified row key column does not exist in
+     table: signature`：lineProtocol 对空tag省略（6485直接查询只有source/channel/metric/unit/
+     mapping），pivot rowKey却包含signature。修复 `influx.go` 在filter后/pivot前
+     `map`补齐缺失的unit/mapping/signature为空串；`influx_test.go` 断言map在pivot前及三个
+     exists；docs/api-contract补充原因。生产直查原 Flux rc=1、修正后30m limit1000与全源1m均rc=0；
+     CI go-test/frontend-test/python-check/migrations/windows全success，合并部署941aec7b。首次
+     Docker构建因根分区100%（/tmp旧webui-build*约5.8G、Docker builder缓存6.9G可回收）失败；清理
+     `/tmp/webui-build*` + `docker builder prune -f`（不触碰数据库/备份/上传卷）后磁盘余6.7G，重试
+     构建成功；lab-server healthy `/health`200，前端60s历史轮询恢复
+     `/api/v1/electrical/history` **200**（236KB/235KB bytes，89/116ms；此前503），页面warning
+     在下次历史轮询/刷新后消失，实时采样保持。无静态产物变化（仍 index-DcTuJNhU.js）。
 
 ## 5. 回复链路
 
