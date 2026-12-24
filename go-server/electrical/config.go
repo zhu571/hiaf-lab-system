@@ -55,7 +55,7 @@ func DefaultConfig() Config {
 		MESTEKEnabled:         true,
 		MESTEKReadInterval:    30 * time.Second,
 		KeithleyEnabled:       true,
-		KeithleyReadInterval:  500 * time.Millisecond,
+		KeithleyReadInterval:  100 * time.Millisecond,
 		QueryInterval:         2 * time.Second,
 		ReconnectDelay:        2 * time.Second,
 		SingleShotTimeout:     30 * time.Second,
