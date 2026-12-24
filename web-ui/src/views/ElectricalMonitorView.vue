@@ -278,6 +278,7 @@
             :color="picoColor"
             :empty-text="t('electrical.noTrendPoints')"
             :trend-label="t('electrical.trendLabel', { channel: 'CH1', metric: metricLabel('current_A') })"
+            show-axes
           />
           <p class="trend-footnote">{{ t('electrical.trendHint') }}</p>
         </section>
@@ -304,6 +305,7 @@
             :color="picoColor"
             :empty-text="t('electrical.movingAverageEmpty', { count: MOVING_AVERAGE_WINDOW })"
             :trend-label="t('electrical.movingAverageTrendLabel', { channel: 'CH1', count: MOVING_AVERAGE_WINDOW })"
+            show-axes
           />
           <p class="trend-footnote">{{ t('electrical.movingAverageHint', { count: MOVING_AVERAGE_WINDOW }) }}</p>
         </section>
