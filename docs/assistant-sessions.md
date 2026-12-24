@@ -1914,6 +1914,19 @@
      index-24ne0gBP.js（113 文件），生产部署 `d3b45378` 后首页 index-24ne0gBP.js + no-cache、上一版
      index-C1lsBvjV.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
      未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+238. **6485 皮安计生产接入并提速至约 0.8s/条（#782，生产 `1c136c45`）**：按用户要求将生产
+     `ELECTRICAL_6485_ENABLED` 与数据库 `electrical_source_states.keithley6485`（原均为 false）
+     启用，重启 `lab-server` 后确认网关 `10.51.12.221:4001` 可连并持续写 InfluxDB（`CH1/current_A`，
+     单位 nA）。初版 `READ_INTERVAL=3s` 实测约 3.3s/条；试运行生产 `.env`
+     `ELECTRICAL_6485_READ_INTERVAL=500ms`，35 秒写 35 条（约 0.809s/条）。PR #782 将采集/服务默认
+     间隔改 500ms、`.env.example`/compose/文档同步；前端 `ElectricalMonitorView` 实时
+     `/latest` 轮询 2s→500ms（InfluxDB 历史仍 60s），趋势窗口 120→360 点并更新 zh/en 提示；全量
+     `npx vitest run` **94 文件 / 687 用例**、`npm run test:coverage` 退出码 0、
+     `npx vue-tsc --noEmit` 通过，CI 全绿（go-test/frontend-test/python-check/migrations/windows）。
+     部署 `1c136c45` 后静态 index-ddsD6ByK.js（113 文件），首页 no-cache、当前 asset immutable、
+     旧 index-24ne0gBP.js 与 `InstrumentMeasureView-pg26FwUD.js` 200、未知 asset 404+no-store；
+     生产 25 秒写 30 条（约 0.81s/条），`/health` 200、`lab-server`/`lab-py-agent-interpret` healthy，
+     无采集错误日志。PR #781（管理员用户操作验证记录）已同时合并 `63c9462a`。
 
 ## 5. 回复链路
 
