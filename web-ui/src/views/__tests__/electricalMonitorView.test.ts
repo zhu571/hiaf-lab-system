@@ -123,9 +123,9 @@ beforeEach(() => {
 })
 
 describe('ElectricalMonitorView 四卡片与重点读数', () => {
-  it('显示 MESTEK 13×5、三路信号源、六个示波器读数，且只有皮安计有趋势', async () => {
+  it('显示 MESTEK 13×5、三路信号源、六个示波器读数，皮安计及其滑动平均有独立卡片', async () => {
     const wrapper = await mountView()
-    expect(wrapper.findAll('.source-card')).toHaveLength(4)
+    expect(wrapper.findAll('.source-card')).toHaveLength(5)
     expect(wrapper.findAll('.connection-dot')).toHaveLength(7)
     for (const source of ['keithley6485', 'rigol_dho814', 'tek_mdo3034', 'agilent_33512b', 'agilent_33210a']) {
       const dot = wrapper.find(`.connection-dot[data-connection-source="${source}"]`)
@@ -150,6 +150,11 @@ describe('ElectricalMonitorView 四卡片与重点读数', () => {
     expect(wrapper.findAll('.scopes-card [data-source="tek_mdo3034"]')).toHaveLength(2)
     expect(wrapper.find('.primary-grid svg').exists()).toBe(false)
     expect(wrapper.find('.keithley6485-card .metric-panel').exists()).toBe(true)
+    expect(wrapper.find('.keithley6485-ma-card .metric-panel').exists()).toBe(true)
+    const cards = wrapper.findAll('.source-card')
+    const picoIndex = cards.findIndex((card) => card.classes().includes('keithley6485-card'))
+    const maIndex = cards.findIndex((card) => card.classes().includes('keithley6485-ma-card'))
+    expect(maIndex).toBe(picoIndex + 1)
     expect(wrapper.find('.mestek-card').text()).toContain('13/13 通道有读数')
     expect(wrapper.find('.mestek-card .source-title').text()).toContain('主动 FC03 只读')
     expect(wrapper.find('.mestek-card').text()).toContain('待现场标定')
@@ -222,6 +227,27 @@ describe('ElectricalMonitorView 四卡片与重点读数', () => {
     expect(wrapper.find('.keithley6485-card svg').exists()).toBe(true)
     expect(wrapper.find('.primary-grid svg').exists()).toBe(false)
     expect(wrapper.find('.mestek-card').text()).not.toContain('01 02 03')
+    wrapper.unmount()
+  })
+
+  it('6485 原始卡片下方绘制 10 点滑动平均图及当前均值', async () => {
+    const latest = makeLatest()
+    latest.samples = []
+    vi.mocked(getElectricalLatest).mockResolvedValue(latest)
+    vi.mocked(getElectricalHistory).mockResolvedValue({
+      points: Array.from({ length: 12 }, (_, index) => ({
+        ...sample('keithley6485', 'CH1', 'current_A', index + 1, 'nA'),
+        time: `2026-11-17T07:59:${String(index).padStart(2, '0')}Z`
+      }))
+    })
+    const wrapper = await mountView()
+    expect(wrapper.find('.keithley6485-card svg').exists()).toBe(true)
+    const movingCard = wrapper.find('.keithley6485-ma-card')
+    expect(movingCard.exists()).toBe(true)
+    expect(movingCard.text()).toContain('6485 滑动平均')
+    expect(movingCard.text()).toContain('窗口 10 点')
+    expect(movingCard.find('svg').exists()).toBe(true)
+    expect(movingCard.find('.metric-reading strong').text()).toBe('7.5')
     wrapper.unmount()
   })
 })

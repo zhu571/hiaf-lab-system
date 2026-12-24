@@ -781,9 +781,9 @@ RequireIdempotencyKey（GET 自动豁免）。复用现有 InfluxDB，measuremen
 `value`、文本字段 `text_value`，另存 `quality/seq/raw`；`seq` 是字段而非标签。
 
 常驻采集由 `ELECTRICAL_MONITOR_ENABLED` 控制：Go 代码默认 `false`，Compose 默认
-`true`。6485 改为主动轮询：按 `ELECTRICAL_6485_READ_INTERVAL`（默认 `100ms`；每次新 TCP
-读含网关往返约 `0.16s` 与清积压/收尾窗口各 `20ms`，现场实测约 `0.30s` 一条；历史默认
-`3s` 约 `3.3s` 一条）连接
+`true`。6485 改为主动轮询：按 `ELECTRICAL_6485_READ_INTERVAL`（默认 `1ms`，即每轮完成
+立即下一次；每次新 TCP 读含网关往返约 `0.16s` 与清积压/收尾窗口各 `10ms`，现场实测约
+`0.18s` 一条；历史默认 `3s` 约 `3.3s` 一条）连接
 `ELECTRICAL_6485_ADDR`，依次发送 `:ARM:COUNT 1` 与 `:READ?` 并解析返回的三段逗号
 分隔读数；只允许这两条读路径命令，绝不修改输出/量程等设备状态。四台 SCPI 设备各有
 独立 worker，约 2 秒一轮且只执行固定查询。

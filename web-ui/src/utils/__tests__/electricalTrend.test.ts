@@ -4,6 +4,7 @@ import {
   buildSparklinePaths,
   electricalSampleKey,
   electricalSeriesKey,
+  movingAveragePoints,
   mergeElectricalTrend,
   mestekArcState
 } from '../electricalTrend'
@@ -56,6 +57,30 @@ describe('电器趋势合并', () => {
     history = mergeElectricalTrend(history, [sample('2026-01-01T00:00:04Z', 0.05)], 2)
     expect(history[key]).toHaveLength(2)
     expect(history[key][1].value).toBe(0.05)
+  })
+})
+
+describe('10 点滑动平均', () => {
+  it('样本满 10 点后逐点输出最近 10 点等权算术平均', () => {
+    const points = Array.from({ length: 12 }, (_, index) => ({ time: index + 1, value: index + 1 }))
+    const moving = movingAveragePoints(points)
+    expect(moving).toEqual([
+      { time: 10, value: 5.5 },
+      { time: 11, value: 6.5 },
+      { time: 12, value: 7.5 }
+    ])
+  })
+
+  it('不足 10 点不绘制，忽略非有限值并校验窗口', () => {
+    const nine = Array.from({ length: 9 }, (_, index) => ({ time: index + 1, value: 1 }))
+    expect(movingAveragePoints(nine)).toEqual([])
+    const withBad = [
+      { time: 1, value: 2 },
+      { time: 2, value: Number.NaN },
+      { time: 3, value: 4 }
+    ]
+    expect(movingAveragePoints(withBad, 2)).toEqual([{ time: 3, value: 3 }])
+    expect(movingAveragePoints([{ time: 1, value: 2 }], 0)).toEqual([])
   })
 })
 
