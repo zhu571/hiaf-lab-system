@@ -150,6 +150,12 @@ func (c *InfluxClient) History(ctx context.Context, params HistoryParams) ([]Sam
 	flux := fmt.Sprintf(`from(bucket: %q)
   |> range(start: %s, stop: %s)
   |> filter(fn: (r) => %s)
+  |> map(fn: (r) => ({
+      r with
+        unit: if exists r.unit then r.unit else "",
+        mapping: if exists r.mapping then r.mapping else "",
+        signature: if exists r.signature then r.signature else "",
+    }))
   |> pivot(rowKey: ["_time", "source", "channel", "metric", "unit", "mapping", "signature"], columnKey: ["_field"], valueColumn: "_value")
   |> sort(columns: ["_time"], desc: true)
   |> limit(n: %d)

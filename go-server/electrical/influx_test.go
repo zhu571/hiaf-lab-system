@@ -71,10 +71,16 @@ func TestInfluxWriteLineProtocolAndHistory(t *testing.T) {
 	if len(points) != 1 || points[0].Value == nil || *points[0].Value != 1.25 || points[0].Seq != 7 {
 		t.Fatalf("history points: %+v", points)
 	}
-	for _, expected := range []string{`r["source"] == "rigol_dho814"`, "range(start: -1h", "limit(n: 50)", "pivot("} {
+	for _, expected := range []string{
+		`r["source"] == "rigol_dho814"`, "range(start: -1h", "limit(n: 50)",
+		"map(fn: (r) =>", `exists r.unit`, `exists r.mapping`, `exists r.signature`, "pivot(",
+	} {
 		if !strings.Contains(fluxBody, expected) {
 			t.Errorf("Flux missing %q: %s", expected, fluxBody)
 		}
+	}
+	if strings.Index(fluxBody, "map(fn: (r) =>") > strings.Index(fluxBody, "pivot(") {
+		t.Fatalf("optional tag normalization must run before pivot: %s", fluxBody)
 	}
 }
 

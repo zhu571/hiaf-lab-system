@@ -819,7 +819,9 @@ sources, samples}`。`sources[]` 含连接状态、最后样本时间、采集�
 参数：`source`、`channel`、`metric`（均可选）、`from`（默认 `-15m`）、`to`（默认
 `now()`）、`limit`（默认 1000，范围 1–5000）。时间接受 Flux duration 或 RFC3339。
 响应 `{points: Sample[]}`，按时间升序。非法参数 400 `bad_request`；InfluxDB 不可达
-503 `electrical_storage_error`。
+503 `electrical_storage_error`。查询在 `pivot` 前把缺失的可选标签 `unit`/`mapping`/
+`signature` 补为空串（直接查询的 6485 等样本不写空 `signature` 标签，否则 InfluxDB
+`pivot` 会因 rowKey 列不存在返回 400，导致历史趋势 503）。
 
 ### `POST /api/v1/electrical/single-shot`
 
