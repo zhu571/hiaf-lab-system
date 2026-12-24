@@ -1904,6 +1904,16 @@
      0；静态产物重建 index-C1lsBvjV.js（113 文件），生产部署 `7cebaa03` 后首页 index-C1lsBvjV.js +
      no-cache、上一版 index-DkBFtvAR.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前
      asset immutable、未知 asset 404 + no-store；`/health` 200、两容器 healthy。
+237. **管理后台用户操作防重复提交（#780，生产 `d3b45378`）**：`AdminUsersView.vue` 新增
+     `resettingIds`/`togglingIds` ref，重置密码/启停按钮绑定 loading/disabled；`reset` 与
+     `toggleDisabled` 入口同 id 占用、确认取消与 finally 释放；`joinProject`/`confirmRoleChange`/
+     `create` 入口增加 `saving` 守卫。`adminUsersView.test.ts` 新增 2 用例（共 7）：停用用户 deferred
+     confirm 连点按钮 disabled、仅调用 1 次 `updateUser('user_02',{disabled:true})`；重置密码 deferred
+     confirm 连点仅调用 1 次 `resetPassword('user_02')`。全量 `npx vitest run` **94 文件 / 687
+     用例**、`npx vue-tsc --noEmit`、`npm run test:coverage` 退出码 0；静态产物重建
+     index-24ne0gBP.js（113 文件），生产部署 `d3b45378` 后首页 index-24ne0gBP.js + no-cache、上一版
+     index-C1lsBvjV.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 均 200、当前 asset immutable、
+     未知 asset 404 + no-store；`/health` 200、两容器 healthy。
 
 ## 5. 回复链路
 
