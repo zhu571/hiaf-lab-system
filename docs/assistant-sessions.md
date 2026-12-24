@@ -1959,6 +1959,18 @@
      `InstrumentMeasureView-pg26FwUD.js` 均200、未知asset404+no-store；实测样本间隔约**0.18s**
      （12秒63条，约5.5Hz；此前100ms间隔约0.30s），无采集错误日志、`/health`200、`lab-server`/
      `lab-py-agent-interpret`/`lab-influxdb` healthy。用户旧标签页仍需刷新加载50ms前端包。
+241. **6485 原始趋势与滑动平均图加坐标轴（#788，生产 `343f87a0`）**：
+     `ElectricalMetricPanel.vue` 新增可选 `showAxes`（默认关闭，不影响其他图表）：Y 轴左对齐
+     显示最大/中/最小刻度（科学计数/3位有效数字自适应），X 轴底部显示首/中/末采样时间
+     `HH:mm:ss`；SVG 内增加 Y/X 轴线（`.axis-line` 用 `--text-3`），轴标签放 HTML 网格独立
+     行/列避免 SVG 拉伸变形。`ElectricalMonitorView.vue` 原始 6485 趋势卡与 10 点滑动平均卡均开启
+     `show-axes`。`electricalMonitorView.test.ts` 断言原始卡 Y 轴3刻度+2条轴线、MA 卡 Y 刻度
+     `7.5/6.5/5.5` 与 X 轴3个 `HH:mm:ss` 标签；全量 `npx vitest run` **94 文件 / 690 用例**、
+     `npm run test:coverage` 退出码0、`npx vue-tsc --noEmit` 与 CI 全 green；静态产物
+     index-DcTuJNhU.js（113 文件），生产部署 `343f87a0` 后首页 no-cache、当前 asset immutable、
+     旧 index-SKNg4eN5.js 与更早 `InstrumentMeasureView-pg26FwUD.js` 200、未知 asset404+no-store，
+     `/health`200、`lab-server`/`lab-py-agent-interpret`/`lab-influxdb` healthy、生产
+     `ELECTRICAL_6485_READ_INTERVAL=1ms`/DB开关 true 保持。
 
 ## 5. 回复链路
 
