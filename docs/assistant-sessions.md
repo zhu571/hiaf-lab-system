@@ -1985,6 +1985,25 @@
      构建成功；lab-server healthy `/health`200，前端60s历史轮询恢复
      `/api/v1/electrical/history` **200**（236KB/235KB bytes，89/116ms；此前503），页面warning
      在下次历史轮询/刷新后消失，实时采样保持。无静态产物变化（仍 index-DcTuJNhU.js）。
+243. **电器监控四张原始源卡片增加管理员「主动连接 / 主动断开连接」（#792，生产 `beaa62f5`）**：
+     后端 `toggleableSources` 扩为全部六个来源（新增 RIGOL/Tek 持久化开关）；`SetSourceEnabled`
+     增加 `sourceWake` 广播 channel，切换关闭旧 channel 并重建，`sleepOrSourceChange` 替换 SCPI/
+     MESTEK active/passive/6485 worker 的固定等待，休眠 worker 切换时立即唤醒；MESTEK 被动读循环
+     检查 enabled 并在500ms读超时关闭连接；禁用返回 connected=false/disabled，重连清空旧样本与
+     LastError 先返回 connecting，收到新样本才 ok。`source_states_test.go` 更新 RIGOL/Tek 默认
+     存储与 handler 200/unknown400，新增连接中状态与5s空闲 worker 立即唤醒测试（首轮 CI 失败：
+     测试 cfg.Enabled 默认 false 致 connecting 被 overlay disabled，补 `cfg.Enabled=true` 后重跑
+     CI 全绿）。前端新增 `ElectricalSourceActions.vue`（两按钮 loading/disabled 防重复），
+     `ElectricalMonitorView` 四张原始源卡 header 仅管理员显示；按组映射（mestek / generators:
+     33512b+33210a / scopes: rigol+tek / keithley6485）逐个调用
+     `setElectricalSourceEnabled`→`POST /api/v1/electrical/sources/{source}/enabled`，
+     allSettled 处理部分失败、刷新 latest；派生 MA 卡无控制；修复全组 disabled 被 connected=false
+     误标 degraded。全量 `npx vitest run` **94 文件 / 694 用例**、`npm run test:coverage` 退出码0、
+     `npx vue-tsc --noEmit` 与 CI go-test/frontend-test/python-check/migrations/windows 全通过；
+     静态 index-BY0i9PR2.js（113 文件），部署 `beaa62f5` 后首页 no-cache、旧 index-DcTuJNhU.js 与
+     `InstrumentMeasureView-pg26FwUD.js` 200、当前 asset immutable、未知 asset404+no-store；
+     `/health`200，lab-server/lab-py-agent-interpret/lab-influxdb healthy；未授权 POST 源开关返回403
+     且 DB 状态不变（原六源 rigol/tek/6485/33512b/33210a true、mestek false）；磁盘剩余6.3G。
 
 ## 5. 回复链路
 
