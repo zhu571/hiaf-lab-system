@@ -836,6 +836,19 @@ sources, samples}`。`sources[]` 含连接状态、最后样本时间、采集�
 `rate_limited`（details 含 `retry_after_seconds`）、502 `acquisition_failed`、504
 `acquisition_timeout`。
 
+### `POST /api/v1/electrical/sources/{source}/enabled`
+
+管理员主动连接/断开某个采集源：请求体 `{enabled: boolean}`，需 JWT admin 角色、
+`Idempotency-Key`、CSRF 与审计；`source` 为全部六个来源之一（`mestek`、
+`keithley6485`、`rigol_dho814`、`tek_mdo3034`、`agilent_33512b`、`agilent_33210a`）。
+状态持久化到 `electrical_source_states`；切换会立即唤醒正在等待周期结束的 worker：
+`enabled=true` 后各 worker 立即发起下一轮采集（实际首次成功样本仍受设备/网关响应或
+故障重试影响），健康状态先返回 `connecting`、清空旧的连接/最后样本标记，收到新鲜样本
+后才变为 `ok/connected`；`enabled=false` 后不再开始新一轮查询（进行中的单次事务允许收尾，
+MESTEK 被动读连接在下一次 500ms 读超时退出并关闭），健康状态返回 `disabled/connected=false`。
+响应 `data` 为该源 `SourceHealth`（含 `enabled`）。非法来源/缺少 enabled 返回 400，
+非管理员返回 403。
+
 ## 3.14 仪器控制模块（含安全租约与多步流程）
 
 路由：main.go:505-551（instruments）、548-551（ws）。控制类端点限 maintainer/admin；急停/翻译全员可触发。

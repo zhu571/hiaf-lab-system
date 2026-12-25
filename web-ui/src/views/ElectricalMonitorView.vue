@@ -56,18 +56,28 @@
                   <span v-if="healthFor('mestek')?.last_sample_at">{{ t('electrical.lastSample', { time: formatDateTime(healthFor('mestek')!.last_sample_at!) }) }}</span>
                 </div>
               </div>
-              <div class="header-status">
-                <StatusBadge domain="electricalHealth" :value="healthFor('mestek')?.status || 'connecting'" />
-                <span
-                  v-for="unit in MESTEK_UNITS"
-                  :key="unit"
-                  class="connection-dot"
-                  :class="{ online: mestekUnitConnected(unit) }"
-                  :title="mestekUnitConnectionLabel(unit)"
-                  :aria-label="mestekUnitConnectionLabel(unit)"
-                  :data-connection-source="`mestek-${mestekUnitHex(unit)}`"
-                  role="img"
-                ></span>
+              <div class="header-side">
+                <div class="header-status">
+                  <StatusBadge domain="electricalHealth" :value="healthFor('mestek')?.status || 'connecting'" />
+                  <span
+                    v-for="unit in MESTEK_UNITS"
+                    :key="unit"
+                    class="connection-dot"
+                    :class="{ online: mestekUnitConnected(unit) }"
+                    :title="mestekUnitConnectionLabel(unit)"
+                    :aria-label="mestekUnitConnectionLabel(unit)"
+                    :data-connection-source="`mestek-${mestekUnitHex(unit)}`"
+                    role="img"
+                  ></span>
+                </div>
+                <ElectricalSourceActions
+                  v-if="canManageSources"
+                  :busy="sourceActionBusy('mestek')"
+                  :can-connect="canConnectSources('mestek')"
+                  :can-disconnect="canDisconnectSources('mestek')"
+                  @connect="setSourceGroupEnabled('mestek', true)"
+                  @disconnect="setSourceGroupEnabled('mestek', false)"
+                />
               </div>
             </header>
             <el-alert
@@ -131,7 +141,17 @@
                   <span>{{ t('electrical.channelCoverage', { read: generatorReadCount, total: 3 }) }}</span>
                 </div>
               </div>
-              <StatusBadge domain="electricalHealth" :value="sourceStatus(...GENERATOR_SOURCES)" />
+              <div class="header-side">
+                <StatusBadge domain="electricalHealth" :value="sourceStatus(...GENERATOR_SOURCES)" />
+                <ElectricalSourceActions
+                  v-if="canManageSources"
+                  :busy="sourceActionBusy('generators')"
+                  :can-connect="canConnectSources('generators')"
+                  :can-disconnect="canDisconnectSources('generators')"
+                  @connect="setSourceGroupEnabled('generators', true)"
+                  @disconnect="setSourceGroupEnabled('generators', false)"
+                />
+              </div>
             </header>
             <el-alert
               v-for="message in healthAlerts(...GENERATOR_SOURCES)"
@@ -189,7 +209,17 @@
                   <span>{{ t('electrical.measurementCount', { count: scopeReadCount }) }}</span>
                 </div>
               </div>
-              <StatusBadge domain="electricalHealth" :value="sourceStatus(...SCOPE_SOURCES)" />
+              <div class="header-side">
+                <StatusBadge domain="electricalHealth" :value="sourceStatus(...SCOPE_SOURCES)" />
+                <ElectricalSourceActions
+                  v-if="canManageSources"
+                  :busy="sourceActionBusy('scopes')"
+                  :can-connect="canConnectSources('scopes')"
+                  :can-disconnect="canDisconnectSources('scopes')"
+                  @connect="setSourceGroupEnabled('scopes', true)"
+                  @disconnect="setSourceGroupEnabled('scopes', false)"
+                />
+              </div>
             </header>
             <el-alert
               v-for="message in healthAlerts(...SCOPE_SOURCES)"
@@ -246,16 +276,26 @@
                 <span v-if="healthFor('keithley6485')?.last_sample_at">{{ t('electrical.lastSample', { time: formatDateTime(healthFor('keithley6485')!.last_sample_at!) }) }}</span>
               </div>
             </div>
-            <div class="header-status">
-              <StatusBadge domain="electricalHealth" :value="healthFor('keithley6485')?.status || 'connecting'" />
-              <span
-                class="connection-dot"
-                :class="{ online: isConnected('keithley6485') }"
-                :title="connectionLabel('keithley6485')"
-                :aria-label="connectionLabel('keithley6485')"
-                data-connection-source="keithley6485"
-                role="img"
-              ></span>
+            <div class="header-side">
+              <div class="header-status">
+                <StatusBadge domain="electricalHealth" :value="healthFor('keithley6485')?.status || 'connecting'" />
+                <span
+                  class="connection-dot"
+                  :class="{ online: isConnected('keithley6485') }"
+                  :title="connectionLabel('keithley6485')"
+                  :aria-label="connectionLabel('keithley6485')"
+                  data-connection-source="keithley6485"
+                  role="img"
+                ></span>
+              </div>
+              <ElectricalSourceActions
+                v-if="canManageSources"
+                :busy="sourceActionBusy('keithley6485')"
+                :can-connect="canConnectSources('keithley6485')"
+                :can-disconnect="canDisconnectSources('keithley6485')"
+                @connect="setSourceGroupEnabled('keithley6485', true)"
+                @disconnect="setSourceGroupEnabled('keithley6485', false)"
+              />
             </div>
           </header>
           <el-alert
@@ -321,6 +361,7 @@ import { ElMessage } from 'element-plus'
 import {
   getElectricalHistory,
   getElectricalLatest,
+  setElectricalSourceEnabled,
   singleShotElectrical,
   type ElectricalLatest,
   type ElectricalSample,
@@ -332,8 +373,10 @@ import { usePolling } from '../composables/usePolling'
 import { showApiError } from '../composables/useNotify'
 import { useTheme } from '../composables/useTheme'
 import ElectricalMetricPanel from '@/components/business/ElectricalMetricPanel.vue'
+import ElectricalSourceActions from '@/components/business/ElectricalSourceActions.vue'
 import StateBlock from '@/components/base/StateBlock.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
+import { useAuthStore } from '@/stores/auth'
 import { chartPalette, type ChartPoint } from '@/utils/chartTheme'
 import { formatDateTime } from '@/utils/datetime'
 import {
@@ -347,6 +390,7 @@ import {
 } from '@/utils/electricalTrend'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 
 function channelRange(count: number) {
   return Array.from({ length: count }, (_, index) => `CH${index + 1}`)
@@ -367,6 +411,13 @@ const SCOPE_ROWS = [
   ...channelRange(4).map((channel) => ({ source: 'rigol_dho814', channel, metric: 'vpp_V' })),
   ...channelRange(2).map((channel) => ({ source: 'tek_mdo3034', channel, metric: 'measurement_value' }))
 ]
+const SOURCE_GROUPS = {
+  mestek: ['mestek'],
+  generators: GENERATOR_SOURCES,
+  scopes: SCOPE_SOURCES,
+  keithley6485: ['keithley6485']
+} as const
+type SourceGroupKey = keyof typeof SOURCE_GROUPS
 const SOURCE_LABEL_KEYS: Record<string, string> = {
   mestek: 'electrical.sources.mestek',
   keithley6485: 'electrical.sources.keithley6485',
@@ -396,9 +447,11 @@ const historyLoading = ref(false)
 const loadError = ref<Error | null>(null)
 const historyError = ref(false)
 const trendHistory = ref<Record<string, ChartPoint[]>>({})
+const sourceAction = ref<{ group: SourceGroupKey; enabled: boolean } | null>(null)
 
 const allSamples = computed(() => latest.value?.samples ?? [])
 const totalWriteErrors = computed(() => (latest.value?.sources ?? []).reduce((total, source) => total + source.write_errors, 0))
+const canManageSources = computed(() => auth.user?.role === 'admin')
 const errorMessage = computed(() => loadError.value ? `${t('electrical.loadFailed')}: ${loadError.value.message}` : '')
 const sampleLookup = computed(() => {
   const result = new Map<string, ElectricalSample>()
@@ -452,6 +505,46 @@ function healthFor(source: string) {
   return latest.value?.sources?.find((item) => item.source === source)
 }
 
+function allSourcesEnabled(group: SourceGroupKey) {
+  return SOURCE_GROUPS[group].every((source) => healthFor(source)?.enabled === true)
+}
+
+function allSourcesDisabled(group: SourceGroupKey) {
+  return SOURCE_GROUPS[group].every((source) => healthFor(source)?.enabled === false)
+}
+
+function canConnectSources(group: SourceGroupKey) {
+  return canManageSources.value && !allSourcesEnabled(group)
+}
+
+function canDisconnectSources(group: SourceGroupKey) {
+  return canManageSources.value && !allSourcesDisabled(group)
+}
+
+function sourceActionBusy(group: SourceGroupKey): '' | 'connect' | 'disconnect' {
+  if (sourceAction.value?.group !== group) return ''
+  return sourceAction.value.enabled ? 'connect' : 'disconnect'
+}
+
+async function setSourceGroupEnabled(group: SourceGroupKey, enabled: boolean) {
+  if (!canManageSources.value || sourceAction.value) return
+  if (enabled ? allSourcesEnabled(group) : allSourcesDisabled(group)) return
+  sourceAction.value = { group, enabled }
+  try {
+    const sources = SOURCE_GROUPS[group]
+    const results = await Promise.allSettled(sources.map((source) => setElectricalSourceEnabled(source, enabled)))
+    await refreshLatest()
+    const firstFailure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+    if (firstFailure) {
+      showApiError(firstFailure.reason, t(enabled ? 'electrical.sourceConnectFailed' : 'electrical.sourceDisconnectFailed'))
+    } else {
+      ElMessage.success(t(enabled ? 'electrical.sourceConnectSent' : 'electrical.sourceDisconnectSent'))
+    }
+  } finally {
+    sourceAction.value = null
+  }
+}
+
 function isConnected(source: string) {
   return healthFor(source)?.connected === true
 }
@@ -487,8 +580,9 @@ function isScopeDeviceHead(source: string, channel: string) {
 
 function sourceStatus(...sources: string[]): ElectricalSourceHealth['status'] {
   const health = sources.map(healthFor)
+  if (health.every((item) => item?.status === 'disabled')) return 'disabled'
   if (health.some((item) => item?.status === 'degraded' || item?.connected === false)) return 'degraded'
-  if (health.some((item) => item?.status === 'disabled')) return 'disabled'
+  if (health.some((item) => item?.status === 'disabled')) return 'degraded'
   return health.every((item) => item?.status === 'ok') ? 'ok' : 'connecting'
 }
 
@@ -775,6 +869,15 @@ function mergeSingleShot(result: ElectricalSingleShotResult) {
   display: flex;
   flex: 0 0 auto;
   gap: 8px;
+}
+
+.header-side {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 .connection-dot {

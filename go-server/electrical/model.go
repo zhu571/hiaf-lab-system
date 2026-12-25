@@ -17,10 +17,9 @@ const (
 
 var sourceOrder = []string{SourceMESTEK, Source6485, SourceRIGOL, SourceTek, Source33512B, Source33210A}
 
-// toggleableSources are the acquisition sources whose runtime on/off switch is
-// persisted in electrical_source_states and can be flipped by an admin. The
-// oscilloscopes (RIGOL/Tek) are always on.
-var toggleableSources = []string{SourceMESTEK, Source6485, Source33512B, Source33210A}
+// toggleableSources are all acquisition sources whose runtime on/off switch is
+// persisted in electrical_source_states and can be flipped by an admin.
+var toggleableSources = []string{SourceMESTEK, Source6485, SourceRIGOL, SourceTek, Source33512B, Source33210A}
 
 func isToggleableSource(source string) bool {
 	for _, candidate := range toggleableSources {

@@ -52,6 +52,10 @@ func TestLoadSourceStatesMergesPersistedAndDefaults(t *testing.T) {
 	mock.ExpectExec("INSERT INTO electrical_source_states").
 		WithArgs(Source6485, true).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec("INSERT INTO electrical_source_states").
+		WithArgs(SourceRIGOL, true).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("INSERT INTO electrical_source_states").
+		WithArgs(SourceTek, true).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec("INSERT INTO electrical_source_states").
 		WithArgs(Source33210A, true).WillReturnResult(sqlmock.NewResult(1, 1))
 
 	if err := svc.loadSourceStates(context.Background()); err != nil {
@@ -63,7 +67,8 @@ func TestLoadSourceStatesMergesPersistedAndDefaults(t *testing.T) {
 	if svc.sourceEnabled(Source33512B) {
 		t.Fatal("persisted agilent_33512b=false was not applied")
 	}
-	if !svc.sourceEnabled(Source6485) || !svc.sourceEnabled(Source33210A) {
+	if !svc.sourceEnabled(Source6485) || !svc.sourceEnabled(Source33210A) ||
+		!svc.sourceEnabled(SourceRIGOL) || !svc.sourceEnabled(SourceTek) {
 		t.Fatal("missing sources did not keep their enabled defaults")
 	}
 	if health := healthFor(t, svc, Source33512B); health.Enabled || health.Status != "disabled" {
@@ -100,8 +105,13 @@ func TestSetSourceEnabledRejectsUnknownSource(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Devices = nil
 	svc := NewService(cfg, nil)
-	if _, err := svc.SetSourceEnabled(context.Background(), SourceRIGOL, false); err == nil {
+	if _, err := svc.SetSourceEnabled(context.Background(), "unknown_source", false); err == nil {
 		t.Fatal("non-toggleable source should be rejected")
+	}
+	for _, source := range []string{SourceRIGOL, SourceTek} {
+		if !isToggleableSource(source) {
+			t.Fatalf("oscilloscope source %q should be toggleable", source)
+		}
 	}
 }
 
@@ -142,8 +152,12 @@ func TestSetSourceEnabledHandlerAuthorization(t *testing.T) {
 	if recorder := serve("member", SourceMESTEK, `{"enabled":false}`); recorder.Code != http.StatusForbidden {
 		t.Fatalf("member status = %d, want 403", recorder.Code)
 	}
-	if recorder := serve("admin", "rigol_dho814", `{"enabled":false}`); recorder.Code != http.StatusBadRequest {
+	if recorder := serve("admin", "unknown_source", `{"enabled":false}`); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("unknown source status = %d, want 400", recorder.Code)
+	}
+	oscilloscope := serve("admin", SourceRIGOL, `{"enabled":false}`)
+	if oscilloscope.Code != http.StatusOK || !strings.Contains(oscilloscope.Body.String(), `"enabled":false`) {
+		t.Fatalf("admin rigol toggle = %d %s, want 200 enabled:false", oscilloscope.Code, oscilloscope.Body.String())
 	}
 	if recorder := serve("admin", SourceMESTEK, `{}`); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("missing enabled status = %d, want 400", recorder.Code)
@@ -259,5 +273,89 @@ func TestReenabledSourceResumesCollection(t *testing.T) {
 	}
 	if !healthFor(t, svc, Source33512B).Enabled {
 		t.Fatal("health did not reflect the re-enabled source")
+	}
+}
+
+func TestReenabledSourceReportsConnectingUntilFreshSample(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Devices = nil
+	cfg.Enabled = true
+	svc, mock := newStateTestService(t, cfg)
+	value := 1.25
+	svc.record([]Sample{{
+		Time: time.Now(), Source: SourceRIGOL, Channel: "CH1", Metric: "vpp_V",
+		Unit: "V", Mapping: MappingDirect, Value: &value, Quality: "good",
+	}})
+	if health := healthFor(t, svc, SourceRIGOL); !health.Enabled || !health.Connected || health.Status != "ok" {
+		t.Fatalf("initial rigol health = %+v, want enabled connected ok", health)
+	}
+	mock.ExpectExec("INSERT INTO electrical_source_states").
+		WithArgs(SourceRIGOL, false).WillReturnResult(sqlmock.NewResult(1, 1))
+	health, err := svc.SetSourceEnabled(context.Background(), SourceRIGOL, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if health.Enabled || health.Status != "disabled" || health.Connected {
+		t.Fatalf("disabled rigol health = %+v, want disabled disconnected", health)
+	}
+	mock.ExpectExec("INSERT INTO electrical_source_states").
+		WithArgs(SourceRIGOL, true).WillReturnResult(sqlmock.NewResult(1, 1))
+	health, err = svc.SetSourceEnabled(context.Background(), SourceRIGOL, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !health.Enabled || health.Connected || health.Status != "connecting" || health.LastSampleAt != nil {
+		t.Fatalf("re-enabled rigol health = %+v, want enabled connecting without stale sample", health)
+	}
+	svc.record([]Sample{{
+		Time: time.Now(), Source: SourceRIGOL, Channel: "CH1", Metric: "vpp_V",
+		Unit: "V", Mapping: MappingDirect, Value: &value, Quality: "good",
+	}})
+	if health := healthFor(t, svc, SourceRIGOL); !health.Connected || health.Status != "ok" {
+		t.Fatalf("rigol health after fresh sample = %+v, want connected ok", health)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEnablingSourceWakesIdleWorkerImmediately(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Enabled = true
+	cfg.Devices = []DeviceConfig{{Source: SourceRIGOL, Addr: "fake:5025"}}
+	cfg.QueryInterval = 5 * time.Second
+	cfg.ReconnectDelay = 5 * time.Second
+	svc := NewService(cfg, nil)
+	if _, err := svc.SetSourceEnabled(context.Background(), SourceRIGOL, false); err != nil {
+		t.Fatal(err)
+	}
+	calls := countDeviceQueries(svc)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		svc.Run(ctx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+	}()
+	time.Sleep(60 * time.Millisecond)
+	if calls.Load() != 0 {
+		t.Fatalf("disabled source issued %d queries while idle", calls.Load())
+	}
+	start := time.Now()
+	if _, err := svc.SetSourceEnabled(ctx, SourceRIGOL, true); err != nil {
+		t.Fatal(err)
+	}
+	deadline := start.Add(500 * time.Millisecond)
+	for calls.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("enabling source did not wake the idle worker immediately")
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

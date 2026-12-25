@@ -147,7 +147,7 @@ func (s *Service) releaseMESTEK() {
 func (s *Service) runActiveMESTEK(ctx context.Context) {
 	for ctx.Err() == nil {
 		if !s.sourceEnabled(SourceMESTEK) {
-			if !sleepContext(ctx, s.cfg.MESTEKReadInterval) {
+			if !s.sleepOrSourceChange(ctx, s.cfg.MESTEKReadInterval) {
 				return
 			}
 			continue
@@ -160,7 +160,7 @@ func (s *Service) runActiveMESTEK(ctx context.Context) {
 			interval *= 2
 		}
 		s.mu.Unlock()
-		if !sleepContext(ctx, interval) {
+		if !s.sleepOrSourceChange(ctx, interval) {
 			return
 		}
 	}

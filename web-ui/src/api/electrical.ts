@@ -27,6 +27,7 @@ export type ElectricalSourceHealth = {
   source: string
   mode: 'passive' | 'modbus_active' | 'scpi'
   status: 'disabled' | 'connecting' | 'ok' | 'degraded'
+  enabled: boolean
   connected: boolean
   last_sample_at?: string
   last_error?: string
@@ -80,4 +81,12 @@ export function getElectricalHistory(params: ElectricalHistoryParams = {}) {
 
 export function singleShotElectrical() {
   return requestWithMeta<ElectricalSingleShotResult>({ url: '/electrical/single-shot', method: 'POST', data: {} })
+}
+
+export function setElectricalSourceEnabled(source: string, enabled: boolean) {
+  return requestWithMeta<ElectricalSourceHealth>({
+    url: `/electrical/sources/${encodeURIComponent(source)}/enabled`,
+    method: 'POST',
+    data: { enabled }
+  })
 }

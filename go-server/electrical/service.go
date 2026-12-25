@@ -41,6 +41,7 @@ type Service struct {
 
 	sourceMu sync.RWMutex
 	enabled  map[string]bool
+	sourceWake chan struct{}
 
 	mu            sync.RWMutex
 	latest        map[string]Sample
@@ -123,6 +124,7 @@ func NewService(cfg Config, influx *InfluxClient) *Service {
 		mestekGate:   make(chan struct{}, 1),
 		keithleyGate: make(chan struct{}, 1),
 		enabled:      defaultSourceStates(cfg),
+		sourceWake:   make(chan struct{}),
 		latest:       make(map[string]Sample), health: make(map[string]SourceHealth),
 		waiters: make(map[string][]chan []Sample), lastSingle: make(map[string]time.Time),
 		backlog: make([]Sample, 0, cfg.BacklogCapacity),
@@ -194,6 +196,7 @@ func (s *Service) resolveHealth(health SourceHealth) SourceHealth {
 	health.Enabled = enabled
 	switch {
 	case !enabled:
+		health.Connected = false
 		health.Status = "disabled"
 	case health.StorageError != "" || health.LastError != "":
 		health.Status = "degraded"
@@ -225,9 +228,53 @@ func (s *Service) SetSourceEnabled(ctx context.Context, source string, enabled b
 		return SourceHealth{}, err
 	}
 	s.sourceMu.Lock()
+	changed := s.enabled[source] != enabled
 	s.enabled[source] = enabled
+	if changed {
+		// Broadcast a source change so sleeping workers re-check immediately.
+		close(s.sourceWake)
+		s.sourceWake = make(chan struct{})
+	}
 	s.sourceMu.Unlock()
+	if changed {
+		s.mu.Lock()
+		health := s.health[source]
+		health.Connected = false
+		if enabled {
+			// Do not report stale "ok" health until the newly enabled worker
+			// actually completes a fresh acquisition cycle.
+			health.LastSampleAt = nil
+			health.LastError = ""
+			health.Status = "connecting"
+		} else {
+			health.Status = "disabled"
+		}
+		s.health[source] = health
+		s.mu.Unlock()
+	}
 	return s.sourceHealth(source), nil
+}
+
+// sleepOrSourceChange waits up to duration or wakes early when any source
+// switch changes, allowing 主动连接/断开 to take effect without waiting a full
+// polling interval.
+func (s *Service) sleepOrSourceChange(ctx context.Context, duration time.Duration) bool {
+	if duration <= 0 {
+		return ctx.Err() == nil
+	}
+	timer := time.NewTimer(duration)
+	defer timer.Stop()
+	s.sourceMu.RLock()
+	wake := s.sourceWake
+	s.sourceMu.RUnlock()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	case <-wake:
+		return true
+	}
 }
 
 // Run owns all background workers. Continuous acquisition is opt-in in code,
@@ -267,16 +314,12 @@ func (s *Service) continuousRunning() bool {
 }
 
 func (s *Service) runSCPI(ctx context.Context, device *SCPIDevice) {
-	ticker := time.NewTicker(s.cfg.QueryInterval)
-	defer ticker.Stop()
-	for {
+	for ctx.Err() == nil {
 		if s.sourceEnabled(device.cfg.Source) {
 			_, _ = s.collectSCPI(ctx, device)
 		}
-		select {
-		case <-ctx.Done():
+		if !s.sleepOrSourceChange(ctx, s.cfg.QueryInterval) {
 			return
-		case <-ticker.C:
 		}
 	}
 }
@@ -301,7 +344,7 @@ func (s *Service) runMESTEK(ctx context.Context) {
 	parser := NewModbusParser()
 	for ctx.Err() == nil {
 		if !s.sourceEnabled(SourceMESTEK) {
-			if !sleepContext(ctx, s.cfg.MESTEKReadInterval) {
+			if !s.sleepOrSourceChange(ctx, s.cfg.MESTEKReadInterval) {
 				return
 			}
 			continue
@@ -309,13 +352,13 @@ func (s *Service) runMESTEK(ctx context.Context) {
 		conn, err := s.dial(ctx, "tcp", s.cfg.MESTEKAddr)
 		if err != nil {
 			s.noteSourceError(SourceMESTEK, err, true)
-			if !sleepContext(ctx, s.cfg.ReconnectDelay) {
+			if !s.sleepOrSourceChange(ctx, s.cfg.ReconnectDelay) {
 				return
 			}
 			continue
 		}
 		s.noteConnected(SourceMESTEK)
-		for ctx.Err() == nil {
+		for ctx.Err() == nil && s.sourceEnabled(SourceMESTEK) {
 			_ = conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
 			buffer := make([]byte, 8192)
 			n, readErr := conn.Read(buffer) // passive boundary: never conn.Write
@@ -339,7 +382,7 @@ func (s *Service) runMESTEK(ctx context.Context) {
 		_ = conn.Close()
 		parser.buffer = nil
 		parser.Stats.PartialBytes = 0
-		if !sleepContext(ctx, s.cfg.ReconnectDelay) {
+		if !s.sleepOrSourceChange(ctx, s.cfg.ReconnectDelay) {
 			return
 		}
 	}
@@ -352,7 +395,7 @@ func (s *Service) runKeithley(ctx context.Context) {
 	parser := &KeithleyParser{}
 	for ctx.Err() == nil {
 		if !s.sourceEnabled(Source6485) {
-			if !sleepContext(ctx, s.cfg.KeithleyReadInterval) {
+			if !s.sleepOrSourceChange(ctx, s.cfg.KeithleyReadInterval) {
 				return
 			}
 			continue
@@ -362,7 +405,7 @@ func (s *Service) runKeithley(ctx context.Context) {
 		} else {
 			s.noteSourceSuccess(Source6485)
 		}
-		if !sleepContext(ctx, s.cfg.KeithleyReadInterval) {
+		if !s.sleepOrSourceChange(ctx, s.cfg.KeithleyReadInterval) {
 			return
 		}
 	}
