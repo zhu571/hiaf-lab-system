@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import ElectricalMonitorView from '@/views/ElectricalMonitorView.vue'
 import { createTestI18n } from '@/test-utils/setup'
 import type { ElectricalLatest, ElectricalSample, MESTEKUnitHealth } from '@/api/electrical'
+import { useAuthStore } from '@/stores/auth'
 
 vi.mock('@/api/electrical', () => ({
   getElectricalLatest: vi.fn(),
   getElectricalHistory: vi.fn(),
-  singleShotElectrical: vi.fn()
+  singleShotElectrical: vi.fn(),
+  setElectricalSourceEnabled: vi.fn()
 }))
 
-import { getElectricalHistory, getElectricalLatest } from '@/api/electrical'
+import { getElectricalHistory, getElectricalLatest, setElectricalSourceEnabled } from '@/api/electrical'
 
 const NOW = '2026-11-17T08:00:00Z'
 const definitions = [
@@ -92,6 +96,7 @@ function makeLatest(): ElectricalLatest {
     sources: definitions.map(([source, mode]) => ({
       source,
       mode,
+      enabled: true,
       status: 'ok',
       connected: true,
       last_sample_at: NOW,
@@ -111,8 +116,20 @@ function makeLatest(): ElectricalLatest {
   }
 }
 
-async function mountView() {
-  const wrapper = mount(ElectricalMonitorView, { global: { plugins: [createTestI18n()] } })
+async function mountView(role = 'admin') {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore(pinia).user = {
+    id: 'admin_01',
+    username: 'admin',
+    display_name: '管理员',
+    role,
+    must_change_password: false,
+    created_at: '2026-01-01T00:00:00+08:00',
+    disabled: false,
+    language: 'zh'
+  }
+  const wrapper = mount(ElectricalMonitorView, { global: { plugins: [createTestI18n(), pinia] } })
   await flushPromises()
   return wrapper
 }
@@ -120,6 +137,7 @@ async function mountView() {
 beforeEach(() => {
   vi.mocked(getElectricalLatest).mockReset().mockResolvedValue(makeLatest())
   vi.mocked(getElectricalHistory).mockReset().mockResolvedValue({ points: [] })
+  vi.mocked(setElectricalSourceEnabled).mockReset().mockResolvedValue({ data: {} as never, requestId: 'req-source' })
 })
 
 describe('ElectricalMonitorView 四卡片与重点读数', () => {
@@ -254,6 +272,78 @@ describe('ElectricalMonitorView 四卡片与重点读数', () => {
     expect(movingCard.findAll('.axis-y span').map((label) => label.text())).toEqual(['7.5', '6.5', '5.5'])
     expect(movingCard.findAll('.axis-x span')).toHaveLength(3)
     expect(movingCard.findAll('.axis-x span').every((label) => /^\d{2}:\d{2}:\d{2}$/.test(label.text()))).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('四张原始卡片都提供主动连接/断开控制，滑动平均派生卡不重复提供', async () => {
+    const wrapper = await mountView()
+    const cards = wrapper.findAll('.source-card')
+    const controlled = cards.filter((card) => card.find('.source-connection-actions').exists())
+    expect(controlled).toHaveLength(4)
+    for (const card of controlled) {
+      const buttons = card.findAll('.source-connection-actions button').map((button) => button.text().trim())
+      expect(buttons).toEqual(['主动连接', '主动断开连接'])
+      expect(card.findAll('.source-connection-actions button')[0].attributes('disabled')).toBeDefined()
+      expect(card.findAll('.source-connection-actions button')[1].attributes('disabled')).toBeUndefined()
+    }
+    expect(wrapper.find('.keithley6485-ma-card .source-connection-actions').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('管理员可对信号源组主动断开再连接，请求期间防重复且按源逐个调用接口', async () => {
+    const enabledLatest = makeLatest()
+    const disabledGenerators = {
+      ...enabledLatest,
+      sources: enabledLatest.sources.map((source) =>
+        ['agilent_33512b', 'agilent_33210a'].includes(source.source)
+          ? { ...source, enabled: false, status: 'disabled' as const, connected: false }
+          : source
+      )
+    }
+    let generatorsEnabled = true
+    vi.mocked(getElectricalLatest).mockReset().mockImplementation(async () => generatorsEnabled ? enabledLatest : disabledGenerators)
+    let resolveToggle!: (value: { data: unknown; requestId: string }) => void
+    const pendingToggle = new Promise<{ data: unknown; requestId: string }>((resolve) => {
+      resolveToggle = resolve
+    })
+    vi.mocked(setElectricalSourceEnabled).mockReset().mockImplementation((() => pendingToggle.then((value) => {
+      generatorsEnabled = false
+      return value
+    })) as never)
+    const wrapper = await mountView()
+    const generatorCard = wrapper.find('.generator-card')
+    const actionButtons = () => generatorCard.findAll('.source-connection-actions button')
+    expect(actionButtons()[1].text().trim()).toBe('主动断开连接')
+    const disconnectButton = () => actionButtons()[1]
+    await disconnectButton().trigger('click')
+    expect(setElectricalSourceEnabled).toHaveBeenCalledTimes(2)
+    expect(setElectricalSourceEnabled).toHaveBeenNthCalledWith(1, 'agilent_33512b', false)
+    expect(setElectricalSourceEnabled).toHaveBeenNthCalledWith(2, 'agilent_33210a', false)
+    await nextTick()
+    expect(disconnectButton().attributes('disabled')).toBeDefined()
+    await disconnectButton().trigger('click')
+    expect(setElectricalSourceEnabled).toHaveBeenCalledTimes(2)
+    resolveToggle({ data: {}, requestId: 'req-disconnect' })
+    await flushPromises()
+    expect(generatorCard.text()).toContain('已停用')
+    expect(generatorCard.findAll('.source-connection-actions button')[0].attributes('disabled')).toBeUndefined()
+    expect(generatorCard.findAll('.source-connection-actions button')[1].attributes('disabled')).toBeDefined()
+
+    vi.mocked(setElectricalSourceEnabled).mockReset().mockImplementation((async () => {
+      generatorsEnabled = true
+      return { data: {} as never, requestId: 'req-connect' }
+    }) as never)
+    await generatorCard.findAll('.source-connection-actions button')[0].trigger('click')
+    await flushPromises()
+    expect(setElectricalSourceEnabled).toHaveBeenCalledTimes(2)
+    expect(setElectricalSourceEnabled).toHaveBeenNthCalledWith(1, 'agilent_33512b', true)
+    expect(setElectricalSourceEnabled).toHaveBeenNthCalledWith(2, 'agilent_33210a', true)
+    wrapper.unmount()
+  })
+
+  it('非管理员不显示采集源主动连接/断开控制', async () => {
+    const wrapper = await mountView('maintainer')
+    expect(wrapper.findAll('.source-connection-actions')).toHaveLength(0)
     wrapper.unmount()
   })
 })

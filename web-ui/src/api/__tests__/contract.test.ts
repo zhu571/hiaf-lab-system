@@ -238,6 +238,15 @@ describe('electrical.ts', () => {
     await electricalApi.singleShotElectrical()
     expect(mocks.requestWithMeta).toHaveBeenLastCalledWith({ url: '/electrical/single-shot', method: 'POST', data: {} })
   })
+
+  it('setElectricalSourceEnabled：运维主动连接/断开按 source+enabled 发送 POST', async () => {
+    await electricalApi.setElectricalSourceEnabled('rigol_dho814', false)
+    expect(mocks.requestWithMeta).toHaveBeenLastCalledWith({
+      url: '/electrical/sources/rigol_dho814/enabled',
+      method: 'POST',
+      data: { enabled: false }
+    })
+  })
 })
 
 describe('experiences.ts', () => {
