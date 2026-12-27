@@ -35,6 +35,11 @@ from caproto.server import PVGroup, pvproperty, run
 from asyncua import Client, ua
 from hiaf_storage import HiafStorage
 import hiaf_config
+from a5_safety import (
+    A5SafetyState,
+    A5_TRIP_OVERPRESSURE,
+    A5_TRIP_SENSOR_FAULT,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -309,8 +314,7 @@ class HiafGasCellIOC(PVGroup):
         self._sensor_values: dict[str, float] = {tag: 0.0 for tag, _ in hiaf_config.ALL_SENSOR_TAGS}
 
         # Safety state
-        self._a5_tripped = False
-        self._a5_max = 10.0
+        self._a5_trip = A5SafetyState()
 
         # PI control state
         self._last_error = 0.0
@@ -539,6 +543,53 @@ class HiafGasCellIOC(PVGroup):
             pass
 
     # ── Background task 1: Sensor poll loop ~1Hz ──
+    async def _engage_a5_safety(self) -> None:
+        """Stop PI and drive the physical valve to 0 while holding the valve lock."""
+        was_running = self._running
+        self._running = False
+        if was_running:
+            await self.Piezo_Running.write(0)
+        try:
+            async with self._valve_lock:  # 与 _pi_cycle 写阀互斥
+                if self._opc is not None and self._valve_node is not None:
+                    await self._valve_node.write_value(0.0)
+                await self.Piezo_ValveSP.write(0.0)
+        except Exception as e:
+            LOGGER.error("A5 safety: close valve failed: %s", e)
+
+    async def _check_a5_safety(self, a5_val: Any) -> None:
+        """Evaluate and latch the A5 interlock; emit side effects only on a new trip."""
+        event = self._a5_trip.evaluate(a5_val)
+        if event == A5_TRIP_SENSOR_FAULT:
+            LOGGER.error("A5 SAFETY: sensor data missing/NaN — PI stopped, valve closed, fault latched")
+            await self._engage_a5_safety()
+            await self.Safety_A5Trip.write(event)
+            await self.Safety_A5TripTime.write(datetime.now().isoformat())
+            await self.Safety_A5TripPV.write("NaN")
+        elif event == A5_TRIP_OVERPRESSURE:
+            LOGGER.warning(
+                "A5 TRIP: A5=%.4fPa (limit=%.1f) — valve closed",
+                float(a5_val), self._a5_trip.threshold,
+            )
+            await self._engage_a5_safety()
+            await self.Safety_A5Trip.write(event)
+            await self.Safety_A5TripTime.write(datetime.now().isoformat())
+            await self.Safety_A5TripPV.write(f"{float(a5_val):.4f}")
+            # Meow notification
+            if hiaf_config.MEOW_NAME:
+                try:
+                    msg = f"A5超压 {float(a5_val):.1f}Pa 阀门已关闭"
+                    async with aiohttp.ClientSession() as session:
+                        await session.get(
+                            f"https://api.chuckfang.com/{hiaf_config.MEOW_NAME}/A5超压/{quote(msg)}",
+                            timeout=aiohttp.ClientTimeout(total=5),
+                        )
+                except Exception:
+                    pass
+        elif self._a5_trip.tripped and self._running:
+            # Defensive: a latched interlock must stop PI even if state was changed elsewhere.
+            await self._engage_a5_safety()
+
     async def _sensor_poll_loop(self) -> None:
         """Poll all 27 sensor OPC UA nodes at ~1Hz, update PVs."""
         cooloff: dict[str, int] = {}
@@ -549,6 +600,8 @@ class HiafGasCellIOC(PVGroup):
                 # 避免连接僵死（_opc 非 None 但会话已失效）时永不重连
                 await self._ensure_connected()
                 if self._opc is None or self._valve_node is None:
+                    # Disconnected OPC means no fresh A5 reading: treat as sensor fault.
+                    await self._check_a5_safety(None)
                     await asyncio.sleep(hiaf_config.SENSOR_POLL_SEC)
                     continue
 
@@ -600,6 +653,10 @@ class HiafGasCellIOC(PVGroup):
                             except Exception:
                                 LOGGER.debug("sensor PV write failed for tag %s", tag)
 
+                # ── A5 overpressure/sensor-fault safety check ──
+                # Run before storage/reporting so a storage failure cannot skip the interlock.
+                await self._check_a5_safety(self._sensor_values.get("直采数据_A5"))
+
                 # 断连盲区修复：全部读取失败说明连接已僵死，
                 # 置 None 触发下轮 _ensure_connected() 重连
                 if total_count > 0 and failed_count == total_count:
@@ -645,41 +702,6 @@ class HiafGasCellIOC(PVGroup):
                     float(self.Piezo_ValveSP.value), self._sp_val, self._last_error,
                 )
 
-                # ── A5 overpressure safety check ──
-                a5_val = self._sensor_values.get("直采数据_A5")
-                if a5_val is None or a5_val != a5_val:  # None or NaN
-                    if not self._a5_tripped:
-                        await self.Safety_A5Trip.write(2)
-                        LOGGER.error("A5 SAFETY: sensor data missing/NaN — PI interlock")
-                    self._running = False
-                    await self.Piezo_Running.write(0)
-                elif a5_val > self._a5_max and not self._a5_tripped:
-                    self._a5_tripped = True
-                    await self.Safety_A5Trip.write(1)
-                    await self.Safety_A5TripTime.write(datetime.now().isoformat())
-                    await self.Safety_A5TripPV.write(f"{a5_val:.4f}")
-                    self._running = False
-                    await self.Piezo_Running.write(0)
-                    try:
-                        async with self._valve_lock:  # 与 _pi_cycle 写阀互斥
-                            if self._opc is not None and self._valve_node is not None:
-                                await self._valve_node.write_value(0.0)
-                            await self.Piezo_ValveSP.write(0.0)
-                    except Exception as e:
-                        LOGGER.error("A5 safety: close valve failed: %s", e)
-                    LOGGER.warning("A5 TRIP: A5=%.4fPa (limit=%.1f) — valve closed", a5_val, self._a5_max)
-                    # Meow notification
-                    if hiaf_config.MEOW_NAME:
-                        try:
-                            msg = f"A5超压 {a5_val:.1f}Pa 阀门已关闭"
-                            async with aiohttp.ClientSession() as session:
-                                await session.get(
-                                    f"https://api.chuckfang.com/{hiaf_config.MEOW_NAME}/A5超压/{quote(msg)}",
-                                    timeout=aiohttp.ClientTimeout(total=5),
-                                )
-                        except Exception:
-                            pass
-
             except Exception as e:
                 LOGGER.warning("Sensor poll cycle error: %s", e)
                 await self._set_connected(self._opc is not None)
@@ -695,7 +717,7 @@ class HiafGasCellIOC(PVGroup):
         while True:
             await asyncio.sleep(0.1)
 
-            if not self._running:
+            if not self._running or self._a5_trip.tripped:
                 try:
                     await self.Piezo_A1.write(self._a1_from_opc)
                 except Exception:
@@ -747,6 +769,10 @@ class HiafGasCellIOC(PVGroup):
         i_term = ki_val * error * hiaf_config.PI_POLL_SEC
 
         async with self._valve_lock:  # 与 A5 trip 关阀互斥
+            # Re-check the latched interlock after awaiting the lock: a safety
+            # trip may have completed between the loop-top check and here.
+            if self._a5_trip.tripped or not self._running:
+                return
             try:
                 current_v = float(await self._valve_node.read_value())
             except Exception:
@@ -1006,7 +1032,7 @@ class HiafGasCellIOC(PVGroup):
 
     @Piezo_Running.putter
     async def Piezo_Running(self, instance, value):
-        if int(value) == 1 and self._a5_tripped:
+        if int(value) == 1 and self._a5_trip.tripped:
             LOGGER.warning("Cannot start PI — A5 safety trip active")
             return 0
         self._running = bool(int(value))
@@ -1022,7 +1048,7 @@ class HiafGasCellIOC(PVGroup):
     @Piezo_ValveSP.putter
     async def Piezo_ValveSP(self, instance, value):
         """Manual valve setpoint write (bypasses PI). Refused during safety trip."""
-        if self._a5_tripped:
+        if self._a5_trip.tripped:
             return self.Piezo_ValveSP.value  # refuse, keep current
         val = float(value)
         val = max(0.0, min(hiaf_config.VALVE_MAX, val))
@@ -1039,18 +1065,20 @@ class HiafGasCellIOC(PVGroup):
 
     @Safety_A5Max.putter
     async def Safety_A5Max(self, instance, value):
-        self._a5_max = float(value)
-        return value
+        try:
+            return self._a5_trip.set_threshold(value)
+        except ValueError as exc:
+            LOGGER.error("A5Max write refused: %s", exc)
+            raise
 
     @Safety_A5Clear.putter
     async def Safety_A5Clear(self, instance, value):
         if int(value) == 1:
             a5_val = self._sensor_values.get("直采数据_A5")
-            if a5_val is None or a5_val != a5_val or a5_val > self._a5_max:
-                LOGGER.warning("A5 safety clear refused — A5=%.4f > limit=%.1f",
-                               a5_val or 999, self._a5_max)
+            if not self._a5_trip.clear(a5_val):
+                LOGGER.warning("A5 safety clear refused — A5=%r limit=%.1f",
+                               a5_val, self._a5_trip.threshold)
                 return 0
-            self._a5_tripped = False
             await self.Safety_A5Trip.write(0)
             await self.Safety_A5TripTime.write("")
             await self.Safety_A5TripPV.write("0.0")
