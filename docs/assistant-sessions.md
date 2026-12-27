@@ -2020,6 +2020,22 @@
      Dockerfile COPY新模块；api-contract登记语义。本机 unittest 7 passed、py_compile与diff --check
      通过；CI go-test/frontend-test/python-check/migrations/windows全success。仅合入 main，未 merge
      部署生产静态/容器（生产仍 `beaa62f5`/旧IOC），待用户指定窗口部署。
+245. **A5 修复已部署并恢复生产控制；重建依赖漂移事故与 asyncua 固定（#796，生产 `f3ada650`）**：
+     2026-12-27 17:40 CST 用户批准部署。重启前只读快照：A5Max=20Pa、A5≈0.256Pa、Running=1、
+     ValveSP≈60.87%、Setpoint=3000Pa、Kp=0.01、Ki=0.00025、A1≈2995.76Pa。先同步 main 并仅构建
+     `ioc` 镜像（不预停旧容器），随后 `up -d ioc`。**事故**：原 Dockerfile 未固定 asyncua 版本，
+     且旧构建缓存已在12-24磁盘清理时清除，重建 pip 层拉到 asyncua 3.0.1；IOC 用字符串 NodeId
+     调 `get_node` 不兼容，启动报 `nodeid must be of type NodeId, got str`，新 A5 联锁正确触发
+     故障锁存2使 PI 停机。旧运行镜像已被新 tag 覆盖，无 dangling 可回滚；17:44 左右立即将
+     Dockerfile 固定 `"asyncua==1.1.5"` 重建，09:44:27Z 连接成功（27 sensor nodes、subscription
+     healthy）并恢复。控制中断约2.5分钟，期间压力约3000–3008Pa、物理阀保持约60.9%未动。
+     恢复：网关恢复 A5Max=20、Setpoint=3000、Kp/Ki 原值并 Running=1；验证 Trip=0、A5≈0.256Pa、
+     Running=1、ValveSP≈60.76–60.89%、A1≈3003.87Pa、Cycle递增。直接向网关写 A5Max=-1 实测
+     IOC putter 日志拒绝、实际 PV 仍20（网关 HTTP 回显请求但未生效；Go API 另有前置范围校验+
+     回读校验）。`#796` 固定 asyncua==1.1.5 并注释原因，CI全绿，生产 git 同步至 `f3ada650`；
+     运行镜像内 asyncua1.1.5、IOC healthy，lab-server/py-agent-interpret/influxdb healthy。
+     生产仓库部署过程中一次误用 `git reset --hard origin/main`（未带 SSH 环境导致 origin 仍旧）
+     只重置到旧 `e8da0008`，随后正确 fetch+ff-only 到 `f3ada650` 且 pin 文件一致；未动静态资源。
 
 ## 5. 回复链路
 
