@@ -885,6 +885,14 @@ MESTEK 被动读连接在下一次 500ms 读超时退出并关闭），健康状
 写入已发送但回读失败或不一致时响应仍成功，同时返回 `warning`，供页面醒目提示并由审计记录。
 错误：403（权限不足）、502 `gateway_error`（EPICS 网关）、400 `validation_failed`。
 
+**A5 联锁语义**：`GasCell:Safety:A5Max` 必须为有限数 `0.01–1000 Pa`（Go API 与 IOC
+putter 双重校验，非法写入拒绝且保持原阈值）。每个传感器周期先做 A5 检查再做落盘/告警：
+`A5 > A5Max` 锁存 `A5Trip=1`；A5 采样缺失、NaN/Inf、OPC UA 断连或全路读取失败锁存
+`A5Trip=2`。首次锁存均记录触发时间/值（传感器故障值记 `NaN`）、停止 PI 并在阀门锁内
+写物理阀与 `ValveSP=0`；锁存期间拒绝 PI 启动与手动阀位写入，PI 写阀前在锁内再次检查
+锁存防止竞态。恢复采样或调高 `A5Max` 不会自动清除锁存；仅当当前 A5 为有效有限值且
+`<= A5Max` 时 `a5-clear` 才清除 `A5Trip=0` 与触发记录。重复缺测不重复写触发元数据/刷日志。
+
 ### 仪器命令执行（main.go:536）
 
 ### `POST /api/v1/instruments/{instrument_id}/commands`
