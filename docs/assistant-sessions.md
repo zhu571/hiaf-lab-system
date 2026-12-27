@@ -2003,7 +2003,23 @@
      静态 index-BY0i9PR2.js（113 文件），部署 `beaa62f5` 后首页 no-cache、旧 index-DcTuJNhU.js 与
      `InstrumentMeasureView-pg26FwUD.js` 200、当前 asset immutable、未知 asset404+no-store；
      `/health`200，lab-server/lab-py-agent-interpret/lab-influxdb healthy；未授权 POST 源开关返回403
-     且 DB 状态不变（原六源 rigol/tek/6485/33512b/33210a true、mestek false）；磁盘剩余6.3G。
+    且 DB 状态不变（原六源 rigol/tek/6485/33512b/33210a true、mestek false）；磁盘剩余6.3G。
+244. **A5 联锁逻辑修复（#794，代码已合并 `33b2ffd0`；按用户要求暂未部署 IOC）**：
+     用户问「A5max的逻辑是不是有点问题」。诊断确认：生产 IOC 日志 2026-12-27 07:58:58Z 出现
+     `sensor data missing/NaN — PI interlock`，但旧代码缺测分支只写 A5Trip=2、不置
+     `_a5_tripped`、不关阀，故内部仍可启动 PI/写手动阀且每周期重复写日志；PI `_pi_cycle` 入锁后
+     无二次 A5 检查存在超压后写回非零阀位竞态；IOC 的 A5Max putter 不校验有限/范围；OPC 断连
+     提前 continue 跳过 A5 检查，存储异常也可能绕过。查看生产实时（只读）：A5Max=20Pa、
+     Trip=0、A5≈0.29Pa、Running=1、ValveSP≈45%，故不重启 IOC。
+     修复：新增纯状态机 `py-agent/ioc/a5_safety.py` + `py-agent/tests/test_a5_safety.py` 7 用例；
+     `A5SafetyState` 统一锁存超压1/缺测(&NaN/Inf/OPC断连)2，重复事件不重写，恢复/调高阈值不自动清，
+     仅有效有限且≤阈值允许 clear；`_a5_tripped/_a5_max` 全替换为 `_a5_trip`；`_check_a5_safety`
+     先 `_engage_a5_safety` 停止 PI、在阀门锁内关物理阀并写 ValveSP=0，再写 Trip/TripTime/TripPV
+     (故障记NaN)/日志/超压Meow；A5检查移到存储前且断连也检查；`_pi_cycle` 锁内再次检查 latch+
+     running；Running/ValveSP putter同锁存；A5Max putter校验0.01–1000 finite拒绝非法不改值；
+     Dockerfile COPY新模块；api-contract登记语义。本机 unittest 7 passed、py_compile与diff --check
+     通过；CI go-test/frontend-test/python-check/migrations/windows全success。仅合入 main，未 merge
+     部署生产静态/容器（生产仍 `beaa62f5`/旧IOC），待用户指定窗口部署。
 
 ## 5. 回复链路
 
